@@ -1,0 +1,38 @@
+cmake_minimum_required(VERSION 3.24)
+project(gdi32 LANGUAGES C)
+
+set(COMMON_SOURCES
+	dc.c
+	emfdc.c
+	enhmetafile.c
+	gdi32.rc
+	icm.c
+	metadc.c
+	metafile.c
+	objects.c
+	opengl.c
+	text.c
+	uniscribe/bidi.c
+	uniscribe/bracket.c
+	uniscribe/breaking.c
+	uniscribe/direction.c
+	uniscribe/indic.c
+	uniscribe/indicsyllable.c
+	uniscribe/linebreak.c
+	uniscribe/mirror.c
+	uniscribe/opentype.c
+	uniscribe/shape.c
+	uniscribe/shaping.c
+	uniscribe/usp10.c
+)
+
+add_library(gdi32 STATIC ${COMMON_SOURCES})
+set_target_properties(gdi32 PROPERTIES 
+    POSITION_INDEPENDENT_CODE ON
+)
+
+target_compile_definitions(gdi32 PRIVATE
+    -D_GDI32_
+)
+
+target_include_directories(gdi32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
