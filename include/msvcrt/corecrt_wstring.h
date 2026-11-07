@@ -34,7 +34,7 @@ _ACRTIMP errno_t __cdecl strncpy_s(char*,size_t,const char*,size_t);
 _ACRTIMP char*   __cdecl strtok_s(char*,const char*,char**);
 
 static inline int memicmp(const void* s1, const void* s2, size_t len) { return _memicmp(s1, s2, len); }
-static inline void* memccpy(void *s1, const void *s2, int c, size_t n) { return _memccpy(s1, s2, c, n); }
+// static inline void* memccpy(void *s1, const void *s2, int c, size_t n) { return _memccpy(s1, s2, c, n); }
 
 _ACRTIMP errno_t  __cdecl _wcslwr_s(wchar_t*, size_t);
 _ACRTIMP errno_t  __cdecl _wcsupr_s(wchar_t*, size_t);

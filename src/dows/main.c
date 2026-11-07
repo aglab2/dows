@@ -442,3 +442,54 @@ BOOL        WINAPI VirtualProtect(LPVOID,SIZE_T,DWORD,LPDWORD)
 {
     abort();
 }
+
+LPVOID WINAPI CoTaskMemAlloc(SIZE_T size)
+{
+    abort();
+}
+
+void WINAPI CoTaskMemFree(LPVOID ptr)
+{
+    abort();
+}
+
+BOOL        WINAPI IsDebuggerPresent(void)
+{
+    abort();
+}
+
+VOID        WINAPI OutputDebugStringW(LPCWSTR)
+{
+    abort();
+}
+
+void        WINAPI DeleteCriticalSection(CRITICAL_SECTION *lpCrit)
+{
+    abort();
+}
+
+void *      WINAPI DecodePointer(void *)
+{
+    abort();
+}
+
+void        WINAPI RaiseException(DWORD,DWORD,DWORD,const ULONG_PTR *)
+{
+    abort();
+}
+
+HRESULT WINAPI StringFromCLSID(REFCLSID id, LPOLESTR*)
+{
+    abort();
+}
+
+LSTATUS   WINAPI RegOpenKeyExW(HKEY,LPCWSTR,DWORD,REGSAM,PHKEY)
+{
+    abort();
+}
+
+LONG WINAPI RegQueryValueExW(HKEY hKey, LPCWSTR lpValueName, LPDWORD lpReserved,
+                             LPDWORD lpType, LPBYTE lpData, LPDWORD lpcbData)
+{
+    abort();
+}
