@@ -32,9 +32,11 @@
 
 #include <d3d9types.h>
 #include <dxgi.h>
+#if 0
 #include <d3d10.h>
 #include <d3d11.h>
 #include <d3d12.h>
+#endif
 
 WINE_DEFAULT_DEBUG_CHANNEL(d3dkmt);
 
@@ -58,6 +60,7 @@ struct d3dkmt_dxgi_desc
     UINT                        unknown_4;
 };
 
+#if 0
 struct d3dkmt_d3d9_desc
 {
     struct d3dkmt_dxgi_desc     dxgi;
@@ -132,13 +135,16 @@ struct d3dkmt_d3d12_desc
 
 C_ASSERT( sizeof(struct d3dkmt_d3d12_desc) == 0x108 );
 C_ASSERT( offsetof(struct d3dkmt_d3d12_desc, unknown_5) == sizeof(struct d3dkmt_d3d11_desc) );
+#endif
 
 union d3dkmt_desc
 {
     struct d3dkmt_dxgi_desc     dxgi;
+#if 0
     struct d3dkmt_d3d9_desc     d3d9;
     struct d3dkmt_d3d11_desc    d3d11;
     struct d3dkmt_d3d12_desc    d3d12;
+#endif
 };
 
 struct d3dkmt_object
@@ -1881,10 +1887,13 @@ NTSTATUS WINAPI NtGdiDdDDIWaitForSynchronizationObjectFromCpu( const D3DKMT_WAIT
 
 static void get_resource_global_keyed_mutex( struct d3dkmt_dxgi_desc *desc, D3DKMT_HANDLE *mutex_global, D3DKMT_HANDLE *sync_global )
 {
+#if 0
     if ((desc->size != sizeof(struct d3dkmt_d3d9_desc) && desc->size != sizeof(struct d3dkmt_d3d11_desc)) ||
         (desc->version != 0 && desc->version != 1 && desc->version != 4))
         WARN( "Unsupported runtime data size %#x version %#x\n", desc->size, desc->version );
-    else if (desc->keyed_mutex && !desc->nt_shared)
+    else 
+#endif
+    if (desc->keyed_mutex && !desc->nt_shared)
     {
         *mutex_global = desc->mutex_handle;
         *sync_global = desc->sync_handle;

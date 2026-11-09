@@ -1,6 +1,7 @@
 #pragma once
 
 // TODO: Find where this should be actually included from.
+#include <windows.h>
 #include <msvcrt/corecrt_wstring.h>
 
 #define WINE_DEFAULT_DEBUG_CHANNEL(c) 
@@ -35,15 +36,15 @@ static inline const char *wine_dbgstr_size( const SIZE *size ) { return NULL; }
 
 #define WARN                       WINE_WARN
 #define WARN_(ch)                  WINE_WARN_(ch)
-#define WARN_ON(ch)                WINE_WARN_ON(ch)
+#define WARN_ON(ch)                0
 
 #define FIXME                      WINE_FIXME
 #define FIXME_(ch)                 WINE_FIXME_(ch)
-#define FIXME_ON(ch)               WINE_FIXME_ON(ch)
+#define FIXME_ON(ch)               0
 
 #undef ERR  /* Solaris got an 'ERR' define in <sys/reg.h> */
 #define ERR                        WINE_ERR
 #define ERR_(ch)                   WINE_ERR_(ch)
-#define ERR_ON(ch)                 WINE_ERR_ON(ch)
+#define ERR_ON(ch)                 0
 
 #define MESSAGE                    WINE_MESSAGE
