@@ -492,3 +492,8 @@ LONG WINAPI RegQueryValueExW(HKEY hKey, LPCWSTR lpValueName, LPDWORD lpReserved,
 {
     abort();
 }
+
+BOOL WINAPI IsBadCodePtr( FARPROC ptr )
+{
+    abort();
+}

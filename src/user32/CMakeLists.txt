@@ -6,6 +6,7 @@ project(user32 LANGUAGES C)
 #DELAYIMPORTS = imm32 combase
 
 set(COMMON_SOURCES
+	_alias.c
     button.c
 	class.c
 	clipboard.c
@@ -80,4 +81,4 @@ target_compile_definitions(user32 PRIVATE
 )
 
 target_include_directories(user32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(user32 ${PNG_LIBRARIES})
+target_link_libraries(user32 PRIVATE ${PNG_LIBRARIES})
