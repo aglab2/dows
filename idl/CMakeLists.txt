@@ -17,7 +17,10 @@ set(COMMON_SOURCES
     oleidl_p.c
     oleidl_s.c
     rpcrt4/cstub.c
+    rpcrt4/cproxy.c
     rpcrt4/ndr_ole.c
+    rpcrt4/thunks.c
+    uuid/uuid.c
     orpc_c.c
     orpc_i.c
     orpc_s.c

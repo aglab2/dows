@@ -100,6 +100,16 @@ void        WINAPI LeaveCriticalSection(CRITICAL_SECTION *lpCrit)
     abort();
 }
 
+void        WINAPI DeleteCriticalSection(CRITICAL_SECTION *lpCrit)
+{
+    abort();
+}
+
+WINBASEAPI BOOL        WINAPI InitializeCriticalSectionEx(CRITICAL_SECTION *,DWORD,DWORD)
+{
+    abort();
+}
+
 SIZE_T      WINAPI GlobalSize(HGLOBAL hMem)
 {
     abort();
@@ -466,11 +476,6 @@ BOOL        WINAPI IsDebuggerPresent(void)
 }
 
 VOID        WINAPI OutputDebugStringW(LPCWSTR)
-{
-    abort();
-}
-
-void        WINAPI DeleteCriticalSection(CRITICAL_SECTION *lpCrit)
 {
     abort();
 }
@@ -914,6 +919,23 @@ BOOL WINAPI FindActCtxSectionGuid(ULONG dwFlags, CONST GUID *pControllingDllModu
 }
 
 VOID WINAPI ReleaseActCtx(HANDLE ulCookie)
+{
+    abort();
+}
+
+WINBASEAPI BOOL        WINAPI SetFilePointerEx(HANDLE,LARGE_INTEGER,LARGE_INTEGER*,DWORD)
+{
+    abort();
+}
+
+#include "rpc.h"
+
+RPC_STATUS WINAPI UuidCreate(UUID *Uuid)
+{
+    abort();
+}
+
+void rpc_start_remoting(struct apartment *apt)
 {
     abort();
 }
