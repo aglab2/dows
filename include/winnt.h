@@ -58,7 +58,7 @@ extern "C" {
 # if defined(__MINGW32__) || defined(__CYGWIN__)
 #  define DECLSPEC_IMPORT __attribute__((dllimport))
 # elif defined(__GNUC__)
-#  define DECLSPEC_IMPORT __attribute__((visibility ("hidden")))
+#  define DECLSPEC_IMPORT 
 # elif __has_declspec_attribute(dllimport)
 #  define DECLSPEC_IMPORT __declspec(dllimport)
 # else

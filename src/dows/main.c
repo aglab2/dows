@@ -1,6 +1,5 @@
 #include <windows.h>
 #include "objidl.h"
-#include "mbstring.h"
 
 #include <errno.h>
 #include <stdlib.h>

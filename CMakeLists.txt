@@ -23,20 +23,17 @@ add_compile_options(
 
 include_directories(include idl)
 
+find_package(PNG REQUIRED)
+
 add_compile_definitions(__WINESRC__ WINE_UNICODE_NATIVE WINE_UNIX_LIB _M_X64 _WCHAR_T_DEFINED _WCTYPE_T_DEFINED)
 
 # TODO: enable LTO for Release when ready.
 # add_compile_options($<$<CONFIG:Release>:-flto=thin>)
 
 add_subdirectory(idl)
+add_subdirectory(src/dows)
 add_subdirectory(src/win32u)
 add_subdirectory(src/gdi32)
 add_subdirectory(src/user32)
 add_subdirectory(src/atl)
-
-add_library(dows SHARED src/dows/main.c)
-target_link_libraries(dows idl)
-target_link_libraries(dows win32u)
-target_link_libraries(dows gdi32)
-target_link_libraries(dows "$<LINK_LIBRARY:WHOLE_ARCHIVE,user32>")
-target_link_libraries(dows "$<LINK_LIBRARY:WHOLE_ARCHIVE,atl>")
+add_subdirectory(src/playground)

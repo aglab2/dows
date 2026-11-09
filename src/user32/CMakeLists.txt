@@ -70,7 +70,7 @@ set(COMMON_SOURCES
 	wsprintf.c
 )
 
-add_library(user32 STATIC ${COMMON_SOURCES})
+add_library(user32 SHARED ${COMMON_SOURCES})
 set_target_properties(user32 PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )
@@ -80,3 +80,4 @@ target_compile_definitions(user32 PRIVATE
 )
 
 target_include_directories(user32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(user32 ${PNG_LIBRARIES})

@@ -29,7 +29,6 @@ set(COMMON_SOURCES
 	hook.c
 	imm.c
 	input.c
-	main.c
 	mapping.c
 	menu.c
 	message.c
@@ -53,7 +52,7 @@ set(COMMON_SOURCES
 	winstation.c
 )
 
-add_library(win32u STATIC ${COMMON_SOURCES})
+add_library(win32u SHARED ${COMMON_SOURCES})
 set_target_properties(win32u PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )

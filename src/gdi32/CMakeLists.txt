@@ -26,7 +26,7 @@ set(COMMON_SOURCES
 	uniscribe/usp10.c
 )
 
-add_library(gdi32 STATIC ${COMMON_SOURCES})
+add_library(gdi32 SHARED ${COMMON_SOURCES})
 set_target_properties(gdi32 PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )

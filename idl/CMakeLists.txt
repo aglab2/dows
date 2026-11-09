@@ -16,6 +16,8 @@ set(COMMON_SOURCES
     oleidl_i.c
     oleidl_p.c
     oleidl_s.c
+    rpcrt4/cstub.c
+    rpcrt4/ndr_ole.c
     unknwn_i.c
     unknwn_p.c
     wine/plugplay_c.c
@@ -29,7 +31,7 @@ set(COMMON_SOURCES
     wtypesbase_s.c
 )
 
-add_library(idl STATIC ${COMMON_SOURCES})
+add_library(idl SHARED ${COMMON_SOURCES})
 
 set_target_properties(idl PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
