@@ -1,5 +1,13 @@
 #include <windows.h>
-#include "objidl.h"
+#include <winternl.h>
+#include <winspool.h>
+#include <wingdi.h>
+
+struct _IStream; typedef struct _IStream IStream;
+typedef IStream *LPSTREAM;
+
+typedef wchar_t OLECHAR;
+typedef OLECHAR *LPOLESTR;
 
 #include <errno.h>
 #include <stdlib.h>
@@ -147,7 +155,7 @@ SIZE_T      WINAPI VirtualQuery(LPCVOID,PMEMORY_BASIC_INFORMATION,SIZE_T)
     abort();
 }
 
-HRESULT     WINAPI CreateStreamOnHGlobal (HGLOBAL hGlobal, BOOL fDeleteOnRelease, LPSTREAM* ppstm)
+HRESULT WINAPI CreateStreamOnHGlobal (HGLOBAL hGlobal, BOOL fDeleteOnRelease, IStream** ppstm)
 {
     abort();
 }
@@ -477,11 +485,6 @@ void        WINAPI RaiseException(DWORD,DWORD,DWORD,const ULONG_PTR *)
     abort();
 }
 
-HRESULT WINAPI StringFromCLSID(REFCLSID id, LPOLESTR*)
-{
-    abort();
-}
-
 LSTATUS   WINAPI RegOpenKeyExW(HKEY,LPCWSTR,DWORD,REGSAM,PHKEY)
 {
     abort();
@@ -494,6 +497,423 @@ LONG WINAPI RegQueryValueExW(HKEY hKey, LPCWSTR lpValueName, LPDWORD lpReserved,
 }
 
 BOOL WINAPI IsBadCodePtr( FARPROC ptr )
+{
+    abort();
+}
+
+int __stdio_common_vswprintf_s(unsigned __int64 opts, wchar_t *str, size_t count, const wchar_t *format, va_list args)
+{
+    abort();
+}
+
+int __cdecl __stdio_common_vswprintf(unsigned __int64 opts, wchar_t *str, size_t count, const wchar_t *format, va_list args)
+{
+    abort();
+}
+
+int __cdecl __stdio_common_vswscanf(unsigned __int64 opts, const wchar_t *str, size_t count, const wchar_t *format, va_list args)
+{
+    abort();
+}
+
+PVOID WINAPI RtlAllocateHeap(PVOID HeapHandle, ULONG Flags, SIZE_T Size)
+{
+    abort();
+}
+
+BOOLEAN WINAPI RtlFreeHeap(PVOID HeapHandle, ULONG Flags, PVOID Address)
+{
+    abort();
+}
+
+ULONG WINAPI RtlNtStatusToDosError(NTSTATUS Status)
+{
+    abort();
+}
+
+ULONG WINAPI RtlGetLastWin32Error(void)
+{
+    abort();
+}
+
+VOID WINAPI RtlSetLastWin32Error(ULONG Win32Error)
+{
+    abort();
+}
+
+WCHAR WINAPI RtlDowncaseUnicodeChar(WCHAR SourceCharacter)
+{
+    abort();
+}
+
+const char *WINAPI ntdll_get_dos_file_name(void)
+{
+    abort();
+}
+
+const char *WINAPI ntdll_get_unix_file_name(void)
+{
+    abort();
+}
+
+const char *WINAPI ntdll_get_build_dir(void)
+{
+    abort();
+}
+
+const char *WINAPI ntdll_get_data_dir(void)
+{
+    abort();
+}
+
+HANDLE WINAPI CreateFileA(LPCSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
+                          LPSECURITY_ATTRIBUTES lpSecurityAttributes, DWORD dwCreationDisposition,
+                          DWORD dwFlagsAndAttributes, HANDLE hTemplateFile)
+{
+    abort();
+}
+
+BOOL WINAPI ReadFile(HANDLE hFile, LPVOID lpBuffer, DWORD nNumberOfBytesToRead,
+                     LPDWORD lpNumberOfBytesRead, LPOVERLAPPED lpOverlapped)
+{
+    abort();
+}
+
+BOOL WINAPI WriteFile(HANDLE hFile, LPCVOID lpBuffer, DWORD nNumberOfBytesToWrite,
+                      LPDWORD lpNumberOfBytesWritten, LPOVERLAPPED lpOverlapped)
+{
+    abort();
+}
+
+BOOL WINAPI GetFileSizeEx(HANDLE hFile, PLARGE_INTEGER lpFileSize)
+{
+    abort();
+}
+
+HANDLE WINAPI CreateFileMappingA(HANDLE hFile, LPSECURITY_ATTRIBUTES lpAttributes,
+                                  DWORD flProtect, DWORD dwMaximumSizeHigh, DWORD dwMaximumSizeLow,
+                                  LPCSTR lpName)
+{
+    abort();
+}
+
+BOOL WINAPI DeleteFileW(LPCWSTR lpFileName)
+{
+    abort();
+}
+
+UINT WINAPI GetTempFileNameW(LPCWSTR lpPathName, LPCWSTR lpPrefixString,
+                              UINT uUnique, LPWSTR lpTempFileName)
+{
+    abort();
+}
+
+UINT WINAPI GetTempPathW(UINT nBufferLength, LPWSTR lpBuffer)
+{
+    abort();
+}
+
+DWORD WINAPI ExpandEnvironmentStringsW(LPCWSTR lpSrc, LPWSTR lpDst, DWORD nSize)
+{
+    abort();
+}
+
+DWORD WINAPI GetFileAttributesW(LPCWSTR lpFileName)
+{
+    abort();
+}
+
+BOOL WINAPI GetFileAttributesExW(LPCWSTR lpFileName, GET_FILEEX_INFO_LEVELS fInfoLevelId,
+                                  LPVOID lpFileInformation)
+{
+    abort();
+}
+
+DWORD WINAPI GetFullPathNameW(LPCWSTR lpFileName, DWORD nBufferLength, LPWSTR lpBuffer,
+                              LPWSTR *lpFilePart)
+{
+    abort();
+}
+
+BOOL WINAPI SetEndOfFile(HANDLE hFile)
+{
+    abort();
+}
+
+BOOL WINAPI LockFileEx(HANDLE hFile, DWORD dwFlags, DWORD dwReserved, DWORD nNumberOfBytesLow,
+                        DWORD nNumberOfBytesHigh, LPOVERLAPPED lpOverlapped)
+{
+    abort();
+}
+
+BOOL WINAPI UnlockFileEx(HANDLE hFile, DWORD dwReserved, DWORD nNumberOfBytesLow,
+                          DWORD nNumberOfBytesHigh, LPOVERLAPPED lpOverlapped)
+{
+    abort();
+}
+
+VOID WINAPI Sleep(DWORD dwMilliseconds)
+{
+    abort();
+}
+
+LCID WINAPI GetThreadLocale(void)
+{
+    abort();
+}
+
+LCID WINAPI GetSystemDefaultLCID(void)
+{
+    abort();
+}
+
+LSTATUS WINAPI RegCreateKeyExW(HKEY hKey, LPCWSTR lpSubKey, DWORD Reserved,
+                                LPWSTR lpClass, DWORD dwOptions,
+                                REGSAM samDesired, LPSECURITY_ATTRIBUTES lpSecurityAttributes,
+                                PHKEY phkResult, LPDWORD lpdwDisposition)
+{
+    abort();
+}
+
+LSTATUS WINAPI RegOpenKeyExA(HKEY hKey, LPCSTR lpSubKey, DWORD ulOptions,
+                              REGSAM samDesired, PHKEY phkResult)
+{
+    abort();
+}
+
+LSTATUS WINAPI RegQueryInfoKeyW(HKEY hKey, LPWSTR lpClass, LPDWORD lpcClass,
+                                 LPDWORD lpReserved, LPDWORD lpcSubKeys,
+                                 LPDWORD lpcbMaxSubKeyLen, LPDWORD lpcbMaxClassLen,
+                                 LPDWORD lpcValues, LPDWORD lpcbMaxValueNameLen,
+                                 LPDWORD lpcbMaxValueLen, LPDWORD lpcbSecurityDescriptor,
+                                 PFILETIME lpLastWriteTime)
+{
+    abort();
+}
+
+VOID WINAPI GetSystemTime(LPSYSTEMTIME lpSystemTime)
+{
+    abort();
+}
+
+VOID WINAPI GetSystemTimeAsFileTime(LPFILETIME lpSystemTimeAsFileTime)
+{
+    abort();
+}
+
+DWORD WINAPI GetEnvironmentVariableW(LPCWSTR lpName, LPWSTR lpBuffer, DWORD nSize)
+{
+    abort();
+}
+
+BOOL WINAPI IsBadReadPtr(const VOID *lp, UINT_PTR ucb)
+{
+    abort();
+}
+
+INT WINAPI lstrcmpA(LPCSTR lpString1, LPCSTR lpString2)
+{
+    abort();
+}
+
+INT WINAPI lstrcmpW(LPCWSTR lpString1, LPCWSTR lpString2)
+{
+    abort();
+}
+
+INT WINAPI lstrcmpiA(LPCSTR lpString1, LPCSTR lpString2)
+{
+    abort();
+}
+
+INT WINAPI lstrcmpiW(LPCWSTR lpString1, LPCWSTR lpString2)
+{
+    abort();
+}
+
+BOOL WINAPI IsWow64Process(HANDLE hProcess, PBOOL Wow64Process)
+{
+    abort();
+}
+
+DWORD WINAPI GetFinalPathNameByHandleW(HANDLE hFile, LPWSTR lpszFilePath,
+                                        DWORD cchFilePath, DWORD dwFlags)
+{
+    abort();
+}
+
+VOID WINAPI DebugBreak(void)
+{
+    abort();
+}
+
+INT WINAPI GetNumberFormatW(LCID Locale, DWORD dwFlags, LPCWSTR lpValue,
+                             const NUMBERFMTW *lpFormat, LPWSTR lpNumberStr, INT cchNumber)
+{
+    abort();
+}
+
+INT WINAPI GetTimeFormatW(LCID Locale, DWORD dwFlags, const SYSTEMTIME *lpTime,
+                           LPCWSTR lpFormat, LPWSTR lpTimeStr, INT cchTime)
+{
+    abort();
+}
+
+INT WINAPI GetCurrencyFormatW(LCID Locale, DWORD dwFlags, LPCWSTR lpValue,
+                               const CURRENCYFMTW *lpFormat, LPWSTR lpCurrencyStr, INT cchCurrency)
+{
+    abort();
+}
+
+INT WINAPI CompareStringOrdinal(LPCWSTR lpString1, int cchCount1, LPCWSTR lpString2,
+                                 int cchCount2, BOOL bCaseSensitive)
+{
+    abort();
+}
+
+BOOL WINAPI FindActCtxSectionStringW(ULONG Flags, CONST GUID *pControllingDllModule,
+                                      ULONG ulSectionId, PCWSTR pStringToFind,
+                                      ACTCTX_SECTION_KEYED_DATA *pActCtxSectionData)
+{
+    abort();
+}
+
+BOOL WINAPI InitOnceExecuteOnce(PINIT_ONCE InitOnce, PINIT_ONCE_FN InitFn,
+                                 PVOID Parameter, PVOID *Context)
+{
+    abort();
+}
+
+BOOL WINAPI HeapValidate(HANDLE HeapHandle, DWORD Flags, LPCVOID HeapInformation)
+{
+    abort();
+}
+
+int _strnicmp(const char *s1, const char *s2, size_t max)
+{
+    abort();
+}
+
+locale_t _create_locale(unsigned int category, const char *locale)
+{
+    abort();
+}
+
+void _free_locale(locale_t loc)
+{
+    abort();
+}
+
+SIZE_T WINAPI HeapSize(HANDLE hHeap, DWORD dwFlags, LPCVOID lpMem)
+{
+    abort();
+}
+
+BOOL WINAPI DisableThreadLibraryCalls(HMODULE hModule)
+{
+    abort();
+}
+
+LCID WINAPI ConvertDefaultLocale(LCID plcid)
+{
+    abort();
+}
+
+UINT WINAPI GetACP(void)
+{
+    abort();
+}
+
+INT WINAPI GetProfileStringW(LPCWSTR lpAppName, LPCWSTR lpKeyName, LPCWSTR lpDefault,
+                              LPWSTR lpReturnedString, UINT nSize)
+{
+    abort();
+}
+
+BOOL WINAPI GetStringTypeW(DWORD dwInfoType, LPCWSTR lpSrcStr, INT cchSrc, LPWORD lpCharTypes)
+{
+    abort();
+}
+
+BOOL WINAPI ClosePrinter(HANDLE hPrinter)
+{
+    abort();
+}
+
+BOOL WINAPI OpenPrinterW(LPWSTR lpPrinterName, HANDLE *phPrinter,
+                          LPPRINTER_DEFAULTSW pDefault)
+{
+    abort();
+}
+
+BOOL WINAPI ReadPrinter(HANDLE hPrinter, LPVOID buf, DWORD n, LPDWORD read)
+{
+    abort();
+}
+
+BOOL WINAPI WritePrinter(HANDLE hPrinter, LPVOID pBuf, DWORD cbBuf, LPDWORD lpdwBytesWritten)
+{
+    abort();
+}
+
+DWORD WINAPI StartDocPrinterW(HANDLE hPrinter, DWORD Level, LPBYTE pDocInfo)
+{
+    abort();
+}
+
+BOOL WINAPI EndDocPrinter(HANDLE hPrinter)
+{
+    abort();
+}
+
+BOOL WINAPI StartPagePrinter(HANDLE hPrinter)
+{
+    abort();
+}
+
+BOOL WINAPI EndPagePrinter(HANDLE hPrinter)
+{
+    abort();
+}
+
+BOOL WINAPI AbortPrinter(HANDLE hPrinter)
+{
+    abort();
+}
+
+BOOL WINAPI ResetPrinterW(HANDLE hPrinter, LPPRINTER_DEFAULTSW pDefault)
+{
+    abort();
+}
+
+LONG WINAPI SeekPrinter(HANDLE hPrinter, LONG byteCount, DWORD method)
+{
+    abort();
+}
+
+LPWSTR WINAPI StartDocDlgW(HANDLE hPrinter, DOCINFOW *docInfo)
+{
+    abort();
+}
+
+BOOL WINAPI ActivateActCtx(HANDLE hActCtx, ULONG_PTR *lpCookie)
+{
+    abort();
+}
+
+BOOL WINAPI DeactivateActCtx(DWORD dwFlags, ULONG_PTR ulCookie)
+{
+    abort();
+}
+
+BOOL WINAPI FindActCtxSectionGuid(ULONG dwFlags, CONST GUID *pControllingDllModule,
+                                    ULONG ulSectionId, CONST GUID *pGuidToFind,
+                                    ACTCTX_SECTION_KEYED_DATA *pActCtxSectionData)
+{
+    abort();
+}
+
+VOID WINAPI ReleaseActCtx(HANDLE ulCookie)
 {
     abort();
 }
