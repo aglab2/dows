@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.24)
 project(idl LANGUAGES C)
 
 set(COMMON_SOURCES
+    comcat_i.c
+    comcat_p.c
     objidl_i.c
     objidl_p.c
     oaidl_c.c
@@ -24,6 +26,8 @@ set(COMMON_SOURCES
     orpc_c.c
     orpc_i.c
     orpc_s.c
+    propidl_i.c
+    propidl_p.c
     unknwn_i.c
     unknwn_p.c
     wine/plugplay_c.c

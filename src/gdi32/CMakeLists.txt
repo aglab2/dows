@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.24)
 project(gdi32 LANGUAGES C)
 
 set(COMMON_SOURCES
+	_alias.c
 	dc.c
 	emfdc.c
 	enhmetafile.c
