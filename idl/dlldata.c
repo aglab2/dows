@@ -18,6 +18,7 @@ EXTERN_PROXY_FILE(servprov)
 EXTERN_PROXY_FILE(oleaut32_oaidl)
 EXTERN_PROXY_FILE(oleaut32_ocidl)
 EXTERN_PROXY_FILE(wincodec)
+EXTERN_PROXY_FILE(dcom)
 
 PROXYFILE_LIST_START
 /* Start of list */
@@ -31,6 +32,7 @@ PROXYFILE_LIST_START
   REFERENCE_PROXY_FILE(oleaut32_oaidl),
   REFERENCE_PROXY_FILE(oleaut32_ocidl),
   REFERENCE_PROXY_FILE(wincodec),
+  REFERENCE_PROXY_FILE(dcom),
 /* End of list */
 PROXYFILE_LIST_END
 

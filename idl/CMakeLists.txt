@@ -18,6 +18,9 @@ set(COMMON_SOURCES
     oleidl_s.c
     rpcrt4/cstub.c
     rpcrt4/ndr_ole.c
+    orpc_c.c
+    orpc_i.c
+    orpc_s.c
     unknwn_i.c
     unknwn_p.c
     wine/plugplay_c.c

@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.24)
+project(combase LANGUAGES C)
+
+set(COMMON_SOURCES
+    apartment.c
+    combase.c
+    errorinfo.c
+    hglobalstream.c
+    malloc.c
+    marshal.c
+    #roapi.c
+    #rpc.c
+    string.c
+    stubmanager.c
+    usrmarshal.c
+)
+
+add_library(combase SHARED ${COMMON_SOURCES})
+set_target_properties(combase PROPERTIES 
+    POSITION_INDEPENDENT_CODE ON
+)
+
+target_include_directories(combase PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
