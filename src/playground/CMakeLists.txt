@@ -1,2 +1,6 @@
 add_executable(playground playground.c)
 target_link_libraries(playground PRIVATE dows)
+target_link_libraries(playground PRIVATE user32)
+target_link_libraries(playground PRIVATE win32u)
+target_link_libraries(playground PRIVATE gdi32)
+target_link_libraries(playground PRIVATE atl)

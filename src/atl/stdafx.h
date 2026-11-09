@@ -9,7 +9,7 @@
 // Active Template Library product.
 
 #define _ATL_STATIC_LIB_IMPL
-#define _ATL_DEBUG_INTERFACES
+// #define _ATL_DEBUG_INTERFACES
 
 #include <atlbase.h>
 #include <atlcom.h>

@@ -11,7 +11,7 @@ set(COMMON_SOURCES
 	clipboard.c
 	clipping.c
 	cursoricon.c
-	#d3dkmt.c
+	d3dkmt.c
 	dc.c
 	dce.c
 	defwnd.c
