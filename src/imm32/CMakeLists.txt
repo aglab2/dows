@@ -1,0 +1,14 @@
+cmake_minimum_required(VERSION 3.24)
+project(imm32 LANGUAGES C)
+
+set(COMMON_SOURCES
+	ime.c
+	imm.c
+)
+
+add_library(imm32 SHARED ${COMMON_SOURCES})
+set_target_properties(imm32 PROPERTIES 
+    POSITION_INDEPENDENT_CODE ON
+)
+
+target_include_directories(imm32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../include)

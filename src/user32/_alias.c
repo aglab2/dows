@@ -348,10 +348,10 @@ extern void TranslateAcceleratorA(LONG arg_0, LONG arg_1, void* arg_2);
 //     NtUserAcquireInteractiveControlBackgroundAccess();
 // }
 
-// void ActivateKeyboardLayout(LONG arg_0, LONG arg_1)
-// {
-//     NtUserActivateKeyboardLayout(arg_0, arg_1);
-// }
+void ActivateKeyboardLayout(LONG arg_0, LONG arg_1)
+{
+    NtUserActivateKeyboardLayout(arg_0, arg_1);
+}
 
 // void AddClipboardFormatListener(LONG arg_0)
 // {
@@ -383,10 +383,10 @@ extern void TranslateAcceleratorA(LONG arg_0, LONG arg_1, void* arg_2);
 //     NtUserBeginLayoutUpdate();
 // }
 
-// void BeginPaint(LONG arg_0, void* arg_1)
-// {
-//     NtUserBeginPaint(arg_0, arg_1);
-// }
+void BeginPaint(LONG arg_0, void* arg_1)
+{
+    NtUserBeginPaint(arg_0, arg_1);
+}
 
 // void BroadcastSystemMessage(LONG arg_0, void* arg_1, LONG arg_2, LONG arg_3, LONG arg_4)
 // {
@@ -730,10 +730,10 @@ void EmptyClipboard(void)
 //     NtUserEndMenu();
 // }
 
-// void EndPaint(LONG arg_0, void* arg_1)
-// {
-//     NtUserEndPaint(arg_0, arg_1);
-// }
+void EndPaint(LONG arg_0, void* arg_1)
+{
+    NtUserEndPaint(arg_0, arg_1);
+}
 
 void EnumClipboardFormats(LONG arg_0)
 {
@@ -915,10 +915,10 @@ void GetKeyState(LONG arg_0)
     NtUserGetKeyState(arg_0);
 }
 
-// void GetKeyboardLayout(LONG arg_0)
-// {
-//     NtUserGetKeyboardLayout(arg_0);
-// }
+void GetKeyboardLayout(LONG arg_0)
+{
+    NtUserGetKeyboardLayout(arg_0);
+}
 
 // void GetKeyboardLayoutList(LONG arg_0, void* arg_1)
 // {
@@ -1370,10 +1370,10 @@ void PostQuitMessage(LONG arg_0)
 //     RealGetWindowClassA(arg_0, arg_1, arg_2);
 // }
 
-// void RedrawWindow(LONG arg_0, void* arg_1, LONG arg_2, LONG arg_3)
-// {
-//     NtUserRedrawWindow(arg_0, arg_1, arg_2, arg_3);
-// }
+void RedrawWindow(LONG arg_0, void* arg_1, LONG arg_2, LONG arg_3)
+{
+    NtUserRedrawWindow(arg_0, arg_1, arg_2, arg_3);
+}
 
 // void RegisterCloakedNotification(void)
 // {
@@ -1600,10 +1600,10 @@ void SetCursor(LONG arg_0)
 //     NtUserSetFallbackForeground();
 // }
 
-// void SetFocus(LONG arg_0)
-// {
-//     NtUserSetFocus(arg_0);
-// }
+void SetFocus(LONG arg_0)
+{
+    NtUserSetFocus(arg_0);
+}
 
 // void SetForegroundWindow(LONG arg_0)
 // {
@@ -1770,10 +1770,10 @@ void SetCursor(LONG arg_0)
 //     NtUserSetWindowPlacement(arg_0, arg_1);
 // }
 
-// void SetWindowPos(LONG arg_0, LONG arg_1, LONG arg_2, LONG arg_3, LONG arg_4, LONG arg_5, LONG arg_6)
-// {
-//     NtUserSetWindowPos(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6);
-// }
+void SetWindowPos(LONG arg_0, LONG arg_1, LONG arg_2, LONG arg_3, LONG arg_4, LONG arg_5, LONG arg_6)
+{
+    NtUserSetWindowPos(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6);
+}
 
 // void SetWindowRgn(LONG arg_0, LONG arg_1, LONG arg_2)
 // {
@@ -1840,10 +1840,10 @@ void SetCursor(LONG arg_0)
 //     NtUserShowScrollBar(arg_0, arg_1, arg_2);
 // }
 
-// void ShowWindow(LONG arg_0, LONG arg_1)
-// {
-//     NtUserShowWindow(arg_0, arg_1);
-// }
+void ShowWindow(LONG arg_0, LONG arg_1)
+{
+    NtUserShowWindow(arg_0, arg_1);
+}
 
 // void ShowWindowAsync(LONG arg_0, LONG arg_1)
 // {
@@ -1870,10 +1870,10 @@ void SetCursor(LONG arg_0)
 //     NtUserSwitchDesktop(arg_0);
 // }
 
-// void ToUnicodeEx(LONG arg_0, LONG arg_1, void* arg_2, void* arg_3, LONG arg_4, LONG arg_5, LONG arg_6)
-// {
-//     NtUserToUnicodeEx(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6);
-// }
+void ToUnicodeEx(LONG arg_0, LONG arg_1, void* arg_2, void* arg_3, LONG arg_4, LONG arg_5, LONG arg_6)
+{
+    NtUserToUnicodeEx(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6);
+}
 
 // void TrackMouseEvent(void* arg_0)
 // {
@@ -1935,10 +1935,10 @@ void UnhookWindowsHookEx(LONG arg_0)
 //     NtUserRealizePalette(arg_0);
 // }
 
-// void ValidateRect(LONG arg_0, void* arg_1)
-// {
-//     NtUserValidateRect(arg_0, arg_1);
-// }
+void ValidateRect(LONG arg_0, void* arg_1)
+{
+    NtUserValidateRect(arg_0, arg_1);
+}
 
 // void ValidateRgn(LONG arg_0, LONG arg_1)
 // {

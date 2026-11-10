@@ -1393,36 +1393,6 @@ BOOL WINAPI open_winstation_desktop(void)
     abort();
 }
 
-HWND WINAPI ImmGetContext(HWND hwnd)
-{
-    abort();
-}
-
-BOOL WINAPI ImmReleaseContext(HWND hwnd, void *himc)
-{
-    abort();
-}
-
-LONG WINAPI ImmGetCompositionStringW(void *himc, DWORD dwIndex, LPVOID lpBuf, DWORD dwBufLen)
-{
-    abort();
-}
-
-LONG WINAPI ImmGetCompositionStringA(void *himc, DWORD dwIndex, LPVOID lpBuf, DWORD dwBufLen)
-{
-    abort();
-}
-
-BOOL WINAPI ImmSetCompositionWindow(void *himc, void *lpCompForm)
-{
-    abort();
-}
-
-BOOL WINAPI ImmSetCompositionFontW(void *himc, void *lpFontStruct)
-{
-    abort();
-}
-
 struct _TEB * WINAPI NtCurrentTeb(void)
 {
     abort();
