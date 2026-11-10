@@ -20,6 +20,7 @@ Usage:
     python3 spec_parser.py <path_to_spec_file>
     python3 spec_parser.py <path_to_spec_file> --json
     python3 spec_parser.py <path_to_spec_file> --aliases-only
+    python3 spec_parser.py <path_to_spec_file> --version-script
 """
 
 import argparse
@@ -240,6 +241,47 @@ def format_table(spec):
     print(f"{'='*90}\n")
 
 
+def get_exported_names(spec):
+    """Get list of function names that are publicly exported.
+    
+    Includes:
+    - @ stdcall entries that don't have -private option
+    - Ordinal-based entries (lines starting with numbers) that don't have -private
+    Excludes @ stub entries, @ stdcall -private, @ stdcall -arch=*, and
+    ordinal entries with -private
+    """
+    exports = []
+    # Collect from @ stdcall aliases
+    for exp in spec.exports:
+        if exp.calling_convention == 'stdcall' and '-private' not in exp.options:
+            exports.append(exp.name)
+    # Collect from ordinal-based exports (lines starting with numbers)
+    for func in spec.internal_functions:
+        if func.calling_convention == 'stdcall' and '-private' not in func.options:
+            exports.append(func.name)
+    return sorted(exports)
+
+
+def generate_version_script(spec):
+    """Generate a GNU ld version script for symbol versioning.
+    
+    Exports only public API functions (@ stdcall without -private),
+    hiding all internal symbols including stubs and private exports.
+    """
+    exports = get_exported_names(spec)
+    version_name = "WINE_1.0"
+
+    lines = []
+    lines.append(f"{version_name} {{")
+    lines.append("  global:")
+    for name in exports:
+        lines.append(f"    {name};")
+    lines.append("  local:")
+    lines.append("    *;")
+    lines.append("};")
+    return "\n".join(lines)
+
+
 def generate_c_aliases(spec):
     """Generate a C source file with function implementations that call the internal functions.
     
@@ -325,6 +367,7 @@ def main():
     parser.add_argument("--internal-only", action="store_true", help="Show only internal functions")
     parser.add_argument("--csv", action="store_true", help="Output exports as CSV")
     parser.add_argument("--c-aliases", action="store_true", help="Generate C source with __attribute__((alias(...)))")
+    parser.add_argument("--version-script", action="store_true", help="Generate GNU ld version script (.sym)")
     parser.add_argument("--output", type=str, default=None, help="Output file path (default: stdout)")
 
     args = parser.parse_args()
@@ -338,6 +381,15 @@ def main():
 
     if args.json:
         print(json.dumps(spec.to_dict(), indent=2))
+    elif args.version_script:
+        exports = get_exported_names(spec)
+        print(f"Found {len(exports)} exported symbol(s).")
+        output = generate_version_script(spec)
+        if args.output:
+            Path(args.output).write_text(output)
+            print(f"Written version script to {args.output}")
+        else:
+            print(output)
     elif args.csv:
         print("export_name,arguments,internal_name,calling_convention,line_number")
         for exp in spec.exports:

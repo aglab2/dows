@@ -12,6 +12,7 @@ set(COMMON_SOURCES
 	datacache.c
 	defaulthandler.c
 	dictionary.c
+    dlldata.c
 	filelockbytes.c
 	filemoniker.c
 	ftmarshal.c
@@ -30,15 +31,20 @@ set(COMMON_SOURCES
 	stg_stream.c
 	storage32.c
 	usrmarshal.c
+
+    unknwn_p.c
+    objidl_p.c
+    oleidl_p.c
 )
 
 add_library(ole32 SHARED ${COMMON_SOURCES})
 set_target_properties(ole32 PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )
+target_link_options(ole32 PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/ole32.sym")
 
 target_compile_definitions(ole32 PRIVATE
-    -D_OLE32_
+    -D_OLE32_ -DENTRY_PREFIX=OLE32_ -DPROXY_CLSID=CLSID_PSFactoryBuffer -DWINE_REGISTER_DLL
 )
 
 target_include_directories(ole32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

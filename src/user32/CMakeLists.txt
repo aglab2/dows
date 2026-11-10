@@ -75,6 +75,7 @@ add_library(user32 SHARED ${COMMON_SOURCES})
 set_target_properties(user32 PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )
+target_link_options(user32 PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/user32.sym")
 
 target_compile_definitions(user32 PRIVATE
     -D_USER32_

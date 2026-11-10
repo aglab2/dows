@@ -1,0 +1,17 @@
+WINE_1.0 {
+  global:
+    CreateILockBytesOnHGlobal;
+    FmtIdToPropStgName;
+    GetConvertStg;
+    GetHGlobalFromILockBytes;
+    PropStgNameToFmtId;
+    ReadClassStg;
+    ReadClassStm;
+    StgCreatePropSetStg;
+    StgIsStorageFile;
+    StgIsStorageILockBytes;
+    WriteClassStg;
+    WriteClassStm;
+  local:
+    *;
+};

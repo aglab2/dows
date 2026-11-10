@@ -19,5 +19,6 @@ add_library(combase SHARED ${COMMON_SOURCES})
 set_target_properties(combase PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )
+target_link_options(combase PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/combase.sym")
 
 target_include_directories(combase PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

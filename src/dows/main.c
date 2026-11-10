@@ -1136,21 +1136,6 @@ NTSTATUS WINAPI wine_server_send_fd(int handle, int fd)
 }
 
 // ==================== OLE32 ====================
-HRESULT WINAPI OLE32_DllRegisterServer(void)
-{
-    abort();
-}
-
-HRESULT WINAPI OLE32_DllUnregisterServer(void)
-{
-    abort();
-}
-
-HRESULT WINAPI OLE32_DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID *ppv)
-{
-    abort();
-}
-
 HRESULT WINAPI RegSetValueW(HKEY hKey, LPCWSTR lpSubKey, DWORD dwType, LPCWSTR lpData, DWORD cbData)
 {
     abort();
@@ -1647,6 +1632,38 @@ PVOID WINAPI RtlImageRvaToVa(const IMAGE_NT_HEADERS*, HMODULE, DWORD, IMAGE_SECT
 }
 
 BOOL WINAPI DisableThreadLibraryCalls(HMODULE hModule)
+{
+    abort();
+}
+
+RPCRTAPI HRESULT RPC_ENTRY NdrDllCanUnloadNow( void *pPSFactoryBuffer )
+{
+    abort();
+}
+
+typedef struct ProxyFivoidleInfo ProxyFivoidleInfo;
+typedef struct CStdPSFactoryBuffer CStdPSFactoryBuffer;
+RPCRTAPI HRESULT RPC_ENTRY NdrDllGetClassObject( REFCLSID rclsid, REFIID riid, void **ppv, const ProxyFivoidleInfo **pProxyFileList, const CLSID *pclsid, CStdPSFactoryBuffer *pPSFactoryBuffer )
+{
+    abort();
+}
+
+void * __RPC_USER MIDL_user_allocate(SIZE_T size)
+{
+    return malloc(size);
+}
+
+void __RPC_USER MIDL_user_free(void *p)
+{
+    free(p);
+}
+
+HRESULT __cdecl __wine_register_resources(void)
+{
+    abort();
+}
+
+HRESULT __cdecl __wine_unregister_resources(void)
 {
     abort();
 }

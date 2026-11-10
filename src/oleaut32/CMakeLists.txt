@@ -19,15 +19,20 @@ set(COMMON_SOURCES
 	varformat.c
 	variant.c
 	vartype.c
+
+	dlldata.c
+	oleaut32_oaidl_p.c
+    oleaut32_ocidl_p.c
 )
 
 add_library(oleaut32 SHARED ${COMMON_SOURCES})
 set_target_properties(oleaut32 PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )
+target_link_options(oleaut32 PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/oleaut32.sym")
 
 target_compile_definitions(oleaut32 PRIVATE
-    -D_OLEAUT32_
+    -D_OLEAUT32_ -DENTRY_PREFIX=OLEAUTPS_ -DPROXY_DELEGATION -DWINE_REGISTER_DLL -DPROXY_CLSID=CLSID_PSFactoryBuffer
 )
 
 target_include_directories(oleaut32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

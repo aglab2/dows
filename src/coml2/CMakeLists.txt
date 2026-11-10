@@ -11,5 +11,6 @@ add_library(coml2 SHARED ${COMMON_SOURCES})
 set_target_properties(coml2 PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )
+target_link_options(coml2 PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/coml2.sym")
 
 target_include_directories(coml2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
