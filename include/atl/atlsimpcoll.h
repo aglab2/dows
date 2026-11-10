@@ -28,7 +28,7 @@
 #pragma push_macro("free")
 #undef free
 
-extern void *_recalloc(
+extern "C" void *_recalloc(
    void *memblock,
    size_t num,
    size_t size

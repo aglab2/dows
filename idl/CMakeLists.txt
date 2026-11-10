@@ -4,16 +4,17 @@ project(idl LANGUAGES C)
 set(COMMON_SOURCES
     comcat_i.c
     comcat_p.c
+    ctxtcall_i.c
     objidl_i.c
     objidl_p.c
-    oaidl_c.c
-    oaidl_i.c
-    oaidl_p.c
-    oaidl_s.c
-    ocidl_c.c
-    ocidl_i.c
-    ocidl_p.c
-    ocidl_s.c
+    oleaut32_oaidl_c.c
+    oleaut32_oaidl_i.c
+    oleaut32_oaidl_p.c
+    oleaut32_oaidl_s.c
+    oleaut32_ocidl_c.c
+    oleaut32_ocidl_i.c
+    oleaut32_ocidl_p.c
+    oleaut32_ocidl_s.c
     oleidl_c.c
     oleidl_i.c
     oleidl_p.c
@@ -28,6 +29,8 @@ set(COMMON_SOURCES
     orpc_s.c
     propidl_i.c
     propidl_p.c
+    servprov_i.c
+    servprov_p.c
     unknwn_i.c
     unknwn_p.c
     wine/plugplay_c.c

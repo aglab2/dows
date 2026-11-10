@@ -1,3 +1,5 @@
+#define INITGUID
+
 #include <windows.h>
 #include <winternl.h>
 #include <winspool.h>
@@ -121,11 +123,6 @@ HGLOBAL     WINAPI GlobalAlloc(UINT flag,SIZE_T dwBytes)
 }
 
 HGLOBAL     WINAPI GlobalReAlloc(HGLOBAL hMem, SIZE_T dwBytes, UINT flag)
-{
-    abort();
-}
-
-HRESULT WINAPI CoUnmarshalInterface(LPSTREAM pStm, REFIID riid, LPVOID* ppv)
 {
     abort();
 }
@@ -935,7 +932,853 @@ RPC_STATUS WINAPI UuidCreate(UUID *Uuid)
     abort();
 }
 
-void rpc_start_remoting(struct apartment *apt)
+void WINAPI memmove_s(void *dst, size_t size, const void *src, size_t count)
 {
     abort();
 }
+
+void WINAPI memcpy_s(void *dst, size_t size, const void *src, size_t count)
+{
+    abort();
+}
+
+void *WINAPI _recalloc(void *ptr, size_t count, size_t size)
+{
+    abort();
+}
+
+DWORD WINAPI WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds)
+{
+    abort();
+}
+
+DWORD WINAPI WaitForMultipleObjects(DWORD nCount, const HANDLE *pHandles, BOOL bWaitAll, DWORD dwMilliseconds)
+{
+    abort();
+}
+
+DWORD WINAPI WaitForMultipleObjectsEx(DWORD nCount, const HANDLE *pHandles, BOOL bWaitAll, DWORD dwMilliseconds, BOOL fAlertable)
+{
+    abort();
+}
+
+DWORD WINAPI MsgWaitForMultipleObjectsEx(DWORD nCount, const HANDLE *pHandles, DWORD dwMilliseconds, DWORD wakeMask, DWORD flags)
+{
+    abort();
+}
+
+HANDLE WINAPI CreateThread(LPSECURITY_ATTRIBUTES lpThreadAttributes, SIZE_T dwStackSize, LPTHREAD_START_ROUTINE lpStartAddress, LPVOID lpParameter, DWORD dwCreationFlags, LPDWORD lpThreadId)
+{
+    abort();
+}
+
+BOOL WINAPI PostThreadMessageW(DWORD idThread, UINT Msg, WPARAM wParam, LPARAM lParam)
+{
+    abort();
+}
+
+HANDLE WINAPI CreateEventW(LPSECURITY_ATTRIBUTES lpEventAttributes, BOOL bManualReset, BOOL bInitialState, LPCWSTR lpName)
+{
+    abort();
+}
+
+BOOL WINAPI SetEvent(HANDLE hEvent)
+{
+    abort();
+}
+
+BOOL WINAPI ResetEvent(HANDLE hEvent)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtDeviceIoControlFile(HANDLE FileHandle, HANDLE Event, PIO_APC_ROUTINE ApcRoutine, PVOID ApcContext, PIO_STATUS_BLOCK IoStatusBlock, ULONG IoControlCode, PVOID InputBuffer, ULONG InputBufferLength, PVOID OutputBuffer, ULONG OutputBufferLength)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtCallbackReturn(PVOID RecoveryContext, ULONG RecoveryContextSize, NTSTATUS Status)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtInitializeNlsFiles(void**,LCID*,LARGE_INTEGER*)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtQueryDefaultLocale(BOOLEAN,LCID*)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtDelayExecution(BOOLEAN,const LARGE_INTEGER*)
+{
+    abort();
+}
+
+NTSYSAPI ULONG     WINAPI NtGetTickCount(VOID)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtMapViewOfSection(HANDLE,HANDLE,PVOID*,ULONG_PTR,SIZE_T,const LARGE_INTEGER*,SIZE_T*,SECTION_INHERIT,ULONG,ULONG)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtQuerySystemInformation(SYSTEM_INFORMATION_CLASS SystemInformationClass, PVOID SystemInformation, ULONG SystemInformationLength, PULONG ReturnLength)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtOpenKey(PHANDLE,ACCESS_MASK,const OBJECT_ATTRIBUTES *)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtOpenKeyEx(PHANDLE,ACCESS_MASK,const OBJECT_ATTRIBUTES*,ULONG)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtQueryKey(HANDLE KeyHandle, KEY_INFORMATION_CLASS KeyInformationClass, PVOID KeyInformation, ULONG Length, PULONG ResultLength)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtQueryFullAttributesFile(const OBJECT_ATTRIBUTES*,FILE_NETWORK_OPEN_INFORMATION*)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtQueryInformationAtom(ATOM Atom, ATOM_INFORMATION_CLASS AtomInformationClass, PVOID AtomInformation, ULONG AtomInformationLength, PULONG ReturnLength)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtSetEvent(HANDLE,LONG*)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtEnumerateKey(HANDLE KeyHandle, ULONG Index, KEY_INFORMATION_CLASS KeyInformationClass, PVOID KeyInformation, ULONG Length, PULONG ResultLength)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtQueryValueKey(HANDLE,const UNICODE_STRING *,KEY_VALUE_INFORMATION_CLASS,void *,DWORD,DWORD *)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtAllocateVirtualMemory(HANDLE ProcessHandle, PVOID *BaseAddress, ULONG_PTR ZeroBits, PSIZE_T RegionSize, ULONG AllocationType, ULONG Protect)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtFreeVirtualMemory(HANDLE ProcessHandle, PVOID *BaseAddress, PSIZE_T RegionSize, ULONG FreeType)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtWaitForMultipleObjects(ULONG,const HANDLE*,WAIT_TYPE,BOOLEAN,const LARGE_INTEGER*)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtWaitForSingleObject(HANDLE,BOOLEAN,const LARGE_INTEGER*)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtGetContextThread(HANDLE ThreadHandle, PCONTEXT ThreadContext)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtQueryInformationToken(HANDLE TokenHandle, TOKEN_INFORMATION_CLASS TokenInformationClass, PVOID TokenInformation, ULONG TokenInformationLength, PULONG ReturnLength)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtCompareObjects(HANDLE Object1, HANDLE Object2)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtUnmapViewOfSection(HANDLE ProcessHandle, PVOID BaseAddress)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtOpenFile(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, OBJECT_ATTRIBUTES *ObjectAttributes, PIO_STATUS_BLOCK IoStatusBlock, ULONG ShareAccess, ULONG OpenOptions)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtCreateKey(PHANDLE,ACCESS_MASK,const OBJECT_ATTRIBUTES*,ULONG,const UNICODE_STRING*,ULONG,PULONG)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtSetValueKey(HANDLE,const UNICODE_STRING *,ULONG,ULONG,const void *,ULONG)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtDeleteKey(HANDLE KeyHandle)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtDeleteValueKey(HANDLE,const UNICODE_STRING *)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtOpenDirectoryObject(PHANDLE,ACCESS_MASK,const OBJECT_ATTRIBUTES*)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtEnumerateValueKey(HANDLE KeyHandle, ULONG Index, KEY_VALUE_INFORMATION_CLASS KeyValueInformationClass, PVOID KeyValueInformation, ULONG Length, PULONG ResultLength)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtQueryObject(HANDLE Handle, OBJECT_INFORMATION_CLASS ObjectInformationClass, PVOID ObjectInformation, ULONG ObjectInformationLength, PULONG ReturnLength)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtQueryPerformanceCounter(LARGE_INTEGER *PerformanceCounter, PLARGE_INTEGER PerformanceFrequency)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtCreateMutant(HANDLE*,ACCESS_MASK,const OBJECT_ATTRIBUTES*,BOOLEAN)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtReleaseMutant(HANDLE MutantHandle, PLONG PreviousCount)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtYieldExecution(void)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtClose(HANDLE Handle)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtResumeThread(HANDLE ThreadHandle, PULONG SuspendCount)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtAllocateLocallyUniqueId(PLUID Luid)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtRaiseException(PEXCEPTION_RECORD ExceptionRecord, PCONTEXT ContextRecord, BOOL FirstChance)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtQueryDirectoryFile(HANDLE,HANDLE,PIO_APC_ROUTINE,PVOID,PIO_STATUS_BLOCK,PVOID,ULONG,FILE_INFORMATION_CLASS,BOOLEAN,PUNICODE_STRING,BOOLEAN)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtOpenSection(HANDLE*,ACCESS_MASK,const OBJECT_ATTRIBUTES*)
+{
+    abort();
+}
+
+NTSTATUS  WINAPI NtGetNlsSectionPtr(ULONG,ULONG,void*,void**,SIZE_T*)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtCreateUserProcess(HANDLE*,HANDLE*,ACCESS_MASK,ACCESS_MASK,OBJECT_ATTRIBUTES*,OBJECT_ATTRIBUTES*,ULONG,ULONG,RTL_USER_PROCESS_PARAMETERS*,PS_CREATE_INFO*,PS_ATTRIBUTE_LIST*)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtAddAtom(const WCHAR*,ULONG,RTL_ATOM*)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtDuplicateObject(HANDLE SourceProcessHandle, HANDLE SourceHandle, HANDLE TargetProcessHandle, PHANDLE TargetHandle, ACCESS_MASK DesiredAccess, ULONG HandleAttributes, ULONG Options)
+{
+    abort();
+}
+
+// ==================== Rtl Functions ====================
+VOID WINAPI RtlInitUnicodeString(PUNICODE_STRING DestinationString, PCWSTR SourceString)
+{
+    abort();
+}
+
+VOID WINAPI RInitAnsiString(PANSI_STRING DestinationString, PCSZ SourceString)
+{
+    abort();
+}
+
+NTSYSAPI void      WINAPI RtlFreeUnicodeString(PUNICODE_STRING)
+{
+    abort();
+}
+
+BOOLEAN WINAPI RtlCreateUnicodeStringFromAsciiz(PUNICODE_STRING DestinationString, PCSZ SourceString)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlAnsiStringToUnicodeString(PUNICODE_STRING,PCANSI_STRING,BOOLEAN)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlUnicodeToMultiByteN(LPSTR,DWORD,LPDWORD,LPCWSTR,DWORD)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlUnicodeToMultiByteSize(PULONG,PCWSTR,ULONG)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlMultiByteToUnicodeN(LPWSTR,DWORD,LPDWORD,LPCSTR,DWORD)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlMultiByteToUnicodeSize(DWORD*,LPCSTR,ULONG)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlUnicodeToUTF8N(LPSTR,DWORD,LPDWORD,LPCWSTR,DWORD)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlUTF8ToUnicodeN(WCHAR*,DWORD,DWORD*,const char*,DWORD)
+{
+    abort();
+}
+
+NTSYSAPI PVOID     WINAPI RtlImageDirectoryEntryToData(HMODULE,BOOL,WORD,ULONG *)
+{
+    abort();
+}
+
+NTSYSAPI PIMAGE_NT_HEADERS WINAPI RtlImageNtHeader(HMODULE)
+{
+    abort();
+}
+
+NTSYSAPI PVOID     WINAPI RtlImageRvaToVa(const IMAGE_NT_HEADERS *,HMODULE,DWORD,IMAGE_SECTION_HEADER **)
+{
+    abort();
+}
+
+NTSYSAPI WCHAR     WINAPI RtlUpcaseUnicodeChar(WCHAR)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlUnicodeToCustomCPN(CPTABLEINFO*,char*,DWORD,DWORD*,const WCHAR*,DWORD)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlCustomCPToUnicodeN(CPTABLEINFO*,WCHAR*,DWORD,DWORD*,const char*,DWORD)
+{
+    abort();
+}
+
+NTSYSAPI void      WINAPI RtlInitCodePageTable(USHORT*,CPTABLEINFO*)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlFindActivationContextSectionString(ULONG,const GUID*,ULONG,const UNICODE_STRING*,PVOID)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlInitializeNtUserPfn(const void*,ULONG,const void*,ULONG,const void*,ULONG)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlRetrieveNtUserPfn(const void**,const void**,const void**)
+{
+    abort();
+}
+
+PPEB WINAPI RtlGetCurrentPeb(void)
+{
+    abort();
+}
+
+NTSYSAPI BOOLEAN   WINAPI RtlDosPathNameToNtPathName_U(PCWSTR,PUNICODE_STRING,PWSTR*,CURDIR*)
+{
+    abort();
+}
+
+void WINAPI RtlInitAnsiString(PANSI_STRING target, PCSZ source)
+{
+    abort();
+}
+
+WINUSERAPI LPSTR       WINAPI CharUpperA(LPSTR)
+{
+    abort();
+}
+
+LPWSTR WINAPI CharUpperW(LPWSTR)
+{
+    abort();
+}
+
+LPSTR WINAPI CharLowerA(LPSTR)
+{
+    abort();
+}
+
+LPWSTR WINAPI CharLowerW(LPWSTR)
+{
+    abort();
+}
+
+DWORD WINAPI CharUpperBuffW(LPWSTR,DWORD)
+{
+    abort();
+}
+
+DWORD WINAPI CharLowerBuffW(LPWSTR,DWORD)
+{
+    abort();
+}
+
+BOOL WINAPI EnumWindowStationsW(WINSTAENUMPROCW,LPARAM)
+{
+    abort();
+}
+
+BOOL WINAPI EnumDesktopsW(HWINSTA,DESKTOPENUMPROCW,LPARAM)
+{
+    abort();
+}
+
+HWINSTA WINAPI OpenWindowStationW(LPCWSTR,BOOL,ACCESS_MASK)
+{
+    abort();
+}
+
+BOOL WINAPI open_winstation_desktop(void)
+{
+    abort();
+}
+
+HWND WINAPI ImmGetContext(HWND hwnd)
+{
+    abort();
+}
+
+BOOL WINAPI ImmReleaseContext(HWND hwnd, void *himc)
+{
+    abort();
+}
+
+LONG WINAPI ImmGetCompositionStringW(void *himc, DWORD dwIndex, LPVOID lpBuf, DWORD dwBufLen)
+{
+    abort();
+}
+
+LONG WINAPI ImmGetCompositionStringA(void *himc, DWORD dwIndex, LPVOID lpBuf, DWORD dwBufLen)
+{
+    abort();
+}
+
+BOOL WINAPI ImmSetCompositionWindow(void *himc, void *lpCompForm)
+{
+    abort();
+}
+
+BOOL WINAPI ImmSetCompositionFontW(void *himc, void *lpFontStruct)
+{
+    abort();
+}
+
+struct _TEB * WINAPI NtCurrentTeb(void)
+{
+    abort();
+}
+
+HANDLE WINAPI PsGetCurrentThreadId(void)
+{
+    abort();
+}
+
+HANDLE WINAPI PsGetCurrentProcessId(void)
+{
+    abort();
+}
+
+BOOL WINAPI I_ScRegisterDeviceNotification(HANDLE hRecipient, void *NotifyFilter, DWORD Flags)
+{
+    abort();
+}
+
+BOOL WINAPI I_ScUnregisterDeviceNotification(HANDLE hRecipient, HANDLE hRegistrationHandle)
+{
+    abort();
+}
+
+BOOL WINAPI WDML_NotifyThreadDetach(void)
+{
+    abort();
+}
+
+// ==================== Wine internal ====================
+void __wine_exception_handler(void)
+{
+    abort();
+}
+
+void __wine_exception_handler_all(void)
+{
+    abort();
+}
+
+void __wine_exception_handler_page_fault(void)
+{
+    abort();
+}
+
+int __wine_setjmpex(void)
+{
+    abort();
+}
+
+VOID WINAPI KeUserModeCallback(ULONG FunctionIndex, PVOID Argument, ULONG ArgumentLength, PULONG ReturnLength, PVOID ReturnValue)
+{
+    abort();
+}
+
+NTSTATUS WINAPI wine_server_call(struct rpc_request *req)
+{
+    abort();
+}
+
+NTSTATUS WINAPI wine_server_handle_to_fd(int handle, int *fd)
+{
+    abort();
+}
+
+NTSTATUS WINAPI wine_server_send_fd(int handle, int fd)
+{
+    abort();
+}
+
+// ==================== OLE32 ====================
+HRESULT WINAPI OLE32_DllRegisterServer(void)
+{
+    abort();
+}
+
+HRESULT WINAPI OLE32_DllUnregisterServer(void)
+{
+    abort();
+}
+
+HRESULT WINAPI OLE32_DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID *ppv)
+{
+    abort();
+}
+
+HRESULT WINAPI RegSetValueW(HKEY hKey, LPCWSTR lpSubKey, DWORD dwType, LPCWSTR lpData, DWORD cbData)
+{
+    abort();
+}
+
+HRESULT WINAPI RegSetValueExW(HKEY hKey, LPCWSTR lpValueName, DWORD Reserved, DWORD dwType, const BYTE *lpData, DWORD cbData)
+{
+    abort();
+}
+
+LSTATUS WINAPI RegQueryValueW(HKEY,LPCWSTR,LPWSTR,LPLONG)
+{
+    abort();
+}
+
+LSTATUS WINAPI RegQueryValueA(HKEY,LPCSTR,LPSTR,LPLONG)
+{
+    abort();
+}
+
+HRESULT WINAPI RegEnumKeyW(HKEY hKey, DWORD dwIndex, LPWSTR lpName, DWORD cchName)
+{
+    abort();
+}
+
+HRESULT WINAPI RegEnumKeyExW(HKEY hKey, DWORD dwIndex, LPWSTR lpName, LPDWORD lpcchName, LPDWORD lpReserved, LPWSTR lpClass, LPDWORD lpcchClass, PFILETIME lpftLastWriteTime)
+{
+    abort();
+}
+
+HRESULT WINAPI RegDeleteKeyW(HKEY hKey, LPCWSTR lpSubKey)
+{
+    abort();
+}
+
+HRESULT WINAPI RegEnumValueW(HKEY hKey, DWORD dwIndex, LPWSTR lpValueName, LPDWORD lpcchValueName, LPDWORD lpReserved, LPDWORD lpType, LPBYTE lpData, LPDWORD lpcbData)
+{
+    abort();
+}
+
+HRESULT WINAPI PathCchFindExtension(PWSTR pszPath, ULONG cchPath, PWSTR *ppszEnd, PWSTR *ppszExtension)
+{
+    abort();
+}
+
+// ==================== OLEAUT32 ====================
+HRESULT WINAPI OLEAUTPS_DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID *ppv)
+{
+    abort();
+}
+
+HRESULT WINAPI OLEAUTPS_DllRegisterServer(void)
+{
+    abort();
+}
+
+HRESULT WINAPI OLEAUTPS_DllUnregisterServer(void)
+{
+    abort();
+}
+
+HRESULT WINAPI OLEAUTPS_DllMain(HINSTANCE hInst, ULONG ulReason, LPVOID lpvReserved)
+{
+    abort();
+}
+
+HRESULT WINAPI CreatePropertySheetPageW(void *ppsp)
+{
+    abort();
+}
+
+HRESULT WINAPI PropertySheetW(void **ppsps, HWND hwndParent, LPCWSTR caption)
+{
+    abort();
+}
+
+HRESULT WINAPI CreateStubFromTypeInfo(void *ptinfo, REFIID riid, LPVOID *ppv)
+{
+    abort();
+}
+
+HRESULT WINAPI CreateProxyFromTypeInfo(void *pUnk, void *ptinfo, REFIID riid, DWORD dwDestContext, void *pvDestContext, DWORD mshlflags, void **ppUnk)
+{
+    abort();
+}
+
+HRESULT WINAPI CreateURLMoniker(void *pbc, void *pmkURL, void **ppmk)
+{
+    abort();
+}
+
+HRESULT WINAPI WICConvertBitmapSource(REFGUID srcFormat, void *pISrc, void **ppIBitmapConverted)
+{
+    abort();
+}
+
+HRESULT WINAPI WICCreateImagingFactory_Proxy(void **ppFactory)
+{
+    abort();
+}
+
+HRESULT WINAPI CoInternetParseUrl(void *pzString, DWORD ParseAction, DWORD dwFlags, PWSTR pzResult, DWORD cchResult, DWORD *pcchResult, DWORD dwReserved)
+{
+    abort();
+}
+
+HRESULT WINAPI LZOpenFileW(LPCWSTR lpFileName, LPOFSTRUCT lpOFStruct, UINT uStyle)
+{
+    abort();
+}
+
+LONG WINAPI LZRead(HFILE hf, LPSTR lpBuffer, LONG lBytesToRead)
+{
+    abort();
+}
+
+LONG WINAPI LZSeek(LONG lOffset, int iOrigin)
+{
+    abort();
+}
+
+LONG WINAPI LZClose(HFILE hf)
+{
+    abort();
+}
+
+HRESULT WINAPI RegDeleteKeyExW(HKEY hKey, LPCWSTR lpSubKey, REGSAM samDesired, DWORD dwReserved)
+{
+    abort();
+}
+
+HRESULT WINAPI RegEnumKeyExA(HKEY hKey, DWORD dwIndex, LPSTR lpName, LPDWORD lpcchName, LPDWORD lpReserved, LPSTR lpClass, LPDWORD lpcchClass, PFILETIME lpftLastWriteTime)
+{
+    abort();
+}
+
+HRESULT WINAPI RegQueryValueExA(HKEY hKey, LPCSTR lpValueName, LPDWORD lpReserved, LPDWORD lpType, LPBYTE lpData, LPDWORD lpcbData)
+{
+    abort();
+}
+
+// ==================== IDL / NDR ====================
+HRESULT WINAPI CStdStubBuffer_Release(void *pStub)
+{
+    abort();
+}
+
+HRESULT WINAPI CStdStubBuffer2_Release(void *pStub)
+{
+    abort();
+}
+
+HRESULT WINAPI ICatInformation_EnumClassesOfCategories_Stub(void)
+{
+    abort();
+}
+
+HRESULT WINAPI ICatInformation_EnumClassesOfCategories_Proxy(void)
+{
+    abort();
+}
+
+HRESULT WINAPI ICatInformation_IsClassOfCategories_Stub(void)
+{
+    abort();
+}
+
+HRESULT WINAPI ICatInformation_IsClassOfCategories_Proxy(void)
+{
+    abort();
+}
+
+HRESULT WINAPI IEnumSTATPROPSETSTG_Next_Stub(void)
+{
+    abort();
+}
+
+HRESULT WINAPI IEnumSTATPROPSETSTG_Next_Proxy(void)
+{
+    abort();
+}
+
+HRESULT WINAPI IEnumSTATPROPSTG_Next_Stub(void)
+{
+    abort();
+}
+
+HRESULT WINAPI IEnumSTATPROPSTG_Next_Proxy(void)
+{
+    abort();
+}
+
+HRESULT WINAPI NdrClientCall2(PVOID PfnClientCall, const void *FormatString, ...)
+{
+    abort();
+}
+
+HRESULT WINAPI ndr_stubless_client_call(const void *FormatString, ...)
+{
+    abort();
+}
+
+HRESULT WINAPI create_proxy(void)
+{
+    abort();
+}
+
+HRESULT WINAPI create_stub(void)
+{
+    abort();
+}
+
+HRESULT WINAPI plugplay_rpc_handle_rundown(void)
+{
+    abort();
+}
+
+HRESULT WINAPI UuidFromStringW(RPC_WSTR StringUuid, UUID *Uuid)
+{
+    abort();
+}
+
+BOOL WINAPI RegOpenKeyA(HKEY hKey, LPCSTR lpSubKey, PHKEY phkResult)
+{
+    abort();
+}
+
+NTSTATUS WINAPI LdrLoadDll(LPCWSTR, DWORD *, const UNICODE_STRING*, HMODULE*)
+{
+    abort();
+}
+
+NTSTATUS WINAPI LdrGetDllFullName(HMODULE BaseAddress, PUNICODE_STRING FullPath)
+{
+    abort();
+}
+
+NTSTATUS WINAPI LdrQueryImageFileExecutionOptions(const UNICODE_STRING*,LPCWSTR,ULONG,void*,ULONG,ULONG*)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtQuerySystemTime(PLARGE_INTEGER)
+{
+    abort();
+}
+
+const GUID GUID_NULL = { 0x00000000, 0x0000, 0x0000, { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } };
+
+const void *__ImageBase;
+
+HRESULT CALLBACK IServiceProvider_QueryService_Proxy(
+    void* This,
+    REFGUID guidService,
+    REFIID riid,
+    void** ppvObject)
+{
+    abort();
+}
+
+HRESULT __RPC_STUB IServiceProvider_QueryService_Stub(
+    void* This,
+    REFGUID guidService,
+    REFIID riid,
+    void** ppvObject)
+{
+    abort();
+}
+
+DEFINE_OLEGUID(IID_StdOle, 0x00020430,0,0);
+DEFINE_GUID(CLSID_StdComponentCategoriesMgr, 0x0002e005, 0x00, 0x00, 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46);
+

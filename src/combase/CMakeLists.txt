@@ -7,11 +7,11 @@ set(COMMON_SOURCES
     errorinfo.c
     hglobalstream.c
     malloc.c
-    #marshal.c
+    marshal.c
     #roapi.c
-    #rpc.c
+    rpc.c
     string.c
-    #stubmanager.c
+    stubmanager.c
     usrmarshal.c
 )
 

@@ -7,6 +7,10 @@
 
 #include "corecrt.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define wcsicmp _wcsicmp
 #define _wcsicmp wcscasecmp
 #define _wcsnicmp wcsncasecmp
@@ -60,3 +64,7 @@ _ACRTIMP errno_t       __cdecl _wsplitpath_s(const wchar_t*,wchar_t*,size_t,wcha
 _ACRTIMP int           __cdecl _wmakepath_s(wchar_t*,size_t,const wchar_t*,const wchar_t*,const wchar_t*,const wchar_t*);
 
 _ACRTIMP extern int _putws (const wchar_t *__s);
+
+#ifdef __cplusplus
+}
+#endif
