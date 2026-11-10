@@ -4,6 +4,7 @@ project(dows LANGUAGES CXX)
 set(COMMON_SOURCES
 	main.c
     critical_section.c
+    strings.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

@@ -16,28 +16,6 @@ typedef OLECHAR *LPOLESTR;
 
 // Some function I want to be explicitly mapped to be UTF-8
 
-INT WINAPI DECLSPEC_HOTPATCH WideCharToMultiByte( UINT codepage, DWORD flags, LPCWSTR src, INT srclen,
-                                                  LPSTR dst, INT dstlen, LPCSTR defchar, BOOL *used )
-{
-    return wcstombs( dst, src, dstlen );
-}
-
-INT WINAPI DECLSPEC_HOTPATCH MultiByteToWideChar( UINT codepage, DWORD flags, const char *src, INT srclen,
-                                                  WCHAR *dst, INT dstlen )
-{
-    return mbstowcs( dst, src, dstlen );
-}
-
-BOOL        WINAPI IsDBCSLeadByte(BYTE v)
-{
-    return FALSE;
-}
-
-BOOL        WINAPI IsDBCSLeadByteEx(UINT codepage, BYTE v)
-{
-    return FALSE;
-}
-
 BOOL        WINAPI HeapFree(HANDLE hHeap, DWORD dwFlags, LPVOID lpMem)
 {
     free( lpMem );
@@ -282,11 +260,6 @@ BOOL        WINAPI GetModuleHandleExW(DWORD,LPCWSTR,HMODULE*)
     abort();
 }
 
-BOOL        WINAPI GetCPInfo(UINT,LPCPINFO)
-{
-    abort();
-}
-
 HMODULE     WINAPI LoadLibraryExW(LPCWSTR,HANDLE,DWORD)
 {
     abort();
@@ -297,10 +270,7 @@ DWORD       WINAPI GetModuleFileNameW(HMODULE,LPWSTR,DWORD)
     abort();
 }
 
-UINT        WINAPI GetOEMCP(void)
-{
-    abort();
-}
+
 
 LSTATUS   WINAPI RegOpenKeyW(HKEY,LPCWSTR,PHKEY)
 {
@@ -313,11 +283,6 @@ LSTATUS   WINAPI RegGetValueW(HKEY,LPCWSTR,LPCWSTR,DWORD,LPDWORD,PVOID,LPDWORD)
 }
 
 LSTATUS   WINAPI RegCloseKey(HKEY)
-{
-    abort();
-}
-
-BOOL        WINAPI IsValidLocale(LCID,DWORD)
 {
     abort();
 }
@@ -338,11 +303,6 @@ BOOL        WINAPI FindClose(HANDLE)
 }
 
 UINT        WINAPI GetDriveTypeW(LPCWSTR)
-{
-    abort();
-}
-
-INT         WINAPI CompareStringW(LCID,DWORD,LPCWSTR,INT,LPCWSTR,INT)
 {
     abort();
 }
@@ -523,21 +483,6 @@ VOID WINAPI RtlSetLastWin32Error(ULONG Win32Error)
     abort();
 }
 
-WCHAR WINAPI RtlDowncaseUnicodeChar(WCHAR SourceCharacter)
-{
-    abort();
-}
-
-const char *WINAPI ntdll_get_dos_file_name(void)
-{
-    abort();
-}
-
-const char *WINAPI ntdll_get_unix_file_name(void)
-{
-    abort();
-}
-
 const char *WINAPI ntdll_get_build_dir(void)
 {
     abort();
@@ -595,11 +540,6 @@ UINT WINAPI GetTempPathW(UINT nBufferLength, LPWSTR lpBuffer)
     abort();
 }
 
-DWORD WINAPI ExpandEnvironmentStringsW(LPCWSTR lpSrc, LPWSTR lpDst, DWORD nSize)
-{
-    abort();
-}
-
 DWORD WINAPI GetFileAttributesW(LPCWSTR lpFileName)
 {
     abort();
@@ -607,12 +547,6 @@ DWORD WINAPI GetFileAttributesW(LPCWSTR lpFileName)
 
 BOOL WINAPI GetFileAttributesExW(LPCWSTR lpFileName, GET_FILEEX_INFO_LEVELS fInfoLevelId,
                                   LPVOID lpFileInformation)
-{
-    abort();
-}
-
-DWORD WINAPI GetFullPathNameW(LPCWSTR lpFileName, DWORD nBufferLength, LPWSTR lpBuffer,
-                              LPWSTR *lpFilePart)
 {
     abort();
 }
@@ -635,16 +569,6 @@ BOOL WINAPI UnlockFileEx(HANDLE hFile, DWORD dwReserved, DWORD nNumberOfBytesLow
 }
 
 VOID WINAPI Sleep(DWORD dwMilliseconds)
-{
-    abort();
-}
-
-LCID WINAPI GetThreadLocale(void)
-{
-    abort();
-}
-
-LCID WINAPI GetSystemDefaultLCID(void)
 {
     abort();
 }
@@ -693,33 +617,7 @@ BOOL WINAPI IsBadReadPtr(const VOID *lp, UINT_PTR ucb)
     abort();
 }
 
-INT WINAPI lstrcmpA(LPCSTR lpString1, LPCSTR lpString2)
-{
-    abort();
-}
-
-INT WINAPI lstrcmpW(LPCWSTR lpString1, LPCWSTR lpString2)
-{
-    abort();
-}
-
-INT WINAPI lstrcmpiA(LPCSTR lpString1, LPCSTR lpString2)
-{
-    abort();
-}
-
-INT WINAPI lstrcmpiW(LPCWSTR lpString1, LPCWSTR lpString2)
-{
-    abort();
-}
-
 BOOL WINAPI IsWow64Process(HANDLE hProcess, PBOOL Wow64Process)
-{
-    abort();
-}
-
-DWORD WINAPI GetFinalPathNameByHandleW(HANDLE hFile, LPWSTR lpszFilePath,
-                                        DWORD cchFilePath, DWORD dwFlags)
 {
     abort();
 }
@@ -747,12 +645,6 @@ INT WINAPI GetCurrencyFormatW(LCID Locale, DWORD dwFlags, LPCWSTR lpValue,
     abort();
 }
 
-INT WINAPI CompareStringOrdinal(LPCWSTR lpString1, int cchCount1, LPCWSTR lpString2,
-                                 int cchCount2, BOOL bCaseSensitive)
-{
-    abort();
-}
-
 BOOL WINAPI FindActCtxSectionStringW(ULONG Flags, CONST GUID *pControllingDllModule,
                                       ULONG ulSectionId, PCWSTR pStringToFind,
                                       ACTCTX_SECTION_KEYED_DATA *pActCtxSectionData)
@@ -771,48 +663,13 @@ BOOL WINAPI HeapValidate(HANDLE HeapHandle, DWORD Flags, LPCVOID HeapInformation
     abort();
 }
 
-int _strnicmp(const char *s1, const char *s2, size_t max)
-{
-    abort();
-}
-
-locale_t _create_locale(unsigned int category, const char *locale)
-{
-    abort();
-}
-
-void _free_locale(locale_t loc)
-{
-    abort();
-}
-
 SIZE_T WINAPI HeapSize(HANDLE hHeap, DWORD dwFlags, LPCVOID lpMem)
-{
-    abort();
-}
-
-BOOL WINAPI DisableThreadLibraryCalls(HMODULE hModule)
-{
-    abort();
-}
-
-LCID WINAPI ConvertDefaultLocale(LCID plcid)
-{
-    abort();
-}
-
-UINT WINAPI GetACP(void)
 {
     abort();
 }
 
 INT WINAPI GetProfileStringW(LPCWSTR lpAppName, LPCWSTR lpKeyName, LPCWSTR lpDefault,
                               LPWSTR lpReturnedString, UINT nSize)
-{
-    abort();
-}
-
-BOOL WINAPI GetStringTypeW(DWORD dwInfoType, LPCWSTR lpSrcStr, INT cchSrc, LPWORD lpCharTypes)
 {
     abort();
 }
@@ -1202,157 +1059,6 @@ NTSTATUS WINAPI NtDuplicateObject(HANDLE SourceProcessHandle, HANDLE SourceHandl
     abort();
 }
 
-// ==================== Rtl Functions ====================
-VOID WINAPI RtlInitUnicodeString(PUNICODE_STRING DestinationString, PCWSTR SourceString)
-{
-    abort();
-}
-
-VOID WINAPI RInitAnsiString(PANSI_STRING DestinationString, PCSZ SourceString)
-{
-    abort();
-}
-
-NTSYSAPI void      WINAPI RtlFreeUnicodeString(PUNICODE_STRING)
-{
-    abort();
-}
-
-BOOLEAN WINAPI RtlCreateUnicodeStringFromAsciiz(PUNICODE_STRING DestinationString, PCSZ SourceString)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI RtlAnsiStringToUnicodeString(PUNICODE_STRING,PCANSI_STRING,BOOLEAN)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI RtlUnicodeToMultiByteN(LPSTR,DWORD,LPDWORD,LPCWSTR,DWORD)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI RtlUnicodeToMultiByteSize(PULONG,PCWSTR,ULONG)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI RtlMultiByteToUnicodeN(LPWSTR,DWORD,LPDWORD,LPCSTR,DWORD)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI RtlMultiByteToUnicodeSize(DWORD*,LPCSTR,ULONG)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI RtlUnicodeToUTF8N(LPSTR,DWORD,LPDWORD,LPCWSTR,DWORD)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI RtlUTF8ToUnicodeN(WCHAR*,DWORD,DWORD*,const char*,DWORD)
-{
-    abort();
-}
-
-NTSYSAPI PVOID     WINAPI RtlImageDirectoryEntryToData(HMODULE,BOOL,WORD,ULONG *)
-{
-    abort();
-}
-
-NTSYSAPI PIMAGE_NT_HEADERS WINAPI RtlImageNtHeader(HMODULE)
-{
-    abort();
-}
-
-NTSYSAPI PVOID     WINAPI RtlImageRvaToVa(const IMAGE_NT_HEADERS *,HMODULE,DWORD,IMAGE_SECTION_HEADER **)
-{
-    abort();
-}
-
-NTSYSAPI WCHAR     WINAPI RtlUpcaseUnicodeChar(WCHAR)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI RtlUnicodeToCustomCPN(CPTABLEINFO*,char*,DWORD,DWORD*,const WCHAR*,DWORD)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI RtlCustomCPToUnicodeN(CPTABLEINFO*,WCHAR*,DWORD,DWORD*,const char*,DWORD)
-{
-    abort();
-}
-
-NTSYSAPI void      WINAPI RtlInitCodePageTable(USHORT*,CPTABLEINFO*)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI RtlFindActivationContextSectionString(ULONG,const GUID*,ULONG,const UNICODE_STRING*,PVOID)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI RtlInitializeNtUserPfn(const void*,ULONG,const void*,ULONG,const void*,ULONG)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI RtlRetrieveNtUserPfn(const void**,const void**,const void**)
-{
-    abort();
-}
-
-PPEB WINAPI RtlGetCurrentPeb(void)
-{
-    abort();
-}
-
-NTSYSAPI BOOLEAN   WINAPI RtlDosPathNameToNtPathName_U(PCWSTR,PUNICODE_STRING,PWSTR*,CURDIR*)
-{
-    abort();
-}
-
-void WINAPI RtlInitAnsiString(PANSI_STRING target, PCSZ source)
-{
-    abort();
-}
-
-WINUSERAPI LPSTR       WINAPI CharUpperA(LPSTR)
-{
-    abort();
-}
-
-LPWSTR WINAPI CharUpperW(LPWSTR)
-{
-    abort();
-}
-
-LPSTR WINAPI CharLowerA(LPSTR)
-{
-    abort();
-}
-
-LPWSTR WINAPI CharLowerW(LPWSTR)
-{
-    abort();
-}
-
-DWORD WINAPI CharUpperBuffW(LPWSTR,DWORD)
-{
-    abort();
-}
-
-DWORD WINAPI CharLowerBuffW(LPWSTR,DWORD)
-{
-    abort();
-}
-
 BOOL WINAPI EnumWindowStationsW(WINSTAENUMPROCW,LPARAM)
 {
     abort();
@@ -1496,11 +1202,6 @@ HRESULT WINAPI RegDeleteKeyW(HKEY hKey, LPCWSTR lpSubKey)
 }
 
 HRESULT WINAPI RegEnumValueW(HKEY hKey, DWORD dwIndex, LPWSTR lpValueName, LPDWORD lpcchValueName, LPDWORD lpReserved, LPDWORD lpType, LPBYTE lpData, LPDWORD lpcbData)
-{
-    abort();
-}
-
-HRESULT WINAPI PathCchFindExtension(PWSTR pszPath, ULONG cchPath, PWSTR *ppszEnd, PWSTR *ppszExtension)
 {
     abort();
 }
@@ -1909,11 +1610,6 @@ HMODULE WINAPI GetModuleHandleA(LPCSTR lpModuleName)
     abort();
 }
 
-int WINAPI LCMapStringW(LCID Locale, DWORD dwMapFlags, LPCWSTR lpSrc, int cchSrc, LPWSTR lpDst, int cchDst)
-{
-    abort();
-}
-
 DWORD WINAPI GlobalFlags(HGLOBAL hMem)
 {
     abort();
@@ -1925,6 +1621,47 @@ WINBASEAPI UINT        WINAPI GetSystemWow64DirectoryW(LPWSTR,UINT)
 }
 
 RPCRTAPI RPC_STATUS RPC_ENTRY UuidCreateNil( UUID* Uuid )
+{
+    abort();
+}
+
+// ==================== NTAPI symbols ====================
+PIMAGE_NT_HEADERS WINAPI RtlImageNtHeader(HMODULE Base)
+{
+    abort();
+}
+
+PEB *WINAPI RtlGetCurrentPeb(void)
+{
+    abort();
+}
+
+PVOID WINAPI RtlImageDirectoryEntryToData(HMODULE Base, BOOL MappedAsImage, WORD DirectoryEntry, ULONG *Size)
+{
+    abort();
+}
+
+NTSTATUS WINAPI RtlInitializeNtUserPfn(const void*, ULONG, const void*, ULONG, const void*, ULONG)
+{
+    abort();
+}
+
+NTSTATUS WINAPI RtlRetrieveNtUserPfn(const void**, const void**, const void**)
+{
+    abort();
+}
+
+NTSTATUS WINAPI RtlFindActivationContextSectionString(ULONG, const GUID*, ULONG, const UNICODE_STRING*, PVOID)
+{
+    abort();
+}
+
+PVOID WINAPI RtlImageRvaToVa(const IMAGE_NT_HEADERS*, HMODULE, DWORD, IMAGE_SECTION_HEADER**)
+{
+    abort();
+}
+
+BOOL WINAPI DisableThreadLibraryCalls(HMODULE hModule)
 {
     abort();
 }
