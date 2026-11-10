@@ -5,6 +5,8 @@ set(COMMON_SOURCES
 	main.c
     critical_section.c
     strings.c
+    tls.c
+    alloc.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

@@ -458,16 +458,6 @@ int __cdecl __stdio_common_vswscanf(unsigned __int64 opts, const wchar_t *str, s
     abort();
 }
 
-PVOID WINAPI RtlAllocateHeap(PVOID HeapHandle, ULONG Flags, SIZE_T Size)
-{
-    abort();
-}
-
-BOOLEAN WINAPI RtlFreeHeap(PVOID HeapHandle, ULONG Flags, PVOID Address)
-{
-    abort();
-}
-
 ULONG WINAPI RtlNtStatusToDosError(NTSTATUS Status)
 {
     abort();
@@ -1075,11 +1065,6 @@ HWINSTA WINAPI OpenWindowStationW(LPCWSTR,BOOL,ACCESS_MASK)
 }
 
 BOOL WINAPI open_winstation_desktop(void)
-{
-    abort();
-}
-
-struct _TEB * WINAPI NtCurrentTeb(void)
 {
     abort();
 }
