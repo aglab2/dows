@@ -112,6 +112,11 @@ WINBASEAPI BOOL        WINAPI InitializeCriticalSectionEx(CRITICAL_SECTION *,DWO
     abort();
 }
 
+WINBASEAPI BOOL        WINAPI InitializeCriticalSectionAndSpinCount(CRITICAL_SECTION *,DWORD)
+{
+    abort();
+}
+
 SIZE_T      WINAPI GlobalSize(HGLOBAL hMem)
 {
     abort();
@@ -1752,3 +1757,199 @@ HRESULT __RPC_STUB IServiceProvider_QueryService_Stub(
 DEFINE_OLEGUID(IID_StdOle, 0x00020430,0,0);
 DEFINE_GUID(CLSID_StdComponentCategoriesMgr, 0x0002e005, 0x00, 0x00, 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46);
 
+// ==================== COM/ROT symbols ====================
+struct _IUnknown; typedef struct _IUnknown IUnknown;
+struct _IEnumRunning; typedef struct _IEnumRunning IEnumRunning;
+
+typedef HANDLE SC_HANDLE;
+typedef HANDLE SERVICE_STATUS_HANDLE;
+typedef DWORD SC_STATUS_TYPE;
+
+HRESULT WINAPI IrotRegister(IUnknown *pUnk, LPDWORD pdwRegister)
+{
+    abort();
+}
+
+HRESULT WINAPI IrotRevoke(DWORD dwRegister)
+{
+    abort();
+}
+
+HRESULT WINAPI IrotGetObject(LPCWSTR pszDisplayName, IUnknown **ppUnk)
+{
+    abort();
+}
+
+DWORD WINAPI IrotIsRunning(LPCWSTR pszDisplayName)
+{
+    abort();
+}
+
+HRESULT WINAPI IrotGetTimeOfLastChange(LPCWSTR pszDisplayName, FILETIME *pft)
+{
+    abort();
+}
+
+HRESULT WINAPI IrotNoteChangeTime(DWORD dwRegister, FILETIME *pft)
+{
+    abort();
+}
+
+HRESULT WINAPI IrotEnumRunning(IEnumRunning **ppEnum)
+{
+    abort();
+}
+
+// ==================== RPC symbols ====================
+RPC_STATUS WINAPI I_RpcExceptionFilter(ULONG FaultCode)
+{
+    abort();
+}
+
+RPC_STATUS WINAPI I_RpcGetBuffer(RPC_MESSAGE *Message)
+{
+    abort();
+}
+
+RPC_STATUS WINAPI I_RpcSendReceive(RPC_MESSAGE *Message)
+{
+    abort();
+}
+
+RPC_STATUS WINAPI I_RpcFreeBuffer(RPC_MESSAGE *Message)
+{
+    abort();
+}
+
+RPC_STATUS WINAPI RpcStringBindingComposeW(RPC_WSTR ObjUuid, RPC_WSTR Protseq, RPC_WSTR NetworkAddr, RPC_WSTR Endpoint, RPC_WSTR Options, RPC_WSTR *StringBinding)
+{
+    abort();
+}
+
+RPC_STATUS WINAPI RpcBindingFromStringBindingW(RPC_WSTR StringBinding, RPC_BINDING_HANDLE *BindingHandle)
+{
+    abort();
+}
+
+RPC_STATUS WINAPI RpcBindingFree(RPC_BINDING_HANDLE *BindingHandle)
+{
+    abort();
+}
+
+RPC_STATUS WINAPI RpcBindingSetObject(RPC_BINDING_HANDLE Binding, UUID *ObjectUuid)
+{
+    abort();
+}
+
+RPC_STATUS WINAPI RpcBindingInqObject(RPC_BINDING_HANDLE Binding, UUID *ObjectUuid)
+{
+    abort();
+}
+
+RPC_STATUS WINAPI RpcServerUseProtseqEpW(RPC_WSTR ProtocolSeq, unsigned MaxCalls, RPC_WSTR Endpoint, void *SecurityDescriptor)
+{
+    abort();
+}
+
+RPC_STATUS WINAPI RpcServerRegisterIfEx(RPC_IF_HANDLE IfSpec, UUID* MgrTypeUuid, RPC_MGR_EPV* MgrEpv, unsigned int Flags, unsigned int MaxCalls, RPC_IF_CALLBACK_FN* IfCallbackFn)
+{
+    abort();
+}
+
+RPC_STATUS WINAPI RpcServerUnregisterIf(RPC_IF_HANDLE IfSpec, UUID *MgrTypeUuid, unsigned int WaitForCallsToComplete)
+{
+    abort();
+}
+
+RPC_STATUS WINAPI RpcStringFreeW(RPC_WSTR *String)
+{
+    abort();
+}
+
+// ==================== Service/Thread symbols ====================
+HANDLE WINAPI OpenSCManagerW(LPCWSTR lpMachineName, LPCWSTR lpDatabaseName, DWORD dwDesiredAccess)
+{
+    abort();
+}
+
+BOOL WINAPI CloseServiceHandle(SC_HANDLE hSCObject)
+{
+    abort();
+}
+
+SERVICE_STATUS_HANDLE WINAPI OpenServiceW(SC_HANDLE hSCManager, LPCWSTR lpServiceName, DWORD dwDesiredAccess)
+{
+    abort();
+}
+
+BOOL WINAPI StartServiceW(SERVICE_STATUS_HANDLE hService, DWORD dwNumServiceArgs, LPCWSTR *lpServiceArgVectors)
+{
+    abort();
+}
+
+BOOL WINAPI QueryServiceStatusEx(SERVICE_STATUS_HANDLE hService, SC_STATUS_TYPE InfoLevel, LPBYTE lpBuffer, DWORD cbBufferSize, LPDWORD lpcbNeeded)
+{
+    abort();
+}
+
+BOOL WINAPI QueueUserWorkItem(LPTHREAD_START_ROUTINE,PVOID,ULONG)
+{
+    abort();
+}
+
+HANDLE WINAPI CreateMutexW(LPSECURITY_ATTRIBUTES lpMutexAttributes, BOOL bInitialOwner, LPCWSTR lpName)
+{
+    abort();
+}
+
+BOOL WINAPI ReleaseMutex(HANDLE hMutex)
+{
+    abort();
+}
+
+// ==================== IRPCS symbols ====================
+HRESULT WINAPI irpcss_get_class_object(REFCLSID rclsid, REFIID riid, LPVOID *ppv)
+{
+    abort();
+}
+
+HRESULT WINAPI irpcss_get_thread_seq_id(void)
+{
+    abort();
+}
+
+HRESULT WINAPI irpcss_server_register(void)
+{
+    abort();
+}
+
+HRESULT WINAPI irpcss_server_revoke(void)
+{
+    abort();
+}
+
+// ==================== IMM32 symbols ====================
+HMODULE WINAPI GetModuleHandleA(LPCSTR lpModuleName)
+{
+    abort();
+}
+
+int WINAPI LCMapStringW(LCID Locale, DWORD dwMapFlags, LPCWSTR lpSrc, int cchSrc, LPWSTR lpDst, int cchDst)
+{
+    abort();
+}
+
+DWORD WINAPI GlobalFlags(HGLOBAL hMem)
+{
+    abort();
+}
+
+WINBASEAPI UINT        WINAPI GetSystemWow64DirectoryW(LPWSTR,UINT)
+{
+    abort();
+}
+
+RPCRTAPI RPC_STATUS RPC_ENTRY UuidCreateNil( UUID* Uuid )
+{
+    abort();
+}
