@@ -92,31 +92,6 @@ LPVOID      WINAPI GlobalLock(HGLOBAL hMem)
     abort();
 }
 
-void        WINAPI EnterCriticalSection(CRITICAL_SECTION *lpCrit)
-{
-    abort();
-}
-
-void        WINAPI LeaveCriticalSection(CRITICAL_SECTION *lpCrit)
-{
-    abort();
-}
-
-void        WINAPI DeleteCriticalSection(CRITICAL_SECTION *lpCrit)
-{
-    abort();
-}
-
-WINBASEAPI BOOL        WINAPI InitializeCriticalSectionEx(CRITICAL_SECTION *,DWORD,DWORD)
-{
-    abort();
-}
-
-WINBASEAPI BOOL        WINAPI InitializeCriticalSectionAndSpinCount(CRITICAL_SECTION *,DWORD)
-{
-    abort();
-}
-
 SIZE_T      WINAPI GlobalSize(HGLOBAL hMem)
 {
     abort();
