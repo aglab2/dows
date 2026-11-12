@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.24)
 project(combase LANGUAGES C)
 
 set(COMMON_SOURCES
+    ../_dll/_lin.c
     apartment.c
     combase.c
     errorinfo.c

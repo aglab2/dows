@@ -7,6 +7,9 @@ set(COMMON_SOURCES
     strings.c
     tls.c
     alloc.c
+    rsrc.cpp
+    user.c
+    sysinfo.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

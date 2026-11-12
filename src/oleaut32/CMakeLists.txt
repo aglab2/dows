@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.24)
 project(oleaut32 LANGUAGES C)
 
 set(COMMON_SOURCES
+    ../_dll/_lin.c
 	connpt.c
 	dispatch.c
 	hash.c

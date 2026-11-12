@@ -14,22 +14,6 @@ typedef OLECHAR *LPOLESTR;
 #include <errno.h>
 #include <stdlib.h>
 
-// Some function I want to be explicitly mapped to be UTF-8
-
-BOOL        WINAPI HeapFree(HANDLE hHeap, DWORD dwFlags, LPVOID lpMem)
-{
-    free( lpMem );
-    return TRUE;
-}
-
-LPVOID      WINAPI HeapAlloc(HANDLE hHeap, DWORD dwFlags, SIZE_T dwBytes)
-{
-    if ( dwFlags & HEAP_ZERO_MEMORY )
-        return calloc( 1, dwBytes );
-    else
-        return malloc( dwBytes );
-}
-
 HMODULE     WINAPI GetModuleHandleW(LPCWSTR lpModuleName)
 {
     abort();
@@ -140,31 +124,6 @@ DWORD       WINAPI SearchPathW(LPCWSTR,LPCWSTR,LPCWSTR,DWORD,LPWSTR,LPWSTR*)
     abort();
 }
 
-HRSRC       WINAPI FindResourceW(HMODULE,LPCWSTR,LPCWSTR)
-{
-    abort();
-}
-
-HGLOBAL     WINAPI LoadResource(HMODULE,HRSRC)
-{
-    abort();
-}
-
-LPVOID      WINAPI LockResource(HGLOBAL)
-{
-    abort();
-}
-
-DWORD       WINAPI SizeofResource(HMODULE,HRSRC)
-{
-    abort();
-}
-
-BOOL        WINAPI FreeResource(HGLOBAL)
-{
-    abort();
-}
-
 HANDLE      WINAPI CreateFileW(LPCWSTR,DWORD,DWORD,LPSECURITY_ATTRIBUTES,DWORD,DWORD,HANDLE)
 {
     abort();
@@ -181,11 +140,6 @@ UINT        WINAPI GetProfileIntA(LPCSTR,LPCSTR,INT)
 }
 
 UINT        WINAPI GetWindowsDirectoryW(LPWSTR,UINT)
-{
-    abort();
-}
-
-HRSRC       WINAPI FindResourceA(HMODULE,LPCSTR,LPCSTR)
 {
     abort();
 }
@@ -322,11 +276,6 @@ ULONGLONG   WINAPI GetTickCount64(void)
     abort();
 }
 
-HRSRC       WINAPI FindResourceExW(HMODULE,LPCWSTR,LPCWSTR,WORD)
-{
-    abort();
-}
-
 UINT        WINAPI WinExec(LPCSTR,UINT)
 {
     abort();
@@ -349,7 +298,6 @@ BOOL        WINAPI QueryActCtxSettingsW(DWORD,HANDLE,const WCHAR*,const WCHAR*,W
 
 void        WINAPI RegisterWaitForInputIdle(void*)
 {
-    abort();
 }
 
 UINT        WINAPI GetSystemDirectoryW(LPWSTR,UINT)
@@ -854,11 +802,6 @@ NTSYSAPI NTSTATUS  WINAPI NtMapViewOfSection(HANDLE,HANDLE,PVOID*,ULONG_PTR,SIZE
     abort();
 }
 
-NTSTATUS WINAPI NtQuerySystemInformation(SYSTEM_INFORMATION_CLASS SystemInformationClass, PVOID SystemInformation, ULONG SystemInformationLength, PULONG ReturnLength)
-{
-    abort();
-}
-
 NTSYSAPI NTSTATUS  WINAPI NtOpenKey(PHANDLE,ACCESS_MASK,const OBJECT_ATTRIBUTES *)
 {
     abort();
@@ -1026,7 +969,7 @@ NTSYSAPI NTSTATUS  WINAPI NtQueryDirectoryFile(HANDLE,HANDLE,PIO_APC_ROUTINE,PVO
 
 NTSYSAPI NTSTATUS  WINAPI NtOpenSection(HANDLE*,ACCESS_MASK,const OBJECT_ATTRIBUTES*)
 {
-    abort();
+    return -1;
 }
 
 NTSTATUS  WINAPI NtGetNlsSectionPtr(ULONG,ULONG,void*,void**,SIZE_T*)
@@ -1601,22 +1544,7 @@ PIMAGE_NT_HEADERS WINAPI RtlImageNtHeader(HMODULE Base)
     abort();
 }
 
-PEB *WINAPI RtlGetCurrentPeb(void)
-{
-    abort();
-}
-
 PVOID WINAPI RtlImageDirectoryEntryToData(HMODULE Base, BOOL MappedAsImage, WORD DirectoryEntry, ULONG *Size)
-{
-    abort();
-}
-
-NTSTATUS WINAPI RtlInitializeNtUserPfn(const void*, ULONG, const void*, ULONG, const void*, ULONG)
-{
-    abort();
-}
-
-NTSTATUS WINAPI RtlRetrieveNtUserPfn(const void**, const void**, const void**)
 {
     abort();
 }

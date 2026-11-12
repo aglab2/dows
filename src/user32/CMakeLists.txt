@@ -6,6 +6,7 @@ project(user32 LANGUAGES C)
 #DELAYIMPORTS = imm32 combase
 
 set(COMMON_SOURCES
+    ../_dll/_lin.c
 	_alias.c
     button.c
 	class.c

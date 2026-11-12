@@ -2,7 +2,18 @@
 
 #include "winternl.h"
 
-struct _PEB gPeb;
+static RTL_USER_PROCESS_PARAMETERS gProcessParams = {
+    .wShowWindow = 1,
+};
+
+static struct _PEB gPeb = {
+    .ProcessParameters = &gProcessParams
+};
+
+PEB *WINAPI RtlGetCurrentPeb(void)
+{
+    return &gPeb;
+}
 
 _Thread_local struct _TEB gTeb = {
     .Peb = &gPeb,

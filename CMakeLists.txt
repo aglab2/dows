@@ -19,6 +19,7 @@ add_compile_options(
     -mssse3
     -fms-extensions
     -Wno-incompatible-pointer-types
+    -ggdb
 )
 
 include_directories(include idl)

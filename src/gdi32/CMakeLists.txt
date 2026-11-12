@@ -3,6 +3,7 @@ project(gdi32 LANGUAGES C)
 
 set(COMMON_SOURCES
 	_alias.c
+    ../_dll/_lin.c
 	dc.c
 	emfdc.c
 	enhmetafile.c

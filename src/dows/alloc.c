@@ -18,3 +18,13 @@ BOOLEAN WINAPI RtlFreeHeap(PVOID HeapHandle, ULONG Flags, PVOID Address)
 {
     free(Address);
 }
+
+BOOL        WINAPI HeapFree(HANDLE hHeap, DWORD dwFlags, LPVOID lpMem)
+{
+    return RtlFreeHeap(hHeap, dwFlags, lpMem);
+}
+
+LPVOID      WINAPI HeapAlloc(HANDLE hHeap, DWORD dwFlags, SIZE_T dwBytes)
+{
+    return RtlAllocateHeap(hHeap, dwFlags, dwBytes);
+}
