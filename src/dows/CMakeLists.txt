@@ -10,6 +10,7 @@ set(COMMON_SOURCES
     rsrc.cpp
     user.c
     sysinfo.c
+    virtual.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

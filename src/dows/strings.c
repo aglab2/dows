@@ -7,16 +7,11 @@
 #include <string.h>
 #include <wchar.h>
 #include <wctype.h>
+#include "ntstatus.h"
 
 #ifndef __WINESRC__
 # define __WINESRC__
 #endif
-
-/* NTSTATUS values */
-#define STATUS_SUCCESS              0x00000000
-#define STATUS_INVALID_PARAMETER    0xC000000D
-#define STATUS_BUFFER_TOO_SMALL     0xC0000023
-#define STATUS_NOT_SUPPORTED        0xC00000BB
 
 /* ========== Helpers ========== */
 

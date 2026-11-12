@@ -4,6 +4,7 @@
 #include <winternl.h>
 #include <winspool.h>
 #include <wingdi.h>
+#include <wchar.h>
 
 struct _IStream; typedef struct _IStream IStream;
 typedef IStream *LPSTREAM;
@@ -842,11 +843,6 @@ NTSYSAPI NTSTATUS  WINAPI NtQueryValueKey(HANDLE,const UNICODE_STRING *,KEY_VALU
     abort();
 }
 
-NTSTATUS WINAPI NtAllocateVirtualMemory(HANDLE ProcessHandle, PVOID *BaseAddress, ULONG_PTR ZeroBits, PSIZE_T RegionSize, ULONG AllocationType, ULONG Protect)
-{
-    abort();
-}
-
 NTSTATUS WINAPI NtFreeVirtualMemory(HANDLE ProcessHandle, PVOID *BaseAddress, PSIZE_T RegionSize, ULONG FreeType)
 {
     abort();
@@ -869,7 +865,7 @@ NTSTATUS WINAPI NtGetContextThread(HANDLE ThreadHandle, PCONTEXT ThreadContext)
 
 NTSTATUS WINAPI NtQueryInformationToken(HANDLE TokenHandle, TOKEN_INFORMATION_CLASS TokenInformationClass, PVOID TokenInformation, ULONG TokenInformationLength, PULONG ReturnLength)
 {
-    abort();
+    return -1;
 }
 
 NTSTATUS WINAPI NtCompareObjects(HANDLE Object1, HANDLE Object2)
@@ -967,9 +963,16 @@ NTSYSAPI NTSTATUS  WINAPI NtQueryDirectoryFile(HANDLE,HANDLE,PIO_APC_ROUTINE,PVO
     abort();
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtOpenSection(HANDLE*,ACCESS_MASK,const OBJECT_ATTRIBUTES*)
+NTSYSAPI NTSTATUS  WINAPI NtOpenSection(HANDLE* hndl,ACCESS_MASK am,const OBJECT_ATTRIBUTES* attr)
 {
-    return -1;
+    const wchar_t ws[] = L"\\KernelObjects\\__wine_session";
+
+    if (0 == wcscmp(ws, attr->ObjectName->Buffer))
+    {
+        return -1;
+    }
+
+    abort();
 }
 
 NTSTATUS  WINAPI NtGetNlsSectionPtr(ULONG,ULONG,void*,void**,SIZE_T*)
