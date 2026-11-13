@@ -43,7 +43,7 @@ struct RegistryNode
     std::wstring name;
     LARGE_INTEGER last_write_time;
     ULONG title_index = 0;
-    std::map<std::wstring, std::unique_ptr<RegistryNode>> children;
+    std::map<std::wstring, std::shared_ptr<RegistryNode>> children;
     std::map<std::wstring, RegistryValue> values;
 
     RegistryNode() { memset(&last_write_time, 0, sizeof(last_write_time)); }
@@ -51,18 +51,19 @@ struct RegistryNode
 };
 
 /* ========================================================================
- * Handle table declarations - defined in handles.cpp
+ * Handle table API - defined in handles.cpp.
+ *
+ * handles.cpp internally stores each entry as a std::variant (registry,
+ * file, etc.), but registry.cpp never sees that.  It only gets back a
+ * shared_ptr<RegistryNode> (or nullptr on bad handle).
  * ======================================================================== */
-
-struct HandleEntry;
 
 extern "C"
 {
-BOOL dows_query_handle_entry(HANDLE handle, HandleEntry* out_entry);
-const HandleEntry* dows_find_handle_entry(HANDLE handle);
-void* dows_get_handle_node(HANDLE handle);
-HANDLE dows_add_handle_entry(void* node, ACCESS_MASK access);
+HANDLE dows_add_handle_entry(std::shared_ptr<RegistryNode> node, ACCESS_MASK access);
 }
+
+std::shared_ptr<RegistryNode> dows_get_registry_node(HANDLE handle, ACCESS_MASK* out_access);
 
 /* ========================================================================
  * Single root - all registry keys live under this tree.
@@ -73,7 +74,7 @@ HANDLE dows_add_handle_entry(void* node, ACCESS_MASK access);
  *   HKCU   -> "CurrentUser"
  * ======================================================================== */
 
-static std::unique_ptr<RegistryNode> g_root;
+static std::shared_ptr<RegistryNode> g_root;
 
 /* ========================================================================
  * Path utilities
@@ -176,11 +177,14 @@ static BOOL parse_registry_path(const UNICODE_STRING* path, HKEY preferred_root,
     return TRUE;
 }
 
-/* Resolve a subpath relative to a root node, optionally creating intermediate nodes */
-static RegistryNode* resolve_path(RegistryNode* root, const std::wstring& subpath,
-                                   bool create, PULONG disposition)
+/* Resolve a subpath relative to a root node, optionally creating
+ * intermediate nodes.  Returns the shared_ptr so ref counting keeps
+ * the node alive for handles. */
+static std::shared_ptr<RegistryNode> resolve_path(std::shared_ptr<RegistryNode> root,
+                                                   const std::wstring& subpath,
+                                                   bool create, PULONG disposition)
 {
-    RegistryNode* current = root;
+    std::shared_ptr<RegistryNode> current = root;
 
     if (subpath.empty())
         return current;
@@ -209,16 +213,16 @@ static RegistryNode* resolve_path(RegistryNode* root, const std::wstring& subpat
         auto it = current->children.find(component);
         if (it == current->children.end()) {
             if (create) {
-                current->children[component] =
-                    std::make_unique<RegistryNode>(component);
+                auto new_node = std::make_shared<RegistryNode>(component);
                 if (disposition)
                     *disposition = REG_CREATED_NEW_KEY;
-                current = current->children[component].get();
+                current->children[component] = new_node;
+                current = new_node;
             } else {
                 return nullptr;
             }
         } else {
-            current = it->second.get();
+            current = it->second;
         }
 
         pos = (next == std::wstring::npos) ? path.size() : next + 1;
@@ -269,12 +273,12 @@ NTSTATUS WINAPI NtCreateKey(PHANDLE pKey, ACCESS_MASK DesiredAccess,
     auto it = g_root->children.find(subtree);
     if (it == g_root->children.end()) {
         /* Auto-create the subtree */
-        g_root->children[subtree] = std::make_unique<RegistryNode>(subtree);
+        g_root->children[subtree] = std::make_shared<RegistryNode>(subtree);
         it = g_root->children.find(subtree);
     }
 
     ULONG disp = REG_CREATED_NEW_KEY;
-    RegistryNode* node = resolve_path(it->second.get(), subpath, true, &disp);
+    auto node = resolve_path(it->second, subpath, true, &disp);
 
     if (!node)
         return STATUS_INVALID_PARAMETER;
@@ -282,7 +286,7 @@ NTSTATUS WINAPI NtCreateKey(PHANDLE pKey, ACCESS_MASK DesiredAccess,
     if (Disposition)
         *Disposition = disp;
 
-    HANDLE h = dows_add_handle_entry(node, DesiredAccess);
+    HANDLE h = dows_add_handle_entry(std::move(node), DesiredAccess);
     *pKey = h;
     return STATUS_SUCCESS;
 }
@@ -316,11 +320,11 @@ NTSTATUS WINAPI NtOpenKeyEx(PHANDLE pKey, ACCESS_MASK DesiredAccess,
     if (it == g_root->children.end())
         return STATUS_OBJECT_NAME_NOT_FOUND;
 
-    RegistryNode* node = resolve_path(it->second.get(), subpath, false, nullptr);
+    auto node = resolve_path(it->second, subpath, false, nullptr);
     if (!node)
         return STATUS_OBJECT_NAME_NOT_FOUND;
 
-    HANDLE h = dows_add_handle_entry(node, DesiredAccess);
+    HANDLE h = dows_add_handle_entry(std::move(node), DesiredAccess);
     *pKey = h;
     return STATUS_SUCCESS;
 }
@@ -332,11 +336,7 @@ NTSTATUS WINAPI NtSetValueKey(HANDLE KeyHandle, const UNICODE_STRING* ValueName,
     if (!KeyHandle || !ValueName || DataSize > 0 && !Data)
         return STATUS_INVALID_PARAMETER;
 
-    void* node_ptr = dows_get_handle_node(KeyHandle);
-    if (!node_ptr)
-        return STATUS_INVALID_HANDLE;
-
-    RegistryNode* node = static_cast<RegistryNode*>(node_ptr);
+    std::shared_ptr<RegistryNode> node = dows_get_registry_node(KeyHandle, nullptr);
     if (!node)
         return STATUS_INVALID_HANDLE;
 
@@ -367,11 +367,7 @@ NTSTATUS WINAPI NtQueryValueKey(HANDLE KeyHandle, const UNICODE_STRING* ValueNam
 
     *ResultLength = 0;
 
-    void* node_ptr = dows_get_handle_node(KeyHandle);
-    if (!node_ptr)
-        return STATUS_INVALID_HANDLE;
-
-    RegistryNode* node = static_cast<RegistryNode*>(node_ptr);
+    std::shared_ptr<RegistryNode> node = dows_get_registry_node(KeyHandle, nullptr);
     if (!node)
         return STATUS_INVALID_HANDLE;
 
@@ -458,11 +454,7 @@ NTSTATUS WINAPI NtEnumerateValueKey(HANDLE KeyHandle, ULONG Index,
 
     *ResultLength = 0;
 
-    void* node_ptr = dows_get_handle_node(KeyHandle);
-    if (!node_ptr)
-        return STATUS_INVALID_HANDLE;
-
-    RegistryNode* node = static_cast<RegistryNode*>(node_ptr);
+    std::shared_ptr<RegistryNode> node = dows_get_registry_node(KeyHandle, nullptr);
     if (!node)
         return STATUS_INVALID_HANDLE;
 
@@ -553,11 +545,7 @@ NTSTATUS WINAPI NtDeleteValueKey(HANDLE KeyHandle, const UNICODE_STRING* ValueNa
     if (!KeyHandle || !ValueName)
         return STATUS_INVALID_PARAMETER;
 
-    void* node_ptr = dows_get_handle_node(KeyHandle);
-    if (!node_ptr)
-        return STATUS_INVALID_HANDLE;
-
-    RegistryNode* node = static_cast<RegistryNode*>(node_ptr);
+    std::shared_ptr<RegistryNode> node = dows_get_registry_node(KeyHandle, nullptr);
     if (!node)
         return STATUS_INVALID_HANDLE;
 
@@ -572,45 +560,51 @@ NTSTATUS WINAPI NtDeleteValueKey(HANDLE KeyHandle, const UNICODE_STRING* ValueNa
     return STATUS_SUCCESS;
 }
 
-NTSTATUS WINAPI NtDeleteKey(HANDLE KeyHandle)
+/* Find and remove a shared_ptr from the tree.
+ * The node will remain alive as long as handles reference it. */
+static bool remove_node_from_tree(std::shared_ptr<RegistryNode> target)
 {
-    if (!KeyHandle)
-        return STATUS_INVALID_PARAMETER;
-
-    void* node_ptr = dows_get_handle_node(KeyHandle);
-    if (!node_ptr)
-        return STATUS_INVALID_HANDLE;
-
-    RegistryNode* node = static_cast<RegistryNode*>(node_ptr);
-    if (!node)
-        return STATUS_INVALID_HANDLE;
-
-    /* Find and remove this node from the tree */
     for (auto& [name, child] : g_root->children) {
-        if (child.get() == node) {
+        if (child == target) {
             g_root->children.erase(name);
-            return STATUS_SUCCESS;
+            return true;
         }
-        /* BFS to find parent */
-        std::vector<std::pair<RegistryNode*, std::wstring>> queue;
+        /* TODO: BFS to find parent, unoptimal */
+        std::vector<std::pair<std::shared_ptr<RegistryNode>, std::wstring>> queue;
         for (auto& [cname, cchild] : child->children)
-            queue.push_back({cchild.get(), cname});
+            queue.push_back({cchild, cname});
 
         while (!queue.empty()) {
             auto [current, cur_name] = queue.front();
             queue.erase(queue.begin());
 
             for (auto& [cname, cchild] : current->children) {
-                if (cchild.get() == node) {
+                if (cchild == target) {
                     current->children.erase(cname);
-                    return STATUS_SUCCESS;
+                    return true;
                 }
-                queue.push_back({cchild.get(), cname});
+                queue.push_back({cchild, cname});
             }
         }
     }
+    return false;
+}
 
-    return STATUS_OBJECT_NAME_NOT_FOUND;
+NTSTATUS WINAPI NtDeleteKey(HANDLE KeyHandle)
+{
+    if (!KeyHandle)
+        return STATUS_INVALID_PARAMETER;
+
+    /* Get the shared_ptr for this node to remove from tree.
+     * The node stays alive as long as handles hold references. */
+    std::shared_ptr<RegistryNode> target = dows_get_registry_node(KeyHandle, nullptr);
+    if (!target)
+        return STATUS_INVALID_HANDLE;
+
+    if (!remove_node_from_tree(target))
+        return STATUS_OBJECT_NAME_NOT_FOUND;
+
+    return STATUS_SUCCESS;
 }
 
 NTSTATUS WINAPI NtQueryKey(HANDLE KeyHandle, KEY_INFORMATION_CLASS KeyInformationClass,
@@ -621,11 +615,7 @@ NTSTATUS WINAPI NtQueryKey(HANDLE KeyHandle, KEY_INFORMATION_CLASS KeyInformatio
 
     *ResultLength = 0;
 
-    void* node_ptr = dows_get_handle_node(KeyHandle);
-    if (!node_ptr)
-        return STATUS_INVALID_HANDLE;
-
-    RegistryNode* node = static_cast<RegistryNode*>(node_ptr);
+    std::shared_ptr<RegistryNode> node = dows_get_registry_node(KeyHandle, nullptr);
     if (!node)
         return STATUS_INVALID_HANDLE;
 
@@ -717,7 +707,7 @@ NTSTATUS WINAPI NtQueryKey(HANDLE KeyHandle, KEY_INFORMATION_CLASS KeyInformatio
  * Helper to add a value to a node
  * ======================================================================== */
 
-static void add_value(RegistryNode* node, const std::wstring& name, ULONG type,
+static void add_value(std::shared_ptr<RegistryNode> node, const std::wstring& name, ULONG type,
                       const void* data, size_t data_size)
 {
     if (!node)
@@ -739,7 +729,7 @@ static void add_value(RegistryNode* node, const std::wstring& name, ULONG type,
     update_write_time(&node->last_write_time);
 }
 
-static void add_value(RegistryNode* node, const std::wstring& name, ULONG type,
+static void add_value(std::shared_ptr<RegistryNode> node, const std::wstring& name, ULONG type,
                       const std::wstring& wide_str)
 {
     if (!node) return;
@@ -747,7 +737,7 @@ static void add_value(RegistryNode* node, const std::wstring& name, ULONG type,
     add_value(node, name, type, wide_str.c_str(), size);
 }
 
-static void add_value(RegistryNode* node, ULONG type, const char* str)
+static void add_value(std::shared_ptr<RegistryNode> node, ULONG type, const char* str)
 {
     if (!node || !str) return;
     int len = MultiByteToWideChar(CP_ACP, 0, str, -1, NULL, 0);
@@ -757,7 +747,7 @@ static void add_value(RegistryNode* node, ULONG type, const char* str)
     add_value(node, L"", type, w.c_str(), w.size() * sizeof(WCHAR));
 }
 
-static void add_value(RegistryNode* node, const std::wstring& name, ULONG type,
+static void add_value(std::shared_ptr<RegistryNode> node, const std::wstring& name, ULONG type,
                       const char* str)
 {
     if (!node || !str) return;
@@ -768,7 +758,7 @@ static void add_value(RegistryNode* node, const std::wstring& name, ULONG type,
     add_value(node, name, type, w.c_str(), w.size() * sizeof(WCHAR));
 }
 
-static void add_value(RegistryNode* node, const std::wstring& name, ULONG type,
+static void add_value(std::shared_ptr<RegistryNode> node, const std::wstring& name, ULONG type,
                       DWORD dword_val)
 {
     add_value(node, name, type, &dword_val, sizeof(DWORD));
@@ -778,7 +768,7 @@ static void add_value(RegistryNode* node, const std::wstring& name, ULONG type,
  * Registry initialization - populate default registry tree
  * ======================================================================== */
 
-static void init_hkcr(RegistryNode* root)
+static void init_hkcr(std::shared_ptr<RegistryNode> root)
 {
     /* HKCR\CLSID\ - empty, created dynamically by COM */
     /* HKCR\Interface\ - empty, created dynamically */
@@ -786,21 +776,21 @@ static void init_hkcr(RegistryNode* root)
     /* HKCR\AppId\ - empty */
 }
 
-static void init_hkcu(RegistryNode* root)
+static void init_hkcu(std::shared_ptr<RegistryNode> root)
 {
     /* --- HKCU\Keyboard Layout --- */
-    RegistryNode* kl_preload = resolve_path(root, L"Keyboard Layout\\Preload", true, nullptr);
+    auto kl_preload = resolve_path(root, L"Keyboard Layout\\Preload", true, nullptr);
     add_value(kl_preload, L"1", REG_SZ, "00000409");
 
     /* --- HKCU\Control Panel --- */
     /* Control Panel\Desktop */
-    RegistryNode* desktop = resolve_path(root, L"Control Panel\\Desktop", true, nullptr);
+    auto desktop = resolve_path(root, L"Control Panel\\Desktop", true, nullptr);
     add_value(desktop, L"TileWallPaper", REG_SZ, "0");
     add_value(desktop, L"Wallpaper", REG_SZ, L"");
     add_value(desktop, L"SCRNSAVE.EXE", REG_SZ, L"");
 
     /* Control Panel\Desktop\WindowMetrics */
-    RegistryNode* wm = resolve_path(root, L"Control Panel\\Desktop\\WindowMetrics",
+    auto wm = resolve_path(root, L"Control Panel\\Desktop\\WindowMetrics",
                                     true, nullptr);
     add_value(wm, L"BorderWidth", REG_SZ, "-1");
     add_value(wm, L"ScrollHeight", REG_SZ, "-15");
@@ -813,7 +803,7 @@ static void init_hkcu(RegistryNode* root)
     add_value(wm, L"IconSpacingY", REG_SZ, "-15");
 
     /* Control Panel\Colors */
-    RegistryNode* colors = resolve_path(root, L"Control Panel\\Colors", true, nullptr);
+    auto colors = resolve_path(root, L"Control Panel\\Colors", true, nullptr);
     add_value(colors, L"BACKGROUND", REG_SZ, "206 234 246");
     add_value(colors, L"APPWORKSPACE", REG_SZ, "128 128 128");
     add_value(colors, L"HIGHLIGHT", REG_SZ, "0 0 128");
@@ -830,14 +820,14 @@ static void init_hkcu(RegistryNode* root)
     add_value(colors, L"WINDOWTEXT", REG_SZ, "0 0 0");
 
     /* Control Panel\Keyboard */
-    RegistryNode* keyboard = resolve_path(root, L"Control Panel\\Keyboard",
+    auto keyboard = resolve_path(root, L"Control Panel\\Keyboard",
                                           true, nullptr);
     add_value(keyboard, L"Keyboard Delay", REG_SZ, "1");
     add_value(keyboard, L"Keyboard Speed", REG_SZ, "31");
     add_value(keyboard, L"InitialKeyboardIndicators", REG_SZ, "2");
 
     /* Control Panel\Mouse */
-    RegistryNode* mouse = resolve_path(root, L"Control Panel\\Mouse", true, nullptr);
+    auto mouse = resolve_path(root, L"Control Panel\\Mouse", true, nullptr);
     add_value(mouse, L"MouseSpeed", REG_SZ, "0");
     add_value(mouse, L"MouseThreshold1", REG_SZ, "0");
     add_value(mouse, L"MouseThreshold2", REG_SZ, "0");
@@ -847,36 +837,36 @@ static void init_hkcu(RegistryNode* root)
     add_value(mouse, L"DoubleClickTime", REG_SZ, "500");
 
     /* Control Panel\Sound */
-    RegistryNode* sound = resolve_path(root, L"Control Panel\\Sound", true, nullptr);
+    auto sound = resolve_path(root, L"Control Panel\\Sound", true, nullptr);
     add_value(sound, L"SoundSentry", REG_SZ, "0");
     add_value(sound, L"FallbackMode", REG_SZ, "0");
     add_value(sound, L"AlertSound", REG_SZ, "windows.wav");
 
     /* Control Panel\Accessibility */
-    RegistryNode* accessibility = resolve_path(root,
+    auto accessibility = resolve_path(root,
                                                L"Control Panel\\Accessibility",
                                                true, nullptr);
-    RegistryNode* show_sounds = resolve_path(root,
+    auto show_sounds = resolve_path(root,
                                               L"Control Panel\\Accessibility\\ShowSounds",
                                               true, nullptr);
     add_value(show_sounds, L"StartupSound", REG_SZ, "0");
 
-    RegistryNode* keyboard_pref = resolve_path(root,
+    auto keyboard_pref = resolve_path(root,
                                                L"Control Panel\\Accessibility\\Keyboard Preference",
                                                true, nullptr);
     add_value(keyboard_pref, L"Alternate Function Keys", REG_SZ, "0");
 
-    RegistryNode* blind_access = resolve_path(root,
+    auto blind_access = resolve_path(root,
                                               L"Control Panel\\Accessibility\\Blind Access",
                                               true, nullptr);
     add_value(blind_access, L"On", REG_SZ, "0");
 
     /* --- HKCU\Software --- */
     /* Software\Wine */
-    RegistryNode* wine = resolve_path(root, L"Software\\Wine", true, nullptr);
+    auto wine = resolve_path(root, L"Software\\Wine", true, nullptr);
 
     /* Software\Wine\Fonts */
-    RegistryNode* wine_fonts = resolve_path(root, L"Software\\Wine\\Fonts", true, nullptr);
+    auto wine_fonts = resolve_path(root, L"Software\\Wine\\Fonts", true, nullptr);
     add_value(wine_fonts, L"LogPixels", REG_DWORD, 96);
     add_value(wine_fonts, L"Path", REG_SZ, L"");
     add_value(wine_fonts, L"Codepages", REG_SZ, "437;850;1252");
@@ -888,12 +878,12 @@ static void init_hkcu(RegistryNode* root)
     resolve_path(root, L"Software\\Wine\\Fonts\\Cache", true, nullptr);
 
     /* Software\Wine\Explorer */
-    RegistryNode* wine_explorer = resolve_path(root, L"Software\\Wine\\Explorer",
+    auto wine_explorer = resolve_path(root, L"Software\\Wine\\Explorer",
                                                true, nullptr);
     add_value(wine_explorer, L"Desktop", REG_SZ, L"ScreenSaver");
 
     /* Software\Wine\Explorer\Desktops */
-    RegistryNode* wine_desktops = resolve_path(root,
+    auto wine_desktops = resolve_path(root,
                                                L"Software\\Wine\\Explorer\\Desktops",
                                                true, nullptr);
     add_value(wine_desktops, L"Default", REG_SZ, "1024,768");
@@ -908,39 +898,39 @@ static void init_hkcu(RegistryNode* root)
     resolve_path(root, L"Software\\Wine\\Temporary System Parameters", true, nullptr);
 
     /* Software\Wine\Uniscribe\Fallback */
-    RegistryNode* uniscribe_fb = resolve_path(root,
+    auto uniscribe_fb = resolve_path(root,
                                               L"Software\\Wine\\Uniscribe\\Fallback",
                                               true, nullptr);
     add_value(uniscribe_fb, L"Default", REG_SZ, L"Arial");
 }
 
-static void init_hklm(RegistryNode* root)
+static void init_hklm(std::shared_ptr<RegistryNode> root)
 {
     /* --- HKLM\Software --- */
-    RegistryNode* sw = resolve_path(root, L"Software", true, nullptr);
-    RegistryNode* microsoft = resolve_path(root, L"Software\\Microsoft",
+    auto sw = resolve_path(root, L"Software", true, nullptr);
+    auto microsoft = resolve_path(root, L"Software\\Microsoft",
                                           true, nullptr);
 
     /* Software\Fonts */
-    RegistryNode* sw_fonts = resolve_path(root, L"Software\\Fonts", true, nullptr);
+    auto sw_fonts = resolve_path(root, L"Software\\Fonts", true, nullptr);
     add_value(sw_fonts, L"FIXEDFON.FON", REG_SZ, "vgafix.fon");
     add_value(sw_fonts, L"FONTS.FON", REG_SZ, "vgasys.fon");
     add_value(sw_fonts, L"OEMFONT.FON", REG_SZ, "vga850.fon");
     add_value(sw_fonts, L"LogPixels", REG_DWORD, 96);
 
     /* Software\Microsoft\Windows NT\CurrentVersion */
-    RegistryNode* nt_cv = resolve_path(root,
+    auto nt_cv = resolve_path(root,
                                        L"Software\\Microsoft\\Windows NT\\CurrentVersion",
                                        true, nullptr);
 
     /* Windows */
-    RegistryNode* cv_windows = resolve_path(root,
+    auto cv_windows = resolve_path(root,
                                             L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows",
                                             true, nullptr);
     add_value(cv_windows, L"Run", REG_SZ, L"");
 
     /* Fonts - default entries */
-    RegistryNode* cv_fonts = resolve_path(root,
+    auto cv_fonts = resolve_path(root,
                                           L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts",
                                           true, nullptr);
     add_value(cv_fonts, L"Arial (TrueType)", REG_SZ, L"arial.ttf");
@@ -954,7 +944,7 @@ static void init_hklm(RegistryNode* root)
     add_value(cv_fonts, L"Webdings (TrueType)", REG_SZ, L"webdings.ttf");
 
     /* FontDPI */
-    RegistryNode* font_dpi = resolve_path(root,
+    auto font_dpi = resolve_path(root,
                                           L"Software\\Microsoft\\Windows NT\\CurrentVersion\\FontDPI",
                                           true, nullptr);
     add_value(font_dpi, L"LogPixels", REG_DWORD, 96);
@@ -972,11 +962,11 @@ static void init_hklm(RegistryNode* root)
                  true, nullptr);
 
     /* --- HKLM\System --- */
-    RegistryNode* sys = resolve_path(root, L"System", true, nullptr);
-    RegistryNode* ccs = resolve_path(root, L"System\\CurrentControlSet", true, nullptr);
+    auto sys = resolve_path(root, L"System", true, nullptr);
+    auto ccs = resolve_path(root, L"System\\CurrentControlSet", true, nullptr);
 
     /* System\CurrentControlSet\Control */
-    RegistryNode* control = resolve_path(root, L"System\\CurrentControlSet\\Control",
+    auto control = resolve_path(root, L"System\\CurrentControlSet\\Control",
                                          true, nullptr);
 
     /* System\CurrentControlSet\Control\Keyboard Layouts */
@@ -992,9 +982,9 @@ static void init_hklm(RegistryNode* root)
                  true, nullptr);
 
     /* --- HKLM\CurrentConfig --- */
-    RegistryNode* cc = resolve_path(root, L"CurrentConfig", true, nullptr);
-    RegistryNode* cc_sw = resolve_path(root, L"CurrentConfig\\Software", true, nullptr);
-    RegistryNode* cc_fonts = resolve_path(root, L"CurrentConfig\\Software\\Fonts",
+    auto cc = resolve_path(root, L"CurrentConfig", true, nullptr);
+    auto cc_sw = resolve_path(root, L"CurrentConfig\\Software", true, nullptr);
+    auto cc_fonts = resolve_path(root, L"CurrentConfig\\Software\\Fonts",
                                           true, nullptr);
     add_value(cc_fonts, L"FIXEDFON.FON", REG_SZ, "vgafix.fon");
     add_value(cc_fonts, L"FONTS.FON", REG_SZ, "vgasys.fon");
@@ -1004,13 +994,13 @@ static void init_hklm(RegistryNode* root)
 
 void registry_init()
 {
-    g_root = std::make_unique<RegistryNode>(L"");
+    g_root = std::make_shared<RegistryNode>(L"");
 
     /* Get the root node's subtrees */
-    RegistryNode* machine = resolve_path(g_root.get(), L"Machine", true, nullptr);
-    RegistryNode* users = resolve_path(g_root.get(), L"Users", true, nullptr);
-    RegistryNode* classes = resolve_path(g_root.get(), L"Classes", true, nullptr);
-    RegistryNode* current_user = resolve_path(g_root.get(), L"CurrentUser", true, nullptr);
+    auto machine = resolve_path(g_root, L"Machine", true, nullptr);
+    auto users = resolve_path(g_root, L"Users", true, nullptr);
+    auto classes = resolve_path(g_root, L"Classes", true, nullptr);
+    auto current_user = resolve_path(g_root, L"CurrentUser", true, nullptr);
 
     init_hklm(machine);
     init_hkcu(current_user);
