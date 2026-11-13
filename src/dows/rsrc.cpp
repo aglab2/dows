@@ -44,8 +44,11 @@ void dows_dll_unregister(int id)
     g_dlls.erase(it);
 }
 
+extern void registry_init();
+
 void dows_init()
 {
+    registry_init();
     while (g_deferred_dll)
     {
         deferred_dll* v = g_deferred_dll;

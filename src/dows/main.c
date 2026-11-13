@@ -803,21 +803,6 @@ NTSYSAPI NTSTATUS  WINAPI NtMapViewOfSection(HANDLE,HANDLE,PVOID*,ULONG_PTR,SIZE
     abort();
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtOpenKey(PHANDLE,ACCESS_MASK,const OBJECT_ATTRIBUTES *)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI NtOpenKeyEx(PHANDLE,ACCESS_MASK,const OBJECT_ATTRIBUTES*,ULONG)
-{
-    abort();
-}
-
-NTSTATUS WINAPI NtQueryKey(HANDLE KeyHandle, KEY_INFORMATION_CLASS KeyInformationClass, PVOID KeyInformation, ULONG Length, PULONG ResultLength)
-{
-    abort();
-}
-
 NTSYSAPI NTSTATUS  WINAPI NtQueryFullAttributesFile(const OBJECT_ATTRIBUTES*,FILE_NETWORK_OPEN_INFORMATION*)
 {
     abort();
@@ -834,11 +819,6 @@ NTSYSAPI NTSTATUS  WINAPI NtSetEvent(HANDLE,LONG*)
 }
 
 NTSTATUS WINAPI NtEnumerateKey(HANDLE KeyHandle, ULONG Index, KEY_INFORMATION_CLASS KeyInformationClass, PVOID KeyInformation, ULONG Length, PULONG ResultLength)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI NtQueryValueKey(HANDLE,const UNICODE_STRING *,KEY_VALUE_INFORMATION_CLASS,void *,DWORD,DWORD *)
 {
     abort();
 }
@@ -883,32 +863,7 @@ NTSTATUS WINAPI NtOpenFile(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, OBJECT
     abort();
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtCreateKey(PHANDLE,ACCESS_MASK,const OBJECT_ATTRIBUTES*,ULONG,const UNICODE_STRING*,ULONG,PULONG)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI NtSetValueKey(HANDLE,const UNICODE_STRING *,ULONG,ULONG,const void *,ULONG)
-{
-    abort();
-}
-
-NTSTATUS WINAPI NtDeleteKey(HANDLE KeyHandle)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI NtDeleteValueKey(HANDLE,const UNICODE_STRING *)
-{
-    abort();
-}
-
 NTSYSAPI NTSTATUS  WINAPI NtOpenDirectoryObject(PHANDLE,ACCESS_MASK,const OBJECT_ATTRIBUTES*)
-{
-    abort();
-}
-
-NTSTATUS WINAPI NtEnumerateValueKey(HANDLE KeyHandle, ULONG Index, KEY_VALUE_INFORMATION_CLASS KeyValueInformationClass, PVOID KeyValueInformation, ULONG Length, PULONG ResultLength)
 {
     abort();
 }
@@ -934,11 +889,6 @@ NTSTATUS WINAPI NtReleaseMutant(HANDLE MutantHandle, PLONG PreviousCount)
 }
 
 NTSTATUS WINAPI NtYieldExecution(void)
-{
-    abort();
-}
-
-NTSTATUS WINAPI NtClose(HANDLE Handle)
 {
     abort();
 }

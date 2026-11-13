@@ -11,6 +11,8 @@ set(COMMON_SOURCES
     user.c
     sysinfo.c
     virtual.c
+    registry.cpp
+    handles.cpp
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})
