@@ -13,6 +13,7 @@ set(COMMON_SOURCES
     virtual.c
     registry.cpp
     handles.cpp
+    locale.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

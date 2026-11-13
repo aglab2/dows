@@ -75,15 +75,7 @@ BOOL        WINAPI CloseHandle(HANDLE)
     abort();
 }
 
-LCID        WINAPI GetUserDefaultLCID(void)
-{
-    abort();
-}
 
-INT         WINAPI GetLocaleInfoW(LCID,LCTYPE,LPWSTR,INT)
-{
-    abort();
-}
 
 HANDLE      WINAPI OpenProcess(DWORD,BOOL,DWORD)
 {
@@ -262,10 +254,7 @@ UINT        WINAPI GetDriveTypeW(LPCWSTR)
     abort();
 }
 
-LANGID      WINAPI GetUserDefaultLangID(void)
-{
-    abort();
-}
+
 
 DWORD       WINAPI GetTickCount(void)
 {
@@ -566,23 +555,7 @@ VOID WINAPI DebugBreak(void)
     abort();
 }
 
-INT WINAPI GetNumberFormatW(LCID Locale, DWORD dwFlags, LPCWSTR lpValue,
-                             const NUMBERFMTW *lpFormat, LPWSTR lpNumberStr, INT cchNumber)
-{
-    abort();
-}
 
-INT WINAPI GetTimeFormatW(LCID Locale, DWORD dwFlags, const SYSTEMTIME *lpTime,
-                           LPCWSTR lpFormat, LPWSTR lpTimeStr, INT cchTime)
-{
-    abort();
-}
-
-INT WINAPI GetCurrencyFormatW(LCID Locale, DWORD dwFlags, LPCWSTR lpValue,
-                               const CURRENCYFMTW *lpFormat, LPWSTR lpCurrencyStr, INT cchCurrency)
-{
-    abort();
-}
 
 BOOL WINAPI FindActCtxSectionStringW(ULONG Flags, CONST GUID *pControllingDllModule,
                                       ULONG ulSectionId, PCWSTR pStringToFind,
@@ -778,15 +751,7 @@ NTSTATUS WINAPI NtCallbackReturn(PVOID RecoveryContext, ULONG RecoveryContextSiz
     abort();
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtInitializeNlsFiles(void**,LCID*,LARGE_INTEGER*)
-{
-    abort();
-}
 
-NTSYSAPI NTSTATUS  WINAPI NtQueryDefaultLocale(BOOLEAN,LCID*)
-{
-    abort();
-}
 
 NTSYSAPI NTSTATUS  WINAPI NtDelayExecution(BOOLEAN,const LARGE_INTEGER*)
 {
@@ -925,10 +890,6 @@ NTSYSAPI NTSTATUS  WINAPI NtOpenSection(HANDLE* hndl,ACCESS_MASK am,const OBJECT
     abort();
 }
 
-NTSTATUS  WINAPI NtGetNlsSectionPtr(ULONG,ULONG,void*,void**,SIZE_T*)
-{
-    abort();
-}
 
 NTSYSAPI NTSTATUS  WINAPI NtCreateUserProcess(HANDLE*,HANDLE*,ACCESS_MASK,ACCESS_MASK,OBJECT_ATTRIBUTES*,OBJECT_ATTRIBUTES*,ULONG,ULONG,RTL_USER_PROCESS_PARAMETERS*,PS_CREATE_INFO*,PS_ATTRIBUTE_LIST*)
 {
