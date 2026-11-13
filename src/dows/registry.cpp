@@ -10,6 +10,7 @@
 #include <memory>
 #include <algorithm>
 #include <atomic>
+#include <mutex>
 
 /* ========================================================================
  * Case-insensitive wide string comparison
@@ -40,6 +41,7 @@ struct RegistryValue
 
 struct RegistryNode
 {
+    mutable std::mutex mutex;
     std::wstring name;
     LARGE_INTEGER last_write_time;
     ULONG title_index = 0;
@@ -75,6 +77,7 @@ std::shared_ptr<RegistryNode> dows_get_registry_node(HANDLE handle, ACCESS_MASK*
  * ======================================================================== */
 
 static std::shared_ptr<RegistryNode> g_root;
+static std::mutex g_registry_mutex;
 
 /* ========================================================================
  * Path utilities
@@ -179,7 +182,9 @@ static BOOL parse_registry_path(const UNICODE_STRING* path, HKEY preferred_root,
 
 /* Resolve a subpath relative to a root node, optionally creating
  * intermediate nodes.  Returns the shared_ptr so ref counting keeps
- * the node alive for handles. */
+ * the node alive for handles.
+ * NOTE: Caller must hold g_registry_mutex for root operations.
+ *       This function locks each node's mutex during traversal. */
 static std::shared_ptr<RegistryNode> resolve_path(std::shared_ptr<RegistryNode> root,
                                                    const std::wstring& subpath,
                                                    bool create, PULONG disposition)
@@ -210,6 +215,7 @@ static std::shared_ptr<RegistryNode> resolve_path(std::shared_ptr<RegistryNode> 
             continue;
         }
 
+        std::lock_guard<std::mutex> current_lock(current->mutex);
         auto it = current->children.find(component);
         if (it == current->children.end()) {
             if (create) {
@@ -270,21 +276,26 @@ NTSTATUS WINAPI NtCreateKey(PHANDLE pKey, ACCESS_MASK DesiredAccess,
 
     /* Resolve: g_root -> subtree -> subpath */
     const std::wstring& subtree = root_to_subtree(root_handle);
-    auto it = g_root->children.find(subtree);
-    if (it == g_root->children.end()) {
-        /* Auto-create the subtree */
-        g_root->children[subtree] = std::make_shared<RegistryNode>(subtree);
-        it = g_root->children.find(subtree);
+    std::shared_ptr<RegistryNode> node;
+    {
+        std::lock_guard<std::mutex> lock(g_registry_mutex);
+        std::lock_guard<std::mutex> root_lock(g_root->mutex);
+        auto it = g_root->children.find(subtree);
+        if (it == g_root->children.end()) {
+            /* Auto-create the subtree */
+            g_root->children[subtree] = std::make_shared<RegistryNode>(subtree);
+            it = g_root->children.find(subtree);
+        }
+
+        ULONG disp = REG_CREATED_NEW_KEY;
+        node = resolve_path(it->second, subpath, true, &disp);
+
+        if (!node)
+            return STATUS_INVALID_PARAMETER;
+
+        if (Disposition)
+            *Disposition = disp;
     }
-
-    ULONG disp = REG_CREATED_NEW_KEY;
-    auto node = resolve_path(it->second, subpath, true, &disp);
-
-    if (!node)
-        return STATUS_INVALID_PARAMETER;
-
-    if (Disposition)
-        *Disposition = disp;
 
     HANDLE h = dows_add_handle_entry(std::move(node), DesiredAccess);
     *pKey = h;
@@ -316,11 +327,16 @@ NTSTATUS WINAPI NtOpenKeyEx(PHANDLE pKey, ACCESS_MASK DesiredAccess,
 
     /* Resolve: g_root -> subtree -> subpath */
     const std::wstring& subtree = root_to_subtree(root_handle);
-    auto it = g_root->children.find(subtree);
-    if (it == g_root->children.end())
-        return STATUS_OBJECT_NAME_NOT_FOUND;
+    std::shared_ptr<RegistryNode> node;
+    {
+        std::lock_guard<std::mutex> lock(g_registry_mutex);
+        std::lock_guard<std::mutex> root_lock(g_root->mutex);
+        auto it = g_root->children.find(subtree);
+        if (it == g_root->children.end())
+            return STATUS_OBJECT_NAME_NOT_FOUND;
 
-    auto node = resolve_path(it->second, subpath, false, nullptr);
+        node = resolve_path(it->second, subpath, false, nullptr);
+    }
     if (!node)
         return STATUS_OBJECT_NAME_NOT_FOUND;
 
@@ -345,6 +361,7 @@ NTSTATUS WINAPI NtSetValueKey(HANDLE KeyHandle, const UNICODE_STRING* ValueName,
     val.type = Type;
     val.data.assign(static_cast<const BYTE*>(Data), static_cast<const BYTE*>(Data) + DataSize);
 
+    std::lock_guard<std::mutex> lock(node->mutex);
     node->values[val.name] = val;
     update_write_time(&node->last_write_time);
 
@@ -372,6 +389,7 @@ NTSTATUS WINAPI NtQueryValueKey(HANDLE KeyHandle, const UNICODE_STRING* ValueNam
         return STATUS_INVALID_HANDLE;
 
     std::wstring val_name(ValueName->Buffer, ValueName->Length / sizeof(WCHAR));
+    std::lock_guard<std::mutex> lock(node->mutex);
     auto vit = node->values.find(val_name);
     if (vit == node->values.end())
         return STATUS_OBJECT_NAME_NOT_FOUND;
@@ -457,6 +475,8 @@ NTSTATUS WINAPI NtEnumerateValueKey(HANDLE KeyHandle, ULONG Index,
     std::shared_ptr<RegistryNode> node = dows_get_registry_node(KeyHandle, nullptr);
     if (!node)
         return STATUS_INVALID_HANDLE;
+
+    std::lock_guard<std::mutex> lock(node->mutex);
 
     if (Index >= node->values.size())
         return STATUS_NO_MORE_ENTRIES;
@@ -550,6 +570,7 @@ NTSTATUS WINAPI NtDeleteValueKey(HANDLE KeyHandle, const UNICODE_STRING* ValueNa
         return STATUS_INVALID_HANDLE;
 
     std::wstring val_name(ValueName->Buffer, ValueName->Length / sizeof(WCHAR));
+    std::lock_guard<std::mutex> lock(node->mutex);
     auto vit = node->values.find(val_name);
     if (vit == node->values.end())
         return STATUS_OBJECT_NAME_NOT_FOUND;
@@ -561,9 +582,11 @@ NTSTATUS WINAPI NtDeleteValueKey(HANDLE KeyHandle, const UNICODE_STRING* ValueNa
 }
 
 /* Find and remove a shared_ptr from the tree.
- * The node will remain alive as long as handles reference it. */
+ * The node will remain alive as long as handles reference it.
+ * NOTE: Caller must hold g_registry_mutex. */
 static bool remove_node_from_tree(std::shared_ptr<RegistryNode> target)
 {
+    std::lock_guard<std::mutex> root_lock(g_root->mutex);
     for (auto& [name, child] : g_root->children) {
         if (child == target) {
             g_root->children.erase(name);
@@ -571,13 +594,17 @@ static bool remove_node_from_tree(std::shared_ptr<RegistryNode> target)
         }
         /* TODO: BFS to find parent, unoptimal */
         std::vector<std::pair<std::shared_ptr<RegistryNode>, std::wstring>> queue;
-        for (auto& [cname, cchild] : child->children)
-            queue.push_back({cchild, cname});
+        {
+            std::lock_guard<std::mutex> child_lock(child->mutex);
+            for (auto& [cname, cchild] : child->children)
+                queue.push_back({cchild, cname});
+        }
 
         while (!queue.empty()) {
             auto [current, cur_name] = queue.front();
             queue.erase(queue.begin());
 
+            std::lock_guard<std::mutex> current_lock(current->mutex);
             for (auto& [cname, cchild] : current->children) {
                 if (cchild == target) {
                     current->children.erase(cname);
@@ -601,6 +628,7 @@ NTSTATUS WINAPI NtDeleteKey(HANDLE KeyHandle)
     if (!target)
         return STATUS_INVALID_HANDLE;
 
+    std::lock_guard<std::mutex> lock(g_registry_mutex);
     if (!remove_node_from_tree(target))
         return STATUS_OBJECT_NAME_NOT_FOUND;
 
@@ -618,6 +646,8 @@ NTSTATUS WINAPI NtQueryKey(HANDLE KeyHandle, KEY_INFORMATION_CLASS KeyInformatio
     std::shared_ptr<RegistryNode> node = dows_get_registry_node(KeyHandle, nullptr);
     if (!node)
         return STATUS_INVALID_HANDLE;
+
+    std::lock_guard<std::mutex> lock(node->mutex);
 
     switch (KeyInformationClass) {
         case KeyBasicInformation:
@@ -725,6 +755,7 @@ static void add_value(std::shared_ptr<RegistryNode> node, const std::wstring& na
         const BYTE zero = 0;
         val.data.push_back(zero);
     }
+    std::lock_guard<std::mutex> lock(node->mutex);
     node->values[name] = val;
     update_write_time(&node->last_write_time);
 }

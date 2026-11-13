@@ -6,6 +6,7 @@
 #include <memory>
 #include <variant>
 #include <atomic>
+#include <mutex>
 
 /* Forward declaration - defined in registry.cpp */
 struct RegistryNode;
@@ -43,12 +44,14 @@ struct HandleEntry
 };
 
 static std::map<HANDLE, HandleEntry> g_handle_table;
+static std::mutex g_handle_mutex;
 
 extern "C"
 {
 
 BOOL dows_query_handle_entry(HANDLE handle, HandleEntry* out_entry)
 {
+    std::lock_guard<std::mutex> lock(g_handle_mutex);
     auto it = g_handle_table.find(handle);
     if (it == g_handle_table.end())
         return FALSE;
@@ -61,6 +64,7 @@ BOOL dows_query_handle_entry(HANDLE handle, HandleEntry* out_entry)
 
 const HandleEntry* dows_find_handle_entry(HANDLE handle)
 {
+    std::lock_guard<std::mutex> lock(g_handle_mutex);
     auto it = g_handle_table.find(handle);
     if (it == g_handle_table.end())
         return nullptr;
@@ -70,6 +74,7 @@ const HandleEntry* dows_find_handle_entry(HANDLE handle)
 
 HANDLE dows_add_handle_entry(std::shared_ptr<RegistryNode> node, ACCESS_MASK access)
 {
+    std::lock_guard<std::mutex> lock(g_handle_mutex);
     HANDLE h = reinterpret_cast<HANDLE>(g_key_counter++);
     HandleNodeRegistry registry_node;
     registry_node.node = std::move(node);
@@ -80,6 +85,7 @@ HANDLE dows_add_handle_entry(std::shared_ptr<RegistryNode> node, ACCESS_MASK acc
 
 BOOL dows_remove_handle_entry(HANDLE handle)
 {
+    std::lock_guard<std::mutex> lock(g_handle_mutex);
     auto it = g_handle_table.find(handle);
     if (it == g_handle_table.end())
         return FALSE;
@@ -107,6 +113,7 @@ NTSTATUS WINAPI NtClose(HANDLE Handle)
  * ------------------------------------------------------------------ */
 std::shared_ptr<RegistryNode> dows_get_registry_node(HANDLE handle, ACCESS_MASK* out_access)
 {
+    std::lock_guard<std::mutex> lock(g_handle_mutex);
     auto it = g_handle_table.find(handle);
     if (it == g_handle_table.end())
         return nullptr;
