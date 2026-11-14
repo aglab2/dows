@@ -7,7 +7,6 @@
 extern BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved );
 
 extern int dows_dll_register(const char* name, void* dllMain);
-extern void dows_dll_unregister(int);
 
 static int _key = 0;
 
@@ -19,11 +18,4 @@ static void _enter()
         abort();
 
     _key = dows_dll_register(info.dli_fname, DllMain);
-}
-
-__attribute__((destructor))
-static void _leave()
-{
-    if (_key)
-        dows_dll_unregister(_key);
 }

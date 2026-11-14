@@ -18,31 +18,6 @@ typedef OLECHAR *LPOLESTR;
 #include <errno.h>
 #include <stdlib.h>
 
-HMODULE     WINAPI GetModuleHandleW(LPCWSTR lpModuleName)
-{
-    abort();
-}
-
-HMODULE     WINAPI LoadLibraryW(LPCWSTR lpLibFileName)
-{
-    abort();
-}
-
-HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
-{
-    abort();
-}
-
-WINBASEAPI BOOL        WINAPI FreeLibrary(HMODULE hModule)
-{
-    abort();
-}
-
-FARPROC     WINAPI GetProcAddress(HMODULE hModule, LPCSTR lpProcName)
-{
-    abort();
-}
-
 BOOL        WINAPI GlobalUnlock(HGLOBAL hMem)
 {
     abort();
@@ -1216,37 +1191,49 @@ NTSTATUS WINAPI LdrGetDllFullName(HMODULE BaseAddress, PUNICODE_STRING FullPath)
 static const struct {
     const WCHAR* name;
     const WCHAR* value;
+    BOOL is_dword;
+    DWORD dword_value;
 } manifest_options[] = {
-    { L"dpiAwareness", L"permonitorv2,permonitor" },
-    { L"dpiAware",     L"true" },
-    { L"activeCodePage", L"UTF-8" },
+    { L"dpiAwareness",   L"permonitorv2,permonitor", FALSE, 2 },
+    { L"dpiAware",       L"true",                   FALSE, 0 },
+    { L"activeCodePage", L"UTF-8",                  FALSE, 0 },
 };
 
-NTSTATUS WINAPI LdrQueryImageFileExecutionOptions(const UNICODE_STRING* str, LPCWSTR str2, ULONG flags, void* ptr, ULONG flags2, ULONG* ptr2)
+NTSTATUS WINAPI LdrQueryImageFileExecutionOptions(const UNICODE_STRING *key, LPCWSTR value, ULONG type,
+                                                   void *data, ULONG in_size, ULONG *out_size)
 {
     DWORD i;
-    
-    (void)str;
-    (void)flags;
-    
-    if (!str2 || !ptr)
-        return STATUS_INVALID_PARAMETER;
-    
     for (i = 0; i < ARRAY_SIZE(manifest_options); i++)
     {
-        if (!wcscasecmp(manifest_options[i].name, str2))
+        if (!wcscasecmp(manifest_options[i].name, value))
         {
-            DWORD value_len = (DWORD)(wcslen(manifest_options[i].value) * sizeof(WCHAR));
-            DWORD required = value_len + sizeof(WCHAR);
-            
-            if (ptr2) *ptr2 = required;
-            
-            if (flags2 >= required)
+            if (type == REG_DWORD)
             {
-                memcpy(ptr, manifest_options[i].value, required);
-                return STATUS_SUCCESS;
+                DWORD required = sizeof(DWORD);
+                
+                if (out_size) *out_size = required;
+                
+                if (in_size >= required)
+                {
+                    *(DWORD *)data = manifest_options[i].dword_value;
+                    return STATUS_SUCCESS;
+                }
+                return STATUS_BUFFER_OVERFLOW;
             }
-            return STATUS_BUFFER_OVERFLOW;
+            else
+            {
+                DWORD value_len = (DWORD)(wcslen(manifest_options[i].value) * sizeof(WCHAR));
+                DWORD required = value_len + sizeof(WCHAR);
+                
+                if (out_size) *out_size = required;
+                
+                if (in_size >= required)
+                {
+                    memcpy(data, manifest_options[i].value, required);
+                    return STATUS_SUCCESS;
+                }
+                return STATUS_BUFFER_OVERFLOW;
+            }
         }
     }
     
