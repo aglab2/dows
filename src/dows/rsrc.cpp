@@ -42,7 +42,8 @@ static std::map<int, DllPtr> g_dlls;
 static std::map<std::string, DllPtr> g_dlls_path;
 static std::map<std::string, DllPtr> g_dlls_name;
 
-/* Extract DLL name from path: "C:\\Windows\\system32\\kernel32.dll" -> "kernel32" */
+/* Extract DLL name from path: "C:\\Windows\\system32\\kernel32.dll" -> "kernel32"
+ * Also handles "libimm32.so" -> "imm32" by stripping the lib prefix */
 static std::string get_dll_name(const std::string& path)
 {
     size_t last_sep = path.find_last_of("/\\");
@@ -52,9 +53,22 @@ static std::string get_dll_name(const std::string& path)
     if (dot != std::string::npos)
         base = base.substr(0, dot);
 
+    /* Strip "lib" prefix from Unix shared libraries (e.g., libimm32.so -> imm32) */
+    if (base.size() > 3 && base.substr(0, 3) == "lib")
+        base = base.substr(3);
+
     /* Convert to lowercase for case-insensitive lookup */
     std::transform(base.begin(), base.end(), base.begin(), ::tolower);
     return base;
+}
+
+static void start_dll(const DllPtr& dll)
+{
+    if (!dll->active)
+    {
+        dll->dllMain((HINSTANCE) dll->id, DLL_PROCESS_ATTACH, NULL);
+        dll->active = true;
+    }
 }
 
 extern "C"
@@ -134,7 +148,7 @@ HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR type, LPCWSTR name, WORD 
     (void) type;
     (void) name;
     (void) lang;
-    return NULL;
+    abort();
 }
 
 static std::string wide_to_string(const wchar_t* w, size_t len = (size_t)-1)
