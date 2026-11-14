@@ -185,11 +185,6 @@ BOOL        WINAPI GetModuleHandleExW(DWORD,LPCWSTR,HMODULE*)
     abort();
 }
 
-HMODULE     WINAPI LoadLibraryExW(LPCWSTR,HANDLE,DWORD)
-{
-    abort();
-}
-
 DWORD       WINAPI GetModuleFileNameW(HMODULE,LPWSTR,DWORD)
 {
     abort();
@@ -500,7 +495,28 @@ VOID WINAPI GetSystemTimeAsFileTime(LPFILETIME lpSystemTimeAsFileTime)
 
 DWORD WINAPI GetEnvironmentVariableW(LPCWSTR lpName, LPWSTR lpBuffer, DWORD nSize)
 {
-    abort();
+    char buf[4096];
+    char *env_val;
+    size_t r;
+
+    if (!lpName) return 0;
+
+    r = wcstombs(buf, lpName, sizeof(buf));
+    if (r == (size_t)-1) return 0;
+    buf[r] = '\0';
+
+    env_val = getenv(buf);
+    if (!env_val) return 0;
+
+    if (!lpBuffer || nSize == 0) {
+        /* Return required buffer size in characters (including null terminator) */
+        return (DWORD)(mbstowcs(NULL, env_val, 0) + 1);
+    }
+
+    r = mbstowcs(lpBuffer, env_val, nSize);
+    if (r == (size_t)-1) return 0;
+    lpBuffer[r] = '\0';
+    return (DWORD)r;
 }
 
 BOOL WINAPI IsBadReadPtr(const VOID *lp, UINT_PTR ucb)
@@ -1442,11 +1458,6 @@ HRESULT WINAPI irpcss_server_revoke(void)
 }
 
 // ==================== IMM32 symbols ====================
-HMODULE WINAPI GetModuleHandleA(LPCSTR lpModuleName)
-{
-    abort();
-}
-
 DWORD WINAPI GlobalFlags(HGLOBAL hMem)
 {
     abort();
@@ -1485,7 +1496,7 @@ PVOID WINAPI RtlImageRvaToVa(const IMAGE_NT_HEADERS*, HMODULE, DWORD, IMAGE_SECT
 
 BOOL WINAPI DisableThreadLibraryCalls(HMODULE hModule)
 {
-    abort();
+    return 1;
 }
 
 RPCRTAPI HRESULT RPC_ENTRY NdrDllCanUnloadNow( void *pPSFactoryBuffer )

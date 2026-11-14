@@ -70,8 +70,8 @@ int _strnicmp(const char *s1, const char *s2, size_t max)
 
 /* ========== Locale (stubs) ========== */
 
-locale_t _create_locale(unsigned int category, const char *locale) { (void)category; (void)locale; return 0; }
-void   _free_locale(locale_t loc) { (void)loc; }
+locale_t _create_locale(unsigned int category, const char *locale) { (void)category; (void)locale; abort(); }
+void   _free_locale(locale_t loc) { (void)loc; abort(); }
 
 BOOL WINAPI GetCPInfo(UINT CodePage, LPCPINFO lpCPInfo)  { (void)CodePage; (void)lpCPInfo; return FALSE; }
 UINT WINAPI GetACP(void)                                   { return CP_UTF8; }
@@ -241,9 +241,9 @@ NTSTATUS WINAPI RtlUTF8ToUnicodeN(WCHAR *u, DWORD umax, DWORD *ulen, const char 
 /* ========== CustomCP stubs ========== */
 
 NTSTATUS WINAPI RtlUnicodeToCustomCPN(CPTABLEINFO *t, char *o, DWORD omax, DWORD *olen, const WCHAR *i, DWORD isize)
-{ (void)t; (void)o; (void)omax; (void)olen; (void)i; (void)isize; return STATUS_NOT_SUPPORTED; }
+{ (void)t; (void)o; (void)omax; (void)olen; (void)i; (void)isize; abort(); }
 NTSTATUS WINAPI RtlCustomCPToUnicodeN(CPTABLEINFO *t, WCHAR *i, DWORD imax, DWORD *ilen, const char *o, DWORD obytes)
-{ (void)t; (void)i; (void)imax; (void)ilen; (void)o; (void)obytes; return STATUS_NOT_SUPPORTED; }
+{ (void)t; (void)i; (void)imax; (void)ilen; (void)o; (void)obytes; abort(); }
 VOID     WINAPI RtlInitCodePageTable(USHORT *t, CPTABLEINFO *info)
 { (void)t; memset(info, 0, sizeof(*info)); }
 
