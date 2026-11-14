@@ -5,6 +5,7 @@
 #include <ntstatus.h>
 #include <wchar.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 /* English (US) locale = 0x0409 */
 #define ENGLISH_US_LCID 0x0409
@@ -256,6 +257,7 @@ INT WINAPI GetTimeFormatW(LCID locale, DWORD flags, const SYSTEMTIME *time,
 
     LANGID lang = locale & 0x3FF;
     if (lang != ENGLISH_US_LANGID) {
+        abort();
         result[0] = '\0';
         return 0;
     }
@@ -326,6 +328,7 @@ INT WINAPI GetCurrencyFormatW(LCID locale, DWORD flags, LPCWSTR value,
 
     LANGID lang = locale & 0x3FF;
     if (lang != ENGLISH_US_LANGID) {
+        abort();
         result[0] = '\0';
         return 0;
     }
@@ -389,6 +392,7 @@ INT WINAPI GetCurrencyFormatW(LCID locale, DWORD flags, LPCWSTR value,
 
 NTSTATUS WINAPI NtInitializeNlsFiles(void **output, LCID *locale, LARGE_INTEGER *maxVersion)
 {
+#if 0
     if (output) {
         /* Minimal NLS data structure pointer */
         static NLS_LOCALE_DATA dummy;
@@ -400,6 +404,9 @@ NTSTATUS WINAPI NtInitializeNlsFiles(void **output, LCID *locale, LARGE_INTEGER 
         maxVersion->HighPart = 0;
     }
     return STATUS_SUCCESS;
+#else
+    abort();
+#endif
 }
 
 NTSTATUS WINAPI NtQueryDefaultLocale(BOOLEAN userDefault, LCID *locale)
@@ -414,7 +421,5 @@ NTSTATUS WINAPI NtGetNlsSectionPtr(ULONG sectionType, ULONG version, void *secti
     (void)sectionType;
     (void)version;
     (void)sectionData;
-    if (sectionPtr) *sectionPtr = NULL;
-    if (size) *size = 0;
-    return STATUS_SUCCESS;
+    abort();
 }

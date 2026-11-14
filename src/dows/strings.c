@@ -37,7 +37,7 @@ static int wcscasecmp(const WCHAR *a, const WCHAR *b)
 INT WINAPI WideCharToMultiByte(UINT codepage, DWORD flags, LPCWSTR src, INT srclen,
                                LPSTR dst, INT dstlen, LPCSTR defchar, BOOL *used)
 {
-    if (codepage != CP_UTF8) abort();
+    if (codepage != CP_UTF8 && codepage != CP_ACP) abort();
     if (!src) return 0;
     (void)flags; (void)defchar; (void)used;
 
@@ -55,7 +55,7 @@ INT WINAPI WideCharToMultiByte(UINT codepage, DWORD flags, LPCWSTR src, INT srcl
 INT WINAPI MultiByteToWideChar(UINT codepage, DWORD flags, const char *src, INT srclen,
                                WCHAR *dst, INT dstlen)
 {
-    if (codepage != CP_UTF8) abort();
+    if (codepage != CP_UTF8 && codepage != CP_ACP) abort();
     if (!src) return 0;
     (void)flags;
 
