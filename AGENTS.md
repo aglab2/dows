@@ -6,3 +6,5 @@ To make it work, 2 main design choices are taken:
   **ALWAYS** use glibc UTF-32 instead of writing custom converter.
   **NEVER** use iconv, use glibc functions.
 3) No wineserver - it is completely stubbed so ntdll is reimplemented in src/dows.
+
+For cmake, use `build` folder. Never use `buildx` folder.

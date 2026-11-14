@@ -1,116 +1,11 @@
-#include "windows.h"
+#include "rsrc.h"
 
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <wchar.h>
 
-#include <algorithm>
-#include <map>
-#include <memory>
-#include <string>
-
-typedef BOOL WINAPI (*DllMainFn)( HINSTANCE hinst, DWORD reason, LPVOID reserved );
-
-struct deferred_dll
-{
-    int id;
-    std::string path;
-    std::string name;
-    DllMainFn dllMain;
-    deferred_dll* next;
-};
-
-static int g_next_dll_id = 0;
-static deferred_dll* g_deferred_dll = NULL;
-
-struct Dll
-{
-    int id;
-    std::string path;
-    std::string name;
-    DllMainFn dllMain;
-    bool active = false;
-
-    Dll(int i, std::string p, std::string n, DllMainFn fn)
-        : id(i), path(std::move(p)), name(std::move(n)), dllMain(fn) {}
-};
-
-using DllPtr = std::shared_ptr<Dll>;
-
-static std::map<int, DllPtr> g_dlls;
-static std::map<std::string, DllPtr> g_dlls_path;
-static std::map<std::string, DllPtr> g_dlls_name;
-
-/* Extract DLL name from path: "C:\\Windows\\system32\\kernel32.dll" -> "kernel32"
- * Also handles "libimm32.so" -> "imm32" by stripping the lib prefix */
-static std::string get_dll_name(const std::string& path)
-{
-    size_t last_sep = path.find_last_of("/\\");
-    std::string base = (last_sep != std::string::npos) ? path.substr(last_sep + 1) : path;
-
-    size_t dot = base.find('.');
-    if (dot != std::string::npos)
-        base = base.substr(0, dot);
-
-    /* Strip "lib" prefix from Unix shared libraries (e.g., libimm32.so -> imm32) */
-    if (base.size() > 3 && base.substr(0, 3) == "lib")
-        base = base.substr(3);
-
-    /* Convert to lowercase for case-insensitive lookup */
-    std::transform(base.begin(), base.end(), base.begin(), ::tolower);
-    return base;
-}
-
-static void start_dll(const DllPtr& dll)
-{
-    if (!dll->active)
-    {
-        dll->dllMain((HINSTANCE) dll->id, DLL_PROCESS_ATTACH, NULL);
-        dll->active = true;
-    }
-}
-
-extern "C"
-{
-
-int dows_dll_register(const char* path, DllMainFn dllMain)
-{
-    int id = g_next_dll_id++;
-    std::string name = get_dll_name(path);
-    g_deferred_dll = new deferred_dll{ id, path, name, dllMain, g_deferred_dll };
-    return id;
-}
-
-extern void registry_init();
-
-void dows_init()
-{
-    registry_init();
-    while (g_deferred_dll)
-    {
-        deferred_dll* v = g_deferred_dll;
-        g_deferred_dll = v->next;
-
-        auto dll = std::make_shared<Dll>(v->id, v->path, v->name, v->dllMain);
-
-        g_dlls     [v->id] = dll;
-        g_dlls_path[v->path] = dll;
-        g_dlls_name[v->name] = dll;
-
-        delete v;
-    }
-
-    for (const auto& mod : g_dlls)
-    {
-        const auto& dll = mod.second;
-        if (!dll->active)
-        {
-            dll->dllMain((HINSTANCE) dll->id, DLL_PROCESS_ATTACH, NULL);
-            dll->active = true;
-        }
-    }
-}
+#include <stdlib.h>
 
 HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR type, LPCWSTR name)
 {
@@ -151,149 +46,229 @@ HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR type, LPCWSTR name, WORD 
     abort();
 }
 
-static std::string wide_to_string(const wchar_t* w, size_t len = (size_t)-1)
-{
-    if (!w)
-        return "";
-    if (len == (size_t)-1)
-        len = wcslen(w);
-    if (len == 0)
-        return "";
+#include "../../tools/wrc/wrctypes.h"
 
-    size_t mblen = wcstombs(NULL, w, 0);
-    std::string s(mblen, '\0');
-    wcstombs(&s[0], w, mblen + 1);
-    return s;
+static const char* type_name(uint16_t t) {
+    switch(t) {
+        case WRC_RT_CURSOR: return "CURSOR";
+        case WRC_RT_BITMAP: return "BITMAP";
+        case WRC_RT_ICON: return "ICON";
+        case WRC_RT_MENU: return "MENU";
+        case WRC_RT_DIALOG: return "DIALOG";
+        case WRC_RT_STRING: return "STRING";
+        case WRC_RT_FONTDIR: return "FONTDIR";
+        case WRC_RT_FONT: return "FONT";
+        case WRC_RT_ACCELERATOR: return "ACCELERATOR";
+        case WRC_RT_RCDATA: return "RCDATA";
+        case WRC_RT_MESSAGETABLE: return "MESSAGETABLE";
+        case WRC_RT_GROUP_CURSOR: return "GROUP_CURSOR";
+        case WRC_RT_GROUP_ICON: return "GROUP_ICON";
+        case WRC_RT_VERSION: return "VERSION";
+        default: return "?";
+    }
 }
 
-static DllPtr find_dll_by_name(const std::string& name)
-{
-    auto it = g_dlls_name.find(name);
-    if (it != g_dlls_name.end())
-        return it->second;
-
-    return nullptr;
+/* Read a little-endian 16-bit value from buffer */
+static uint16_t read_word(const uint8_t *p) {
+    return p[0] | (p[1] << 8);
 }
 
-static DllPtr find_dll_by_path(const std::string& path)
-{
-    auto it = g_dlls_path.find(path);
-    if (it != g_dlls_path.end())
-        return it->second;
-
-    return nullptr;
+/* Read a little-endian 32-bit value from buffer */
+static uint32_t read_dword(const uint8_t *p) {
+    return p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24);
 }
 
-HMODULE     WINAPI GetModuleHandleW(LPCWSTR lpModuleName)
-{
-    if (!lpModuleName)
-        return NULL;
-
-    std::string name = wide_to_string(lpModuleName);
-    std::transform(name.begin(), name.end(), name.begin(), ::tolower);
-    auto dll = find_dll_by_name(name);
-    if (!dll)
-        return NULL;
-
-    return (HMODULE) dll->id;
+/* Read a null-terminated Unicode string (DWORD-aligned, no size prefix) */
+static void read_unicode_string(const uint8_t *p, size_t max_bytes, char *out, size_t out_size) {
+    size_t i = 0;
+    size_t pos = 0;
+    while (i + 4 <= max_bytes && pos < out_size - 2) {
+        uint32_t dw = read_dword(p + i);
+        if (dw == 0) break;
+        if (dw < 0x80) {
+            out[pos++] = (char)dw;
+        } else if (dw < 0x100) {
+            /* Single-byte extended ASCII */
+            out[pos++] = (char)dw;
+        } else if (dw < 0x10000) {
+            /* BMP Unicode - store as UTF-8 approximation or just hex */
+            snprintf(out + pos, out_size - pos, "<0x%04x>", dw);
+            pos += strlen(out + pos);
+        } else {
+            snprintf(out + pos, out_size - pos, "<0x%04x>", dw);
+            pos += strlen(out + pos);
+        }
+        i += 4;
+    }
+    out[pos] = '\0';
 }
 
-HMODULE     WINAPI GetModuleHandleA(LPCSTR lpModuleName)
-{
-    if (!lpModuleName)
-        return NULL;
+static void dump_header(const uint8_t *buf, size_t offset, size_t file_size) {
+    uint32_t res_size = read_dword(buf + offset);
+    uint32_t header_size = read_dword(buf + offset + 4);
+    uint32_t res_type = read_word(buf + offset + 8);
+    uint32_t type = read_word(buf + offset + 10);
 
-    std::string name = lpModuleName;
-    std::transform(name.begin(), name.end(), name.begin(), ::tolower);
-    auto dll = find_dll_by_name(name);
-    if (!dll)
-        return NULL;
+    /* Total entry size: aligned to 4 bytes */
+    size_t raw_entry_size = (size_t)res_size + header_size;
+    size_t aligned_entry_size = (raw_entry_size + 3) & ~((size_t)3);
+    size_t padding = aligned_entry_size - raw_entry_size;
 
-    return (HMODULE) dll->id;
-}
+    printf("=== Entry at offset 0x%04zx (entry #%d) ===\n", offset,
+           (int)((offset == 0) ? 0 : 0)); /* filled in by caller */
 
-HMODULE     WINAPI LoadLibraryW(LPCWSTR lpLibFileName)
-{
-    if (!lpLibFileName)
-        return NULL;
+    printf("  ResSize   = 0x%08x (%u bytes, content)\n", res_size, res_size);
+    printf("  HeaderSize= 0x%08x (%u bytes, header)\n", header_size, header_size);
+    printf("  Raw total = %zu bytes\n", raw_entry_size);
+    printf("  Padded total = %zu bytes (%zu-byte padding to 4-byte align)\n",
+           aligned_entry_size, padding);
 
-    std::string path = wide_to_string(lpLibFileName);
-    return LoadLibraryA(path.c_str());
-}
+    printf("  ResType   = 0x%04x", res_type);
+    if (res_type == 0xffff) {
+        printf(" (RT_USEVALUE)");
+    } else {
+        printf(" (RT_USERDEFINED)");
+    }
+    printf("\n");
 
-HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
-{
-    if (!lpLibFileName)
-        return NULL;
+    printf("  Type      = 0x%04x (%s)\n", type, type_name(type));
 
-    std::string path = lpLibFileName;
+    /* Parse name field */
+    /* The name starts at offset+12 and extends for (header_size - 12) bytes */
+    size_t name_bytes = header_size - 12;
+    uint32_t res_name = read_word(buf + offset + 12);
 
-    auto dll = find_dll_by_path(path);
-    if (!dll)
-    {
-        std::string name = get_dll_name(path);
-        dll = find_dll_by_name(name);
+    if (res_name == 0xffff) {
+        /* Ordinal name: 0xffff + ordinal (2 bytes) */
+        uint32_t name_val = read_word(buf + offset + 14);
+        printf("  Name      = ORDINAL %u\n", name_val);
+    } else {
+        /* String name: DWORD-aligned null-terminated Unicode, no size prefix */
+        char name_str[256];
+        read_unicode_string(buf + offset + 12, name_bytes, name_str, sizeof(name_str));
+        printf("  Name      = STRING \"%s\" (%zu DWORDs)\n", name_str, name_bytes / 4);
     }
 
-    if (!dll)
-    {
-        abort();
+    /* Read fields at the END of the header */
+    const uint8_t *hdr_end = buf + offset + header_size;
+    uint32_t data_version = read_dword(hdr_end - 16);
+    uint16_t mem_options = read_word(hdr_end - 12);
+    uint16_t language = read_word(hdr_end - 10);
+    uint32_t version = read_dword(hdr_end - 8);
+    uint32_t characteristics = read_dword(hdr_end - 4);
+
+    printf("  DataVersion = %u\n", data_version);
+    printf("  MemOptions  = 0x%04x\n", mem_options);
+    printf("  Language    = 0x%04x\n", language);
+    printf("  Version     = %u\n", version);
+    printf("  Characteristics = 0x%08x\n", characteristics);
+
+    /* Data section (content) */
+    if (res_size > 0) {
+        printf("  Content: %u bytes at offset 0x%04zx\n", res_size, offset + header_size);
+        /* Show first 32 bytes of content */
+        if (res_size > 0) {
+            printf("    ");
+            for (int i = 0; i < 32 && i < res_size; i++) {
+                printf("%02x ", buf[offset + header_size + i]);
+                if ((i + 1) % 16 == 0) printf("\n    ");
+            }
+            if (res_size > 32) printf("...");
+            printf("\n");
+        }
     }
 
-    if (!dll->active)
-    {
-        dll->dllMain((HINSTANCE) dll->id, DLL_PROCESS_ATTACH, NULL);
-        dll->active = true;
+    printf("\n");
+}
+
+static int dump(const char* path) {
+    FILE *fp = fopen(path, "rb");
+    if (!fp) { perror(path); return 1; }
+
+    fseek(fp, 0, SEEK_END);
+    long file_size = ftell(fp);
+    fseek(fp, 0, SEEK_SET);
+
+    uint8_t *buf = (uint8_t*) malloc(file_size);
+    if ((long)fread(buf, 1, file_size, fp) != file_size) {
+        fprintf(stderr, "Read error\n");
+        free(buf);
+        fclose(fp);
+        return 1;
+    }
+    fclose(fp);
+
+    printf("File size: %ld bytes (0x%lx)\n\n", file_size, file_size);
+
+    size_t offset = 0;
+
+    while (offset < (size_t)file_size) {
+        if (offset + 8 > (size_t)file_size) break;
+
+        uint32_t res_size = read_dword(buf + offset);
+        uint32_t header_size = read_dword(buf + offset + 4);
+
+        /* The root entry has ResSize=0 and HeaderSize=32 */
+        if (res_size == 0 && header_size == 32) {
+            dump_header(buf, offset, file_size);
+            printf("  *** Root entry (no content, just header) ***\n\n");
+            offset += header_size;
+            continue;
+        }
+
+        if (header_size < 32 || header_size == 0) {
+            fprintf(stderr, "Entry %d at 0x%zx: invalid header_size=%u, stopping\n",
+                    offset, header_size);
+            break;
+        }
+
+        size_t raw_entry_size = (size_t)res_size + header_size;
+        size_t aligned_entry_size = (raw_entry_size + 3) & ~((size_t)3);
+
+        if (offset + aligned_entry_size > (size_t)file_size) {
+            fprintf(stderr, "Entry %d at 0x%zx: OVERFLOW (entry_size=%zu, remaining=%zu)\n",
+                    offset, aligned_entry_size, (size_t)file_size - offset);
+            break;
+        }
+
+        dump_header(buf, offset, file_size);
+
+        offset += aligned_entry_size;
     }
 
-    return NULL;
+    printf("Final offset: 0x%zx, File size: 0x%lx\n", offset, file_size);
+
+    free(buf);
+    return 0;
 }
 
-HMODULE     WINAPI LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags)
+struct Resources dows_load_resource(const std::string& dllPath)
 {
-    if (hFile)
-        abort();
-
-    (void) dwFlags;
-    return LoadLibraryW(lpLibFileName);
-}
-
-WINBASEAPI BOOL       WINAPI FreeLibrary(HMODULE hModule)
-{
-    if (!hModule)
-        return FALSE;
-
-    int id = reinterpret_cast<int>(hModule);
-    auto it = g_dlls.find(id);
-    if (it == g_dlls.end())
-        return FALSE;
-
-    auto dll = it->second;
-    dll->dllMain(NULL, DLL_PROCESS_DETACH, NULL);
-
-    g_dlls.erase(it);
-    g_dlls_name.erase(dll->name);
-    g_dlls_path.erase(dll->path);
-
-    return TRUE;
-}
-
-FARPROC     WINAPI GetProcAddress(HMODULE hModule, LPCSTR lpProcName)
-{
-    abort();
-#if 0
-    if (!hModule || !lpProcName)
-        return NULL;
-
-    int id = reinterpret_cast<int>(hModule);
-    auto it = g_dlls.find(id);
-    if (it == g_dlls.end())
-        return NULL;
-
-    (void) it;
-    (void) lpProcName;
-    return NULL;
-#endif
-}
-
+    /* Transform dllPath to .res path:
+     * e.g., /home/admin/Documents/dows/buildx/src/user32/libuser32.so
+     *   -> /home/admin/Documents/dows/buildx/src/user32/user32.res */
+    std::string resPath;
+    
+    /* Find the last '/' to get the directory */
+    size_t dir_end = dllPath.find_last_of('/');
+    std::string dir = (dir_end != std::string::npos) ? dllPath.substr(0, dir_end + 1) : "";
+    
+    /* Get the basename */
+    std::string basename = (dir_end != std::string::npos) ? dllPath.substr(dir_end + 1) : dllPath;
+    
+    /* Remove 'lib' prefix if present */
+    if (basename.substr(0, 3) == "lib") {
+        basename = basename.substr(3);
+    }
+    
+    /* Replace '.so' with '.res' */
+    if (basename.size() >= 3 && basename.substr(basename.size() - 3) == ".so") {
+        basename = basename.substr(0, basename.size() - 3) + ".res";
+    }
+    
+    resPath = dir + basename;
+    
+    dump(resPath.c_str());
+    
+    return Resources{};
 }
