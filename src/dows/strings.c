@@ -13,25 +13,6 @@
 # define __WINESRC__
 #endif
 
-/* ========== Helpers ========== */
-
-static inline INT mbslen(const char *s)
-{
-    size_t len = 0;
-    for (; *s; s++) len++;
-    return (INT)len;
-}
-
-static int wcscasecmp(const WCHAR *a, const WCHAR *b)
-{
-    while (*a && *b) {
-        int d = towlower(*a) - towlower(*b);
-        if (d) return d;
-        a++; b++;
-    }
-    return towlower(*a) - towlower(*b);
-}
-
 /* ========== Code unit conversion (UTF-8 only) ========== */
 
 INT WINAPI WideCharToMultiByte(UINT codepage, DWORD flags, LPCWSTR src, INT srclen,
@@ -62,7 +43,7 @@ INT WINAPI MultiByteToWideChar(UINT codepage, DWORD flags, const char *src, INT 
     size_t n = srclen;
     if (n == (UINT)-1) n = strlen(src);
 
-    if (!dst) return mbslen(src);
+    if (!dst) return (INT)strlen(src);
 
     if (dstlen == 0) return 0;
     size_t r = mbstowcs(dst, src, (size_t)dstlen);

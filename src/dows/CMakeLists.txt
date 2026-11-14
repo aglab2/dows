@@ -14,6 +14,7 @@ set(COMMON_SOURCES
     registry.cpp
     handles.cpp
     locale.c
+    error.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

@@ -1,10 +1,13 @@
 #define INITGUID
+#define _GNU_SOURCE
+#include <unistd.h>
 
 #include <windows.h>
 #include <winternl.h>
 #include <winspool.h>
 #include <wingdi.h>
 #include <wchar.h>
+#include <ntstatus.h>
 
 struct _IStream; typedef struct _IStream IStream;
 typedef IStream *LPSTREAM;
@@ -392,21 +395,6 @@ int __cdecl __stdio_common_vswprintf(unsigned __int64 opts, wchar_t *str, size_t
 }
 
 int __cdecl __stdio_common_vswscanf(unsigned __int64 opts, const wchar_t *str, size_t count, const wchar_t *format, va_list args)
-{
-    abort();
-}
-
-ULONG WINAPI RtlNtStatusToDosError(NTSTATUS Status)
-{
-    abort();
-}
-
-ULONG WINAPI RtlGetLastWin32Error(void)
-{
-    abort();
-}
-
-VOID WINAPI RtlSetLastWin32Error(ULONG Win32Error)
 {
     abort();
 }
@@ -828,9 +816,9 @@ NTSTATUS WINAPI NtOpenFile(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, OBJECT
     abort();
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtOpenDirectoryObject(PHANDLE,ACCESS_MASK,const OBJECT_ATTRIBUTES*)
+NTSYSAPI NTSTATUS  WINAPI NtOpenDirectoryObject(PHANDLE ph,ACCESS_MASK am,const OBJECT_ATTRIBUTES* attr)
 {
-    abort();
+    return -1;
 }
 
 NTSTATUS WINAPI NtQueryObject(HANDLE Handle, OBJECT_INFORMATION_CLASS ObjectInformationClass, PVOID ObjectInformation, ULONG ObjectInformationLength, PULONG ReturnLength)
@@ -928,7 +916,7 @@ BOOL WINAPI open_winstation_desktop(void)
 
 HANDLE WINAPI PsGetCurrentThreadId(void)
 {
-    abort();
+    gettid();
 }
 
 HANDLE WINAPI PsGetCurrentProcessId(void)
@@ -979,7 +967,7 @@ VOID WINAPI KeUserModeCallback(ULONG FunctionIndex, PVOID Argument, ULONG Argume
 
 NTSTATUS WINAPI wine_server_call(struct rpc_request *req)
 {
-    abort();
+    return -1;
 }
 
 NTSTATUS WINAPI wine_server_handle_to_fd(int handle, int *fd)
@@ -1225,9 +1213,44 @@ NTSTATUS WINAPI LdrGetDllFullName(HMODULE BaseAddress, PUNICODE_STRING FullPath)
     abort();
 }
 
-NTSTATUS WINAPI LdrQueryImageFileExecutionOptions(const UNICODE_STRING*,LPCWSTR,ULONG,void*,ULONG,ULONG*)
+static const struct {
+    const WCHAR* name;
+    const WCHAR* value;
+} manifest_options[] = {
+    { L"dpiAwareness", L"permonitorv2,permonitor" },
+    { L"dpiAware",     L"true" },
+    { L"activeCodePage", L"UTF-8" },
+};
+
+NTSTATUS WINAPI LdrQueryImageFileExecutionOptions(const UNICODE_STRING* str, LPCWSTR str2, ULONG flags, void* ptr, ULONG flags2, ULONG* ptr2)
 {
-    abort();
+    DWORD i;
+    
+    (void)str;
+    (void)flags;
+    
+    if (!str2 || !ptr)
+        return STATUS_INVALID_PARAMETER;
+    
+    for (i = 0; i < ARRAY_SIZE(manifest_options); i++)
+    {
+        if (!wcscasecmp(manifest_options[i].name, str2))
+        {
+            DWORD value_len = (DWORD)(wcslen(manifest_options[i].value) * sizeof(WCHAR));
+            DWORD required = value_len + sizeof(WCHAR);
+            
+            if (ptr2) *ptr2 = required;
+            
+            if (flags2 >= required)
+            {
+                memcpy(ptr, manifest_options[i].value, required);
+                return STATUS_SUCCESS;
+            }
+            return STATUS_BUFFER_OVERFLOW;
+        }
+    }
+    
+    return STATUS_NOT_FOUND;
 }
 
 NTSYSAPI NTSTATUS  WINAPI NtQuerySystemTime(PLARGE_INTEGER)
