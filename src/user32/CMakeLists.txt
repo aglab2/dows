@@ -72,7 +72,22 @@ set(COMMON_SOURCES
 	wsprintf.c
 )
 
-add_library(user32 SHARED ${COMMON_SOURCES})
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/user32.res
+    COMMAND ${CMAKE_BINARY_DIR}/tools/wrc/wrc
+        -I${CMAKE_CURRENT_SOURCE_DIR}
+        -I${CMAKE_SOURCE_DIR}/include
+        -I${CMAKE_SOURCE_DIR}/idl
+        -o ${CMAKE_CURRENT_BINARY_DIR}/user32.res
+        ${CMAKE_CURRENT_SOURCE_DIR}/user32.rc
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/user32.rc
+    COMMENT "Compiling user32.rc with wrc"
+    VERBATIM
+)
+add_custom_target(user32_res ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/user32.res)
+add_dependencies(user32_res wrc)
+
+add_library(user32 SHARED ${COMMON_SOURCES} ${CMAKE_CURRENT_BINARY_DIR}/user32.res)
 set_target_properties(user32 PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )
@@ -84,3 +99,11 @@ target_compile_definitions(user32 PRIVATE
 
 target_include_directories(user32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(user32 PRIVATE ${PNG_LIBRARIES})
+
+add_dependencies(user32 user32_res)
+
+install(TARGETS user32
+    RUNTIME DESTINATION bin
+    LIBRARY DESTINATION lib
+)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/user32.res DESTINATION lib)
