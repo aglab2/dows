@@ -226,7 +226,7 @@ NTSTATUS WINAPI NtWaitForAlertByThreadId( const void *address, const LARGE_INTEG
 {
     union tid_alert_entry *entry = get_tid_alert_entry( (HANDLE) gettid() /*ULongToHandle(get_thread_data()->tid)*/ );
 
-    TRACE( "%p %s\n", address, debugstr_timeout( timeout ) );
+    // TRACE( "%p %s\n", address, debugstr_timeout( timeout ) );
 
     if (!entry) return STATUS_INVALID_CID;
 

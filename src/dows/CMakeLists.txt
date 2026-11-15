@@ -21,6 +21,7 @@ set(COMMON_SOURCES
     ntcallback.c
     sync.c
     sync_unix.c
+    dbg.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})
