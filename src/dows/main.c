@@ -956,21 +956,6 @@ VOID WINAPI KeUserModeCallback(ULONG FunctionIndex, PVOID Argument, ULONG Argume
     abort();
 }
 
-NTSTATUS WINAPI wine_server_call(struct rpc_request *req)
-{
-    return -1;
-}
-
-NTSTATUS WINAPI wine_server_handle_to_fd(int handle, int *fd)
-{
-    abort();
-}
-
-NTSTATUS WINAPI wine_server_send_fd(int handle, int fd)
-{
-    abort();
-}
-
 // ==================== OLE32 ====================
 HRESULT WINAPI RegSetValueW(HKEY hKey, LPCWSTR lpSubKey, DWORD dwType, LPCWSTR lpData, DWORD cbData)
 {
