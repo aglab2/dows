@@ -76,19 +76,30 @@ unsigned int CDECL wine_server_call( void* req_ptr )
     /* Initialize thread state for request handler access */
     current->req = reqv->u.req;
     current->req_data = combined_data;
-    current->reply_data    = NULL;
-    current->reply_size    = 0;
+    current->reply_data = reqv->reply_data;
+    current->reply_size = reqv->u.req.request_header.reply_size;
 
     req_handlers[req]( &current->req, &reqv->u.reply );
 
     current->req_data = NULL;
     if (combined_data_alloc)
         free(combined_data);
+
     current->reply_data = NULL;
 
     pthread_mutex_unlock(&g_mutex);
 
     return 0;
+}
+
+void *set_reply_data_size( data_size_t size )
+{
+    if (current->reply_size >= size) {
+        return current->reply_data;
+    } else {
+        return NULL;
+    }
+    abort();
 }
 
 NTSTATUS CDECL wine_server_handle_to_fd( HANDLE handle, unsigned int access, int *unix_fd, unsigned int *options )
@@ -149,11 +160,6 @@ int send_client_fd( struct process *process, int fd, obj_handle_t handle )
 }
 
 int receive_fd( struct process *process )
-{
-    abort();
-}
-
-void *set_reply_data_size( data_size_t size )
 {
     abort();
 }

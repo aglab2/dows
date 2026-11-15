@@ -335,8 +335,8 @@ static void create_session( unsigned int id )
         dir_windows  = create_directory( &root_directory->obj, &dir_windows_str, 0, HASH_SIZE, NULL );
         // link_bno     = create_obj_symlink( &dir_id->obj, &dir_bno_str, OBJ_PERMANENT, &dir_bno->obj, NULL );
         // link_windows = create_obj_symlink( &dir_id->obj, &dir_windows_str, OBJ_PERMANENT, &dir_windows->obj, NULL );
-        release_object( link_bno );
-        release_object( link_windows );
+        // release_object( link_bno );
+        // release_object( link_windows );
     }
     else
     {

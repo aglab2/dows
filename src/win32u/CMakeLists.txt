@@ -4,6 +4,7 @@ project(win32u LANGUAGES C)
 find_package(Freetype REQUIRED)
 
 set(COMMON_SOURCES
+	_lin.c
 	bitblt.c
 	bitmap.c
 	brush.c

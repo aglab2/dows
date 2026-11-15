@@ -68,7 +68,7 @@ const ResourceData* Resources::find(const ResIdent& type, const ResIdent& name, 
 static bool load_res(const std::string& path, Resources& resources) {
     std::ifstream fp(path, std::ios::binary | std::ios::ate);
     if (!fp.is_open()) {
-        fprintf(stderr, "Cannot open %s\n", path.c_str());
+        // fprintf(stderr, "Cannot open %s\n", path.c_str());
         return false;
     }
 
@@ -178,7 +178,7 @@ struct Resources dows_load_resource(const std::string& dll_path) {
     
     Resources resources;
     if (!load_res(res_path, resources)) {
-        fprintf(stderr, "Failed to load resources from %s\n", res_path.c_str());
+        // fprintf(stderr, "Failed to load resources from %s\n", res_path.c_str());
     }
     
     return resources;

@@ -904,7 +904,7 @@ static HANDLE get_winstations_dir_handle(void)
     UNICODE_STRING str;
     OBJECT_ATTRIBUTES attr;
     NTSTATUS status;
-    HANDLE dir;
+    HANDLE dir = NULL;
 
     snprintf( bufferA, sizeof(bufferA), "\\Sessions\\%u\\Windows\\WindowStations", RtlGetCurrentPeb()->SessionId );
     str.Buffer = buffer;
@@ -912,6 +912,13 @@ static HANDLE get_winstations_dir_handle(void)
     str.Length = str.MaximumLength - sizeof(WCHAR);
     InitializeObjectAttributes( &attr, &str, 0, 0, NULL );
     status = NtOpenDirectoryObject( &dir, DIRECTORY_CREATE_OBJECT | DIRECTORY_TRAVERSE, &attr );
+
+    if (!dir)
+    {
+        printf("Failed to find WindowStations!!!\n");
+        exit(1);
+    }
+
     return status ? 0 : dir;
 }
 

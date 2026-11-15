@@ -725,13 +725,6 @@ NTSTATUS WINAPI NtDeviceIoControlFile(HANDLE FileHandle, HANDLE Event, PIO_APC_R
     abort();
 }
 
-NTSTATUS WINAPI NtCallbackReturn(PVOID RecoveryContext, ULONG RecoveryContextSize, NTSTATUS Status)
-{
-    abort();
-}
-
-
-
 NTSYSAPI NTSTATUS  WINAPI NtDelayExecution(BOOLEAN,const LARGE_INTEGER*)
 {
     abort();
@@ -867,7 +860,7 @@ NTSYSAPI NTSTATUS  WINAPI NtOpenSection(HANDLE* hndl,ACCESS_MASK am,const OBJECT
 
 NTSYSAPI NTSTATUS  WINAPI NtCreateUserProcess(HANDLE*,HANDLE*,ACCESS_MASK,ACCESS_MASK,OBJECT_ATTRIBUTES*,OBJECT_ATTRIBUTES*,ULONG,ULONG,RTL_USER_PROCESS_PARAMETERS*,PS_CREATE_INFO*,PS_ATTRIBUTE_LIST*)
 {
-    abort();
+    return -1;
 }
 
 NTSYSAPI NTSTATUS  WINAPI NtAddAtom(const WCHAR*,ULONG,RTL_ATOM*)
@@ -942,11 +935,6 @@ void __wine_exception_handler_page_fault(void)
 }
 
 int __wine_setjmpex(void)
-{
-    abort();
-}
-
-VOID WINAPI KeUserModeCallback(ULONG FunctionIndex, PVOID Argument, ULONG ArgumentLength, PULONG ReturnLength, PVOID ReturnValue)
 {
     abort();
 }

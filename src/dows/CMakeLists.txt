@@ -18,6 +18,7 @@ set(COMMON_SOURCES
     error.c
     modules.cpp
     rsrc.cpp
+    ntcallback.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

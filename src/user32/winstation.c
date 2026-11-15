@@ -96,6 +96,18 @@ static HANDLE get_winstations_dir_handle(void)
         RtlInitUnicodeString( &str, buffer );
         InitializeObjectAttributes( &attr, &str, 0, 0, NULL );
         NtOpenDirectoryObject( &dir, DIRECTORY_CREATE_OBJECT | DIRECTORY_TRAVERSE, &attr );
+
+        if (!dir)
+        {
+            printf("Failed to find WindowStatitions!!!\n");
+            abort();
+        }
+        else
+        {
+            printf("Managed to resolve dir -> %d\n", dir);
+            abort();
+        }
+
         if (InterlockedCompareExchangePointer( &handle, dir, 0 ) != 0) /* someone beat us here */
             CloseHandle( dir );
     }
