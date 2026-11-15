@@ -1,5 +1,7 @@
 #include "rsrc.h"
 
+#include <windows.h>
+
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -46,34 +48,21 @@ static std::string read_unicode_string(const uint8_t *p, size_t max_bytes) {
     return result;
 }
 
-/* Get human-readable type name for standard types */
-static const char* type_name(uint16_t t) {
-    switch(t) {
-        case 1: return "CURSOR";
-        case 2: return "BITMAP";
-        case 3: return "ICON";
-        case 4: return "MENU";
-        case 5: return "DIALOG";
-        case 6: return "STRING";
-        case 7: return "FONTDIR";
-        case 8: return "FONT";
-        case 9: return "ACCELERATOR";
-        case 10: return "RCDATA";
-        case 11: return "MESSAGETABLE";
-        case 12: return "GROUP_CURSOR";
-        case 14: return "GROUP_ICON";
-        case 16: return "VERSION";
-        default: return nullptr;
-    }
-}
-
 void Resources::insert(const ResIdent& type, const ResIdent& name, DWORD lang, std::vector<uint8_t> data) {
-    resources[{type, name, lang}] = {std::move(data)};
+    resources[{type, name}][lang] = {std::move(data)};
 }
 
 const ResourceData* Resources::find(const ResIdent& type, const ResIdent& name, DWORD lang) const {
-    auto it = resources.find({type, name, lang});
-    return it != resources.end() ? &it->second : nullptr;
+    /* Exact match */
+    auto it = resources.find({type, name});
+    if (it == resources.end())
+        return nullptr;
+
+    auto langIt = it->second.find(lang);
+    if (langIt != it->second.end())
+        langIt = it->second.begin();
+
+    return &langIt->second;
 }
 
 static bool load_res(const std::string& path, Resources& resources) {
@@ -127,17 +116,9 @@ static bool load_res(const std::string& path, Resources& resources) {
         /* Determine type identifier */
         ResIdent type_ident;
         if (res_type == 0xffff) {
-            /* User-defined type: use the string name from Type field */
-            const char* tn = type_name(type_val);
-            if (tn) {
-                /* ASCII strings are their own UTF-8 */
-                type_ident = std::string(tn);
-            } else {
-                type_ident = (DWORD)type_val;
-            }
+            type_ident = (DWORD) MAKEINTRESOURCE(type_val);
         } else {
-            /* Standard type: use the numeric value */
-            type_ident = res_type;
+            abort();
         }
 
         /* Parse name: first 2 bytes are the name identifier */
@@ -201,43 +182,4 @@ struct Resources dows_load_resource(const std::string& dll_path) {
     }
     
     return resources;
-}
-
-HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR type, LPCWSTR name)
-{
-    abort();
-}
-
-HRSRC       WINAPI FindResourceA(HMODULE,LPCSTR,LPCSTR)
-{
-    abort();
-}
-
-HGLOBAL     WINAPI LoadResource(HMODULE hm, HRSRC rs)
-{
-    abort();
-}
-
-LPVOID      WINAPI LockResource(HGLOBAL rs)
-{
-    abort();
-}
-
-DWORD       WINAPI SizeofResource(HMODULE hm, HRSRC rs)
-{
-    abort();
-}
-
-BOOL        WINAPI FreeResource(HGLOBAL hm)
-{
-    abort();
-}
-
-HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR type, LPCWSTR name, WORD lang)
-{
-    (void) hm;
-    (void) type;
-    (void) name;
-    (void) lang;
-    abort();
 }

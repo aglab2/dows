@@ -5,6 +5,7 @@
 #include <string>
 #include <cstdint>
 #include <vector>
+#include <map>
 #include <memory>
 #include <functional>
 #include <unordered_map>
@@ -25,15 +26,14 @@ struct ResourceData {
 struct ResourceKey {
     ResIdent type;
     ResIdent name;
-    DWORD    language;
 
     bool operator==(const ResourceKey& other) const noexcept {
-        return type == other.type && name == other.name && language == other.language;
+        return type == other.type && name == other.name;
     }
 };
 
 struct ResourceKeyHash {
-    size_t hash_ident(const ResIdent& id) const noexcept {
+    static size_t hash_ident(const ResIdent& id) noexcept {
         return std::visit(
             overloaded{
                 [](DWORD v) { return std::hash<DWORD>{}(v); },
@@ -44,7 +44,7 @@ struct ResourceKeyHash {
     }
 
     size_t operator()(const ResourceKey& k) const noexcept {
-        size_t h = hash_ident(k.type) ^ (hash_ident(k.name) << 1) ^ (k.language << 2);
+        size_t h = hash_ident(k.type) ^ (hash_ident(k.name) << 1);
         h ^= h >> 16;
         h *= 0x5bd1e995;
         h ^= h >> 15;
@@ -53,7 +53,8 @@ struct ResourceKeyHash {
 };
 
 struct Resources {
-    std::unordered_map<ResourceKey, ResourceData, ResourceKeyHash> resources;
+    using Languages = std::map<DWORD, ResourceData>;
+    std::unordered_map<ResourceKey, Languages, ResourceKeyHash> resources;
 
     void insert(const ResIdent& type, const ResIdent& name, DWORD lang, std::vector<uint8_t> data);
     const ResourceData* find(const ResIdent& type, const ResIdent& name, DWORD lang = 0) const;

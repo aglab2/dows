@@ -33,6 +33,7 @@ struct Dll
     std::string name;
     DllMainFn dllMain;
     bool active = false;
+    Resources rsrc;
 
     Dll(int i, std::string p, std::string n, DllMainFn fn)
         : id(i), path(std::move(p)), name(std::move(n)), dllMain(fn) {}
@@ -68,7 +69,7 @@ static void start_dll(const DllPtr& dll)
 {
     if (!dll->active)
     {
-        dows_load_resource(dll->path);
+        dll->rsrc = dows_load_resource(dll->path);
         dll->dllMain((HINSTANCE) dll->id, DLL_PROCESS_ATTACH, NULL);
         dll->active = true;
     }
@@ -249,6 +250,194 @@ FARPROC     WINAPI GetProcAddress(HMODULE hModule, LPCSTR lpProcName)
     (void) lpProcName;
     return NULL;
 #endif
+}
+
+struct ResourceHandle
+{
+    const ResourceData* data;
+    DWORD               lang;
+};
+
+/* Check if a value is a numeric resource identifier (made via MAKEINTRESOURCE) */
+static bool is_numeric_identifier(LPCWSTR ptr)
+{
+    return ((ULONG_PTR)ptr & 0xFFFF) == (ULONG_PTR)ptr;
+}
+
+static bool is_numeric_identifier(LPCSTR ptr)
+{
+    return ((ULONG_PTR)ptr & 0xFFFF) == (ULONG_PTR)ptr;
+}
+
+/* Convert type parameter to ResIdent */
+static ResIdent make_type_ident(HMODULE hm, LPCWSTR type)
+{
+    (void)hm;
+    if (is_numeric_identifier(type))
+        return (DWORD)(ULONG_PTR)type;
+    return std::string(wide_to_string(type));
+}
+
+static ResIdent make_type_ident(HMODULE hm, LPCSTR type)
+{
+    (void)hm;
+    if (is_numeric_identifier(type))
+        return (DWORD)(ULONG_PTR)type;
+    return std::string(type);
+}
+
+/* Convert name parameter to ResIdent */
+static ResIdent make_name_ident(LPCWSTR name)
+{
+    if (is_numeric_identifier(name))
+        return (DWORD)(ULONG_PTR)name;
+    return std::string(wide_to_string(name));
+}
+
+static ResIdent make_name_ident(LPCSTR name)
+{
+    if (is_numeric_identifier(name))
+        return (DWORD)(ULONG_PTR)name;
+    return std::string(name);
+}
+
+static ResourceHandle* create_resource_handle(const ResourceData* data, DWORD lang)
+{
+    if (!data)
+        abort();
+
+    auto* handle = new ResourceHandle();
+    handle->data = data;
+    handle->lang = lang;
+    return handle;
+}
+
+HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR type, LPCWSTR name)
+{
+    if (!hm || (!type && !name))
+        return NULL;
+
+    int id = reinterpret_cast<int>(hm);
+    auto it = g_dlls.find(id);
+    if (it == g_dlls.end())
+        return NULL;
+
+    const Resources& rsrc = it->second->rsrc;
+    ResIdent type_ident = make_type_ident(hm, type);
+    ResIdent name_ident = make_name_ident(name);
+
+    const ResourceData* data = rsrc.find(type_ident, name_ident, 0 /*lang*/);
+
+    auto* handle = create_resource_handle(data, 0);
+    return (HRSRC)handle;
+}
+
+HRSRC       WINAPI FindResourceA(HMODULE hm, LPCSTR type, LPCSTR name)
+{
+    if (!hm || (!type && !name))
+        return NULL;
+
+    int id = reinterpret_cast<int>(hm);
+    auto it = g_dlls.find(id);
+    if (it == g_dlls.end())
+        return NULL;
+
+    const Resources& rsrc = it->second->rsrc;
+    ResIdent type_ident = make_type_ident(hm, type);
+    ResIdent name_ident = make_name_ident(name);
+
+    const ResourceData* data = rsrc.find(type_ident, name_ident, 0 /*lang*/);
+
+    auto* handle = create_resource_handle(data, 0);
+    return (HRSRC)handle;
+}
+
+HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR type, LPCWSTR name, WORD lang)
+{
+    if (!hm || (!type && !name))
+        return NULL;
+
+    int id = reinterpret_cast<int>(hm);
+    auto it = g_dlls.find(id);
+    if (it == g_dlls.end())
+        return NULL;
+
+    const Resources& rsrc = it->second->rsrc;
+    ResIdent type_ident = make_type_ident(hm, type);
+    ResIdent name_ident = make_name_ident(name);
+    DWORD lang_dword = lang;
+
+    const ResourceData* data = rsrc.find(type_ident, name_ident, lang_dword);
+
+    auto* handle = create_resource_handle(data, lang_dword);
+    return (HRSRC)handle;
+}
+
+HRSRC       WINAPI FindResourceExA(HMODULE hm, LPCSTR type, LPCSTR name, WORD lang)
+{
+    if (!hm || (!type && !name))
+        return NULL;
+
+    int id = reinterpret_cast<int>(hm);
+    auto it = g_dlls.find(id);
+    if (it == g_dlls.end())
+        return NULL;
+
+    const Resources& rsrc = it->second->rsrc;
+    ResIdent type_ident = make_type_ident(hm, type);
+    ResIdent name_ident = make_name_ident(name);
+    DWORD lang_dword = lang;
+
+    const ResourceData* data = rsrc.find(type_ident, name_ident, lang_dword);
+
+    auto* handle = create_resource_handle(data, lang_dword);
+    return (HRSRC)handle;
+}
+
+HGLOBAL     WINAPI LoadResource(HMODULE hm, HRSRC rs)
+{
+    if (!hm || !rs)
+        return NULL;
+
+    int id = reinterpret_cast<int>(hm);
+    auto it = g_dlls.find(id);
+    if (it == g_dlls.end())
+        return NULL;
+
+    ResourceHandle* handle = reinterpret_cast<ResourceHandle*>(rs);
+    if (!handle || !handle->data)
+        return NULL;
+
+    /* Return pointer to existing resource data - no copy needed */
+    return (HGLOBAL)handle->data->data.data();
+}
+
+LPVOID      WINAPI LockResource(HGLOBAL hg)
+{
+    return hg;
+}
+
+DWORD       WINAPI SizeofResource(HMODULE hm, HRSRC rs)
+{
+    if (!hm || !rs)
+        return 0;
+
+    int id = reinterpret_cast<int>(hm);
+    auto it = g_dlls.find(id);
+    if (it == g_dlls.end())
+        return 0;
+
+    ResourceHandle* handle = reinterpret_cast<ResourceHandle*>(rs);
+    if (!handle || !handle->data)
+        return 0;
+
+    return handle->data->data.size();
+}
+
+BOOL        WINAPI FreeResource(HGLOBAL hg)
+{
+    (void)hg;
+    return TRUE;
 }
 
 }
