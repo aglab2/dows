@@ -1,32 +1,34 @@
-#include <pthread.h>
 #include "windows.h"
+#include <winternl.h>
 
-_Static_assert(sizeof(pthread_mutex_t) <= sizeof(CRITICAL_SECTION),
-               "pthread_mutex_t is larger than CRITICAL_SECTION");
+#include "ntstatus.h"
 
+extern NTSTATUS WINAPI RtlEnterCriticalSection( RTL_CRITICAL_SECTION *crit );
 void        WINAPI EnterCriticalSection(CRITICAL_SECTION *lpCrit)
 {
-    pthread_mutex_lock((pthread_mutex_t *)lpCrit);
+    return (void) RtlEnterCriticalSection(lpCrit);
 }
 
+extern NTSTATUS WINAPI RtlLeaveCriticalSection( RTL_CRITICAL_SECTION *crit );
 void        WINAPI LeaveCriticalSection(CRITICAL_SECTION *lpCrit)
 {
-    pthread_mutex_unlock((pthread_mutex_t *)lpCrit);
+    return (void) RtlLeaveCriticalSection(lpCrit);
 }
 
+extern NTSTATUS WINAPI RtlDeleteCriticalSection( RTL_CRITICAL_SECTION *crit );
 void        WINAPI DeleteCriticalSection(CRITICAL_SECTION *lpCrit)
 {
-    pthread_mutex_destroy((pthread_mutex_t *)lpCrit);
+    return (void) RtlDeleteCriticalSection(lpCrit);
 }
 
+extern NTSTATUS WINAPI RtlInitializeCriticalSectionEx( RTL_CRITICAL_SECTION *crit, ULONG spincount, ULONG flags );
 WINBASEAPI BOOL        WINAPI InitializeCriticalSectionEx(CRITICAL_SECTION *lpCrit, DWORD dwSpinCount, DWORD Flags)
 {
-    pthread_mutex_init((pthread_mutex_t *)lpCrit, NULL);
-    return TRUE;
+    return !RtlInitializeCriticalSectionEx(lpCrit, dwSpinCount, Flags);
 }
 
+extern NTSTATUS WINAPI RtlInitializeCriticalSectionAndSpinCount( RTL_CRITICAL_SECTION *crit, ULONG spincount );
 WINBASEAPI BOOL        WINAPI InitializeCriticalSectionAndSpinCount(CRITICAL_SECTION *lpCrit, DWORD dwSpinCount)
 {
-    pthread_mutex_init((pthread_mutex_t *)lpCrit, NULL);
-    return TRUE;
+    return !RtlInitializeCriticalSectionAndSpinCount(lpCrit, dwSpinCount);
 }

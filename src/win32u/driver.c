@@ -929,7 +929,7 @@ static const WCHAR guid_key_prefixW[] =
 };
 static const WCHAR guid_key_suffixW[] = {'}','\\','0','0','0','0'};
 
-static BOOL load_desktop_driver( HWND hwnd )
+BOOL load_desktop_driver( HWND hwnd )
 {
     static const WCHAR guid_nullW[] = {'0','0','0','0','0','0','0','0','-','0','0','0','0','-','0','0','0','0','-',
                                        '0','0','0','0','-','0','0','0','0','0','0','0','0','0','0','0','0',0};

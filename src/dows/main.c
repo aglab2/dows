@@ -1498,3 +1498,34 @@ HRESULT __cdecl __wine_unregister_resources(void)
 {
     abort();
 }
+
+NTSYSAPI NTSTATUS  WINAPI NtCreateSemaphore(PHANDLE,ACCESS_MASK,const OBJECT_ATTRIBUTES*,LONG,LONG)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtReleaseSemaphore( HANDLE handle, ULONG count, ULONG *previous )
+{
+    abort();
+}
+NTSYSAPI BOOLEAN   WINAPI RtlDllShutdownInProgress(void)
+{
+    // TODO: Stub
+    return FALSE;
+}
+
+void DECLSPEC_NORETURN WINAPI RtlRaiseStatus( NTSTATUS status )
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtReleaseKeyedEvent( HANDLE handle, const void *key,
+                                     BOOLEAN alertable, const LARGE_INTEGER *timeout )
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtWaitForKeyedEvent(HANDLE,const void*,BOOLEAN,const LARGE_INTEGER*)
+{
+    abort();
+}
