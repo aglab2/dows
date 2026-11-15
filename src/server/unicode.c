@@ -39,6 +39,8 @@
 #include "unicode.h"
 #include "file.h"
 
+#include <wctype.h>
+
 /* number of following bytes in sequence based on first byte value (for bytes above 0x7f) */
 static const char utf8_length[128] =
 {
@@ -68,7 +70,11 @@ static inline char to_hex( char ch )
 
 static inline WCHAR to_lower( WCHAR ch )
 {
+#if 0
     return ch + casemap[casemap[casemap[ch >> 8] + ((ch >> 4) & 0x0f)] + (ch & 0x0f)];
+#else
+    return towlower(ch);
+#endif
 }
 
 int memicmp_strW( const WCHAR *str1, const WCHAR *str2, data_size_t len )

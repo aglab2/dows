@@ -333,8 +333,8 @@ static void create_session( unsigned int id )
     {
         dir_bno      = (struct directory *)grab_object( dir_bno_global );
         dir_windows  = create_directory( &root_directory->obj, &dir_windows_str, 0, HASH_SIZE, NULL );
-        link_bno     = create_obj_symlink( &dir_id->obj, &dir_bno_str, OBJ_PERMANENT, &dir_bno->obj, NULL );
-        link_windows = create_obj_symlink( &dir_id->obj, &dir_windows_str, OBJ_PERMANENT, &dir_windows->obj, NULL );
+        // link_bno     = create_obj_symlink( &dir_id->obj, &dir_bno_str, OBJ_PERMANENT, &dir_bno->obj, NULL );
+        // link_windows = create_obj_symlink( &dir_id->obj, &dir_windows_str, OBJ_PERMANENT, &dir_windows->obj, NULL );
         release_object( link_bno );
         release_object( link_windows );
     }
@@ -346,6 +346,7 @@ static void create_session( unsigned int id )
     }
     dir_winstation = create_directory( &dir_windows->obj, &dir_winstations_str, OBJ_PERMANENT, HASH_SIZE, NULL );
 
+#if 0
     link_global  = create_obj_symlink( &dir_bno->obj, &link_global_str, OBJ_PERMANENT, &dir_bno_global->obj, NULL );
     link_local   = create_obj_symlink( &dir_bno->obj, &link_local_str, OBJ_PERMANENT, &dir_bno->obj, NULL );
     link_session = create_obj_symlink( &dir_bno->obj, &link_session_str, OBJ_PERMANENT, &dir_bnolinks->obj, NULL );
@@ -354,6 +355,7 @@ static void create_session( unsigned int id )
     release_object( link_local );
     release_object( link_session );
     release_object( link_bno );
+#endif
 
     release_object( dir_dosdevices );
     release_object( dir_winstation );
@@ -363,6 +365,7 @@ static void create_session( unsigned int id )
     free( id_strW );
 }
 
+#if 0
 void init_directories( struct fd *intl_fd )
 {
     /* Directories */
@@ -520,6 +523,24 @@ void init_directories( struct fd *intl_fd )
     release_object( dir_nls );
     release_object( dir_global );
 }
+#else
+void dows_server_init()
+{
+    root_directory = create_directory( NULL, NULL, OBJ_PERMANENT, HASH_SIZE, NULL );
+    create_session(0);
+    create_session(1);
+
+    struct object *atom_table;
+
+    atom_table = create_atom_table();
+    set_global_atom_table( atom_table );
+    release_object( atom_table );
+
+    atom_table = create_atom_table();
+    set_user_atom_table( atom_table );
+    release_object( atom_table );
+}
+#endif
 
 /* create a directory object */
 DECL_HANDLER(create_directory)

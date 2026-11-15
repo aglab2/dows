@@ -14,7 +14,8 @@ static RTL_USER_PROCESS_PARAMETERS gProcessParams = {
 };
 
 static struct _PEB gPeb = {
-    .ProcessParameters = &gProcessParams
+    .ProcessParameters = &gProcessParams,
+    .SessionId = 1,
 };
 
 PEB *WINAPI RtlGetCurrentPeb(void)

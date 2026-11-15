@@ -14,7 +14,7 @@ set(SERVER_SOURCES
     d3dkmt.c
     #debugger.c
     #device.c
-    #directory.c
+    directory.c
     event.c
     fd.c
     file.c
@@ -28,7 +28,7 @@ set(SERVER_SOURCES
     #mutex.c
     #named_pipe.c
     object.c
-    #process.c
+    process.c
     #procfs.c
     #ptrace.c
     queue.c
@@ -42,9 +42,9 @@ set(SERVER_SOURCES
     #symlink.c
     thread.c
     #timer.c
-    #token.c
+    token.c
     #trace.c
-    #unicode.c
+    unicode.c
     user.c
     window.c
     winstation.c

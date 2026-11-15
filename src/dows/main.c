@@ -807,11 +807,6 @@ NTSTATUS WINAPI NtOpenFile(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, OBJECT
     abort();
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtOpenDirectoryObject(PHANDLE ph,ACCESS_MASK am,const OBJECT_ATTRIBUTES* attr)
-{
-    return -1;
-}
-
 NTSTATUS WINAPI NtQueryObject(HANDLE Handle, OBJECT_INFORMATION_CLASS ObjectInformationClass, PVOID ObjectInformation, ULONG ObjectInformationLength, PULONG ReturnLength)
 {
     abort();

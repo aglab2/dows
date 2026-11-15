@@ -4,6 +4,7 @@ project(dows LANGUAGES CXX)
 set(COMMON_SOURCES
 	main.c
     critical_section.c
+    directory.c
     strings.c
     tls.c
     alloc.c

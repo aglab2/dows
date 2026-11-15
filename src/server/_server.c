@@ -2,6 +2,7 @@
 #include <winternl.h>
 
 #include <stdlib.h>
+#include <string.h>
 
 #include <pthread.h>
 
@@ -9,7 +10,11 @@
 #include "wine/server.h"
 #include "request_handlers.h"
 
-static struct process g_process = (struct process){};
+#define TICKS_PER_SEC 10000000
+
+timeout_t master_socket_timeout = 3 * -TICKS_PER_SEC;  /* master socket timeout, default is 3 seconds */
+
+static struct process* g_process = NULL;
 
 struct thread *current = NULL;  /* thread handling the current request */
 unsigned int global_error = 0;  /* global error code for when no thread is current */
@@ -25,16 +30,61 @@ unsigned int CDECL wine_server_call( void* req_ptr )
 {
     pthread_mutex_lock(&g_mutex);
 
+    if (!g_process)
+    {
+        g_process = create_process( -1, NULL, 0, NULL, NULL, NULL, 0, NULL );
+    }
+
     if (!g_thread)
     {
-        g_thread = create_thread( -1, &g_process, NULL );
+        g_thread = create_thread( -1, g_process, NULL );
     }
 
     current = g_thread;
 
     struct __server_request_info *reqv = req_ptr;
     enum request req = reqv->u.req.request_header.req;
-    req_handlers[req]( &reqv->u.req, &reqv->u.reply );
+
+    /* Reconstruct buffer if multiple data segments */
+    void *combined_data = NULL;
+    int combined_data_alloc = 0;
+    data_size_t total_data_size = 0;
+    if (reqv->data_count == 1)
+    {
+        combined_data = (void *)reqv->data[0].ptr;
+        total_data_size = reqv->data[0].size;
+    }
+    else
+    {
+        for (unsigned int i = 0; i < reqv->data_count; ++i)
+        {
+            total_data_size += reqv->data[i].size;
+        }
+        if (total_data_size)
+        {
+            combined_data = malloc(total_data_size);
+            combined_data_alloc = 1;
+            data_size_t offset = 0;
+            for (unsigned int i = 0; i < reqv->data_count; ++i)
+            {
+                memcpy(combined_data + offset, reqv->data[i].ptr, reqv->data[i].size);
+                offset += reqv->data[i].size;
+            }
+        }
+    }
+
+    /* Initialize thread state for request handler access */
+    current->req = reqv->u.req;
+    current->req_data = combined_data;
+    current->reply_data    = NULL;
+    current->reply_size    = 0;
+
+    req_handlers[req]( &current->req, &reqv->u.reply );
+
+    current->req_data = NULL;
+    if (combined_data_alloc)
+        free(combined_data);
+    current->reply_data = NULL;
 
     pthread_mutex_unlock(&g_mutex);
 
@@ -56,14 +106,6 @@ void free_map_addr( client_ptr_t base, mem_size_t size )
     abort();
 }
 
-void enum_processes( int (*cb)(struct process*, void*), void *user )
-{
-    abort();
-}
-
-const struct sid world_sid = { SID_REVISION, 1, SECURITY_WORLD_SID_AUTHORITY, { SECURITY_WORLD_RID } };
-const struct sid local_system_sid = { SID_REVISION, 1, SECURITY_NT_AUTHORITY, { SECURITY_LOCAL_SYSTEM_RID } };
-
 void write_reply( struct thread *thread )
 {
     abort();
@@ -79,7 +121,11 @@ void fatal_protocol_error( struct thread *thread, const char *err, ...)
     abort();
 }
 
-#define TICKS_PER_SEC 10000000
+void fatal_error( const char *err, ... )
+{
+    abort();
+}
+
 timeout_t monotonic_counter(void)
 {
     struct timespec ts;
