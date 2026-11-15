@@ -1,0 +1,76 @@
+#ifndef __SERVER_CONFIG_H
+#define __SERVER_CONFIG_H
+
+#define _GNU_SOURCE
+
+#define HAVE_ARPA_INET_H 1
+#define HAVE_ASM_TYPES_H 1
+#define HAVE_ASM_USER_H 1
+#define HAVE_BLUETOOTH_BLUETOOTH_H 1
+#define HAVE_BLUETOOTH_RFCOMM_H 1
+#define HAVE_CLOCK_GETTIME 1
+#define HAVE_EPOLL_CREATE 1
+#define HAVE_EPOLL_PWAIT 1
+#define HAVE_FSTATFS 1
+#define HAVE_IFADDRS_H 1
+// #define HAVE_KQUEUE 0
+// #define HAVE_LIBPROCSTAT 0
+#define HAVE_LINUX_FILTER_H 1
+#define HAVE_LINUX_IPX_H 1
+#define HAVE_LINUX_IRDA_H 1
+#define HAVE_LINUX_MAJOR_H 1
+#define HAVE_LINUX_MEMFD_H 1
+#define HAVE_LINUX_NTSYNC_H 1
+#define HAVE_LINUX_RTNETLINK_H 1
+#define HAVE_LINUX_TYPES_H 1
+#define HAVE_MEMFD_CREATE 1
+#define HAVE_NETINET_IN_H 1
+#define HAVE_NETINET_TCP_FSM_H 1
+#define HAVE_NETINET_TCP_H 1
+#define HAVE_NETIPX_IPX_H 1
+#define HAVE_NET_IF_H 1
+// #define HAVE_PORT_H 0
+// #define HAVE_PORT_CREATE 0
+#define HAVE_POSIX_FADVISE 1
+#define HAVE_PROCESS_VM_READV 1
+#define HAVE_PROCESS_VM_WRITEV 1
+#define HAVE_PWD_H 1
+#define HAVE_SCHED_H 1
+#define HAVE_SCHED_SETAFFINITY 1
+#define HAVE_SIGINFO_T_SI_FD 1
+#define HAVE_STRUCT_SOCKADDR_IN 1
+#define HAVE_STRUCT_SOCKADDR_IN6_SIN6_SCOPE_ID 1
+// #define HAVE_STRUCT_SOCKADDR_UN_SUN_LEN 0
+// #define HAVE_SYS_EVENT_H 0
+// #define SYS_EXTATTR_H 0
+// #define HAVE_SYS_FILIO_H 0
+#define HAVE_SYS_INOTIFY_H 1
+#define HAVE_SYS_MOUNT_H 1
+#define HAVE_SYS_PARAM_H 1
+#define HAVE_SYS_PERSONALITY_H 1
+#define HAVE_SYS_PTRACE_H 1
+// #define HAVE_SYS_QUEUE_H 0
+#define HAVE_SYS_RESOURCE_H 1
+#define HAVE_SYS_STATFS_H 1
+#define HAVE_SYS_STATVFS_H 1
+#define HAVE_SYS_SYSCALL_H 1
+// #define HAVE_SYS_SYSCTL_H 0
+// #define HAVE_SYS_THR_H 0
+// #define HAVE_SYS_UCONTEXT_H 0
+#define HAVE_SYS_UIO_H 1
+#define HAVE_SYS_UN_H 1
+#define HAVE_SYS_USER_H 1
+#define HAVE_SYS_VFS_H 1
+#define HAVE_SYS_XATTR_H 1
+// #define HAVE_THR_KILL 0
+#define HAVE_UTIME_H 1
+// #define HAVE_VALGRIND_MEMCHECK_H 0
+#define MAJOR_IN_SYSMACROS 1
+
+#define BINDIR "/usr/local/bin"
+#define DATADIR "/usr/local/share"
+
+#define PACKAGE "dows"
+#define VERSION "0.1"
+
+#endif /* __SERVER_CONFIG_H */

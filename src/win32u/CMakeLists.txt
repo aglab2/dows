@@ -63,5 +63,5 @@ target_compile_definitions(win32u PRIVATE
 )
 
 target_include_directories(win32u PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(win32u ${FREETYPE_LIBRARIES})
+target_link_libraries(win32u ${FREETYPE_LIBRARIES} server)
 target_include_directories(win32u PRIVATE ${FREETYPE_INCLUDE_DIRS})

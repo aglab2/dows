@@ -43,5 +43,6 @@ add_subdirectory(src/combase)
 add_subdirectory(src/coml2)
 add_subdirectory(src/imm32)
 add_subdirectory(src/playground)
+add_subdirectory(src/server)
 
 add_subdirectory(tools/wrc)

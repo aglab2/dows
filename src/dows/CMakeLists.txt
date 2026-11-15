@@ -17,7 +17,6 @@ set(COMMON_SOURCES
     error.c
     modules.cpp
     rsrc.cpp
-    server.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})
