@@ -112,11 +112,6 @@ void CDECL wine_server_send_fd( int fd )
     abort();
 }
 
-void free_map_addr( client_ptr_t base, mem_size_t size )
-{
-    abort();
-}
-
 void write_reply( struct thread *thread )
 {
     abort();

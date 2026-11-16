@@ -845,19 +845,6 @@ NTSYSAPI NTSTATUS  WINAPI NtQueryDirectoryFile(HANDLE,HANDLE,PIO_APC_ROUTINE,PVO
     abort();
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtOpenSection(HANDLE* hndl,ACCESS_MASK am,const OBJECT_ATTRIBUTES* attr)
-{
-    const wchar_t ws[] = L"\\KernelObjects\\__wine_session";
-
-    if (0 == wcscmp(ws, attr->ObjectName->Buffer))
-    {
-        return -1;
-    }
-
-    abort();
-}
-
-
 NTSYSAPI NTSTATUS  WINAPI NtCreateUserProcess(HANDLE*,HANDLE*,ACCESS_MASK,ACCESS_MASK,OBJECT_ATTRIBUTES*,OBJECT_ATTRIBUTES*,ULONG,ULONG,RTL_USER_PROCESS_PARAMETERS*,PS_CREATE_INFO*,PS_ATTRIBUTE_LIST*)
 {
     return -1;

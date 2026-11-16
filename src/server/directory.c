@@ -526,9 +526,25 @@ void init_directories( struct fd *intl_fd )
 #else
 void dows_server_init()
 {
+    struct directory *dir_kernel;
+
     root_directory = create_directory( NULL, NULL, OBJ_PERMANENT, HASH_SIZE, NULL );
+
+    static const WCHAR dir_kernelW[] = {'K','e','r','n','e','l','O','b','j','e','c','t','s'};
+    static const struct unicode_str dir_kernel_str = {dir_kernelW, sizeof(dir_kernelW)};
+
+    dir_kernel     = create_directory( &root_directory->obj, &dir_kernel_str, OBJ_PERMANENT, HASH_SIZE, NULL );
+
     create_session(0);
     create_session(1);
+
+    static const WCHAR sessionW[] = {'_','_','w','i','n','e','_','s','e','s','s','i','o','n'};
+    static const struct unicode_str session_str = {sessionW, sizeof(sessionW)};
+
+    struct mapping *session_mapping;
+    session_mapping = create_session_mapping( &dir_kernel->obj, &session_str, OBJ_PERMANENT, NULL );
+    set_session_mapping( session_mapping );
+    release_object( session_mapping );
 
     struct object *atom_table;
 
@@ -539,6 +555,8 @@ void dows_server_init()
     atom_table = create_atom_table();
     set_user_atom_table( atom_table );
     release_object( atom_table );
+
+    release_object( dir_kernel );
 }
 #endif
 

@@ -627,6 +627,7 @@ static int find_committed_range( struct memory_view *view, file_pos_t start, mem
     return 0;
 }
 
+#if 0
 /* allocate and fill the temp file for a shared PE image mapping */
 static int build_shared_mapping( struct mapping *mapping, size_t align_mask, int fd,
                                  IMAGE_SECTION_HEADER *sec, unsigned int nb_sec )
@@ -1077,6 +1078,12 @@ done:
     free( sec );
     return ret;
 }
+#else
+static unsigned int get_image_params( struct mapping *mapping, file_pos_t file_size, int unix_fd )
+{
+    abort();
+}
+#endif
 
 static struct ranges *create_ranges(void)
 {
