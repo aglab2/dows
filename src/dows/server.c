@@ -18,9 +18,10 @@ pthread_mutex_t fd_cache_mutex = PTHREAD_MUTEX_INITIALIZER;
 #define remove_fd_from_cache(...) -1
 #define close_inproc_sync(...)
 
+extern int dows_server_get_sent_fd();
 static int wine_server_receive_fd(obj_handle_t* h)
 {
-    abort();
+    return dows_server_get_sent_fd();
 }
 
 /***********************************************************************
@@ -57,10 +58,14 @@ int server_get_unix_fd( HANDLE handle, unsigned int wanted_access, int *unix_fd,
                 access = reply->access;
                 if ((fd = wine_server_receive_fd( &fd_handle )) != -1)
                 {
+#if 0
                     assert( wine_server_ptr_handle(fd_handle) == handle );
                     *needs_close = (!reply->cacheable ||
                                     !add_fd_to_cache( handle, fd, reply->type,
                                                       reply->access, reply->options ));
+#else
+                    *needs_close = 0;
+#endif
                 }
                 else ret = STATUS_TOO_MANY_OPENED_FILES;
             }
