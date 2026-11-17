@@ -163,3 +163,16 @@ void read_request( struct thread *thread )
 {
     abort();
 }
+
+extern void set_current_time();
+extern void init_memory();
+extern void dows_init_directories();
+void dows_server_init()
+{
+    set_current_time();
+    // init_signals();
+    init_memory();
+    dows_init_directories();
+    init_threading();
+    init_registry();
+}

@@ -33,7 +33,7 @@ set(SERVER_SOURCES
     #ptrace.c
     queue.c
     region.c
-    #registry.c
+    registry.c
     #request.c
     #semaphore.c
     #serial.c

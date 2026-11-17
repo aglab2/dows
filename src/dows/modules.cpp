@@ -86,13 +86,11 @@ int dows_dll_register(const char* path, DllMainFn dllMain)
     return id;
 }
 
-extern void registry_init();
 extern void dows_server_init();
 
 void dows_init()
 {
     dows_server_init();
-    registry_init();
     while (g_deferred_dll)
     {
         deferred_dll* v = g_deferred_dll;

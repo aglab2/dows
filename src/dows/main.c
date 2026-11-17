@@ -735,11 +735,6 @@ NTSYSAPI ULONG     WINAPI NtGetTickCount(VOID)
     abort();
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtMapViewOfSection(HANDLE,HANDLE,PVOID*,ULONG_PTR,SIZE_T,const LARGE_INTEGER*,SIZE_T*,SECTION_INHERIT,ULONG,ULONG)
-{
-    abort();
-}
-
 NTSYSAPI NTSTATUS  WINAPI NtQueryFullAttributesFile(const OBJECT_ATTRIBUTES*,FILE_NETWORK_OPEN_INFORMATION*)
 {
     abort();
@@ -751,11 +746,6 @@ NTSTATUS WINAPI NtQueryInformationAtom(ATOM Atom, ATOM_INFORMATION_CLASS AtomInf
 }
 
 NTSYSAPI NTSTATUS  WINAPI NtSetEvent(HANDLE,LONG*)
-{
-    abort();
-}
-
-NTSTATUS WINAPI NtEnumerateKey(HANDLE KeyHandle, ULONG Index, KEY_INFORMATION_CLASS KeyInformationClass, PVOID KeyInformation, ULONG Length, PULONG ResultLength)
 {
     abort();
 }

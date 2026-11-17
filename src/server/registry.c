@@ -215,6 +215,7 @@ static inline struct key *get_parent( const struct key *key )
     return (struct key *)parent;
 }
 
+#if 0
 /*
  * The registry text file format v2 used by this code is similar to the one
  * used by REGEDIT import/export functionality, with the following differences:
@@ -288,6 +289,7 @@ static void dump_value( const struct key_value *value, FILE *f )
     }
     fputc( '\n', f );
 }
+#endif
 
 /* find the named child of a given key and return its index */
 static struct key *find_subkey( const struct key *key, const struct unicode_str *name, int *index )
@@ -340,6 +342,7 @@ static int grow_subkeys( struct key *key )
     return 1;
 }
 
+#if 0
 /* save a registry and all its subkeys to a text file */
 static void save_subkeys( const struct key *key, const struct key *base, FILE *f )
 {
@@ -387,6 +390,10 @@ static void key_dump( struct object *obj, int verbose )
     dump_path( key, NULL, stderr );
     fprintf( stderr, "\n" );
 }
+#else
+static void key_dump( struct object *obj, int verbose ){}
+static void dump_operation( const struct key *key, const struct key_value *value, const char *op ){}
+#endif
 
 /* notify waiter and maybe delete the notification */
 static void do_notification( struct key *key, struct notify *notify, int del )
@@ -1924,7 +1931,7 @@ void init_registry(void)
 
     /* switch to the config dir */
 
-    if (fchdir( config_dir_fd ) == -1) fatal_error( "chdir to config dir: %s\n", strerror( errno ));
+    // if (fchdir( config_dir_fd ) == -1) fatal_error( "chdir to config dir: %s\n", strerror( errno ));
 
     /* create the root key */
     root_key = create_key_object( NULL, &root_name, OBJ_PERMANENT, 0, current_time, NULL );
@@ -2020,9 +2027,10 @@ void init_registry(void)
     }
 
     /* go back to the server dir */
-    if (fchdir( server_dir_fd ) == -1) fatal_error( "chdir to server dir: %s\n", strerror( errno ));
+    // if (fchdir( server_dir_fd ) == -1) fatal_error( "chdir to server dir: %s\n", strerror( errno ));
 }
 
+#if 0
 /* save a registry branch to a file */
 static void save_all_subkeys( struct key *key, FILE *f )
 {
@@ -2176,6 +2184,11 @@ void flush_registry(void)
     }
     if (fchdir( server_dir_fd ) == -1) fatal_error( "chdir to server dir: %s\n", strerror( errno ));
 }
+#else
+static void save_registry( struct key *key, obj_handle_t handle ) {}
+static void set_periodic_save_timer(void) {}
+void flush_registry(void) {}
+#endif
 
 
 /* create a registry key */

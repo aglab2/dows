@@ -524,7 +524,7 @@ void init_directories( struct fd *intl_fd )
     release_object( dir_global );
 }
 #else
-void dows_server_init()
+void dows_init_directories()
 {
     struct directory *dir_kernel;
 

@@ -12,8 +12,6 @@ set(COMMON_SOURCES
     user.c
     sysinfo.c
     virtual.c
-    registry.cpp
-    handles.cpp
     locale.c
     error.c
     modules.cpp
@@ -21,7 +19,9 @@ set(COMMON_SOURCES
     ntcallback.c
     sync.c
     sync_unix.c
+    registry.c
     dbg.c
+    server.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})
