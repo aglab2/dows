@@ -1190,7 +1190,8 @@ static unsigned int virtual_map_section( HANDLE handle, PVOID *addr_ptr, ULONG_P
     if (res == STATUS_SUCCESS)
     {
         /* file mappings must always be accessible */
-        mprotect_range( view->base, view->size, VPROT_COMMITTED, 0 );
+        // TODO: This will do bad things to our memory because flags are currently forced set!
+        // mprotect_range( view->base, view->size, VPROT_COMMITTED, 0 );
 
         SERVER_START_REQ( map_view )
         {

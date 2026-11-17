@@ -65,9 +65,9 @@ static ULONG atomic_load_ulong( const volatile ULONG *ptr )
 
 static UINT64 get_tick_count(void)
 {
-    // for linux stub
-    abort();
-    return 0;
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME_COARSE, &ts);
+    return ts.tv_sec * 1000 + ts.tv_nsec / 1000 / 1000;
 }
 
 #define MAX_WINPROC_RECURSION  64

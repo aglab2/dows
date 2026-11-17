@@ -872,12 +872,12 @@ BOOL WINAPI open_winstation_desktop(void)
 
 HANDLE WINAPI PsGetCurrentThreadId(void)
 {
-    gettid();
+    return (HANDLE) gettid();
 }
 
 HANDLE WINAPI PsGetCurrentProcessId(void)
 {
-    abort();
+    return (HANDLE) getpid();
 }
 
 BOOL WINAPI I_ScRegisterDeviceNotification(HANDLE hRecipient, void *NotifyFilter, DWORD Flags)
