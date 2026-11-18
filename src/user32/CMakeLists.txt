@@ -73,21 +73,21 @@ set(COMMON_SOURCES
 )
 
 add_custom_command(
-    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/user32.res
+    OUTPUT ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/user32.res
     COMMAND ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/wrc
         -I${CMAKE_CURRENT_SOURCE_DIR}
         -I${CMAKE_SOURCE_DIR}/include
         -I${CMAKE_SOURCE_DIR}/idl
-        -o ${CMAKE_CURRENT_BINARY_DIR}/user32.res
+        -o ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/user32.res
         ${CMAKE_CURRENT_SOURCE_DIR}/user32.rc
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/user32.rc
     COMMENT "Compiling user32.rc with wrc"
     VERBATIM
 )
-add_custom_target(user32_res ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/user32.res)
+add_custom_target(user32_res ALL DEPENDS ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/user32.res)
 add_dependencies(user32_res wrc)
 
-add_library(user32 SHARED ${COMMON_SOURCES} ${CMAKE_CURRENT_BINARY_DIR}/user32.res)
+add_library(user32 SHARED ${COMMON_SOURCES} ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/user32.res)
 set_target_properties(user32 PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )
@@ -106,4 +106,4 @@ install(TARGETS user32
     RUNTIME DESTINATION bin
     LIBRARY DESTINATION lib
 )
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/user32.res DESTINATION lib)
+install(FILES ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/user32.res DESTINATION lib)
