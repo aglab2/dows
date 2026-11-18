@@ -122,9 +122,20 @@ void write_reply( struct thread *thread )
     abort();
 }
 
+static const struct object_attributes empty_attributes;
+
+/* return a pointer to the request data following an object attributes structure */
 const void *get_req_data_after_objattr( const struct object_attributes *attr, data_size_t *len )
 {
-    abort();
+    data_size_t size = (sizeof(*attr) + (attr->sd_len & ~1) + (attr->name_len & ~1) + 3) & ~3;
+
+    if (attr == &empty_attributes || size >= get_req_data_size())
+    {
+        *len = 0;
+        return NULL;
+    }
+    *len = get_req_data_size() - size;
+    return (const char *)get_req_data() + size;
 }
 
 void fatal_protocol_error( struct thread *thread, const char *err, ...)

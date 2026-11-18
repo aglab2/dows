@@ -605,11 +605,6 @@ WINBASEAPI BOOL        WINAPI SetFilePointerEx(HANDLE,LARGE_INTEGER,LARGE_INTEGE
 
 #include "rpc.h"
 
-RPC_STATUS WINAPI UuidCreate(UUID *Uuid)
-{
-    abort();
-}
-
 void WINAPI memmove_s(void *dst, size_t size, const void *src, size_t count)
 {
     abort();
@@ -1429,13 +1424,6 @@ BOOL WINAPI OpenThreadToken( HANDLE thread, DWORD access, BOOL self, HANDLE *han
     abort();
 }
 
-NTSTATUS WINAPI RtlOpenCurrentUser(
-	IN ACCESS_MASK DesiredAccess, /* [in] */
-	OUT PHANDLE KeyHandle)	      /* [out] handle of HKEY_CURRENT_USER */
-{
-    abort();
-}
-
 NTSTATUS WINAPI NtQuerySecurityObject( HANDLE handle, SECURITY_INFORMATION info,
                                        PSECURITY_DESCRIPTOR descr, ULONG length, ULONG *retlen )
 {
@@ -1487,4 +1475,60 @@ BOOL WINAPI ImpersonateSelf( SECURITY_IMPERSONATION_LEVEL level )
 WINBASEAPI BOOL        WINAPI GetComputerNameW(LPWSTR,LPDWORD)
 {
     abort();
+}
+
+
+/******************************************************************************
+ *  RtlFormatCurrentUserKeyPath		[NTDLL.@]
+ *
+ */
+NTSTATUS WINAPI RtlFormatCurrentUserKeyPath( IN OUT PUNICODE_STRING KeyPath)
+{
+    static const WCHAR pathW[] = {'\\','R','e','g','i','s','t','r','y','\\','U','s','e','r','\\'};
+    char buffer[sizeof(TOKEN_USER) + sizeof(SID) + sizeof(DWORD)*SID_MAX_SUB_AUTHORITIES];
+    DWORD len = sizeof(buffer);
+    NTSTATUS status;
+
+    status = NtQueryInformationToken(GetCurrentThreadEffectiveToken(), TokenUser, buffer, len, &len);
+    if (status == STATUS_SUCCESS)
+    {
+        KeyPath->MaximumLength = 0;
+        status = RtlConvertSidToUnicodeString(KeyPath, ((TOKEN_USER *)buffer)->User.Sid, FALSE);
+        if (status == STATUS_BUFFER_OVERFLOW)
+        {
+            PWCHAR buf = RtlAllocateHeap(GetProcessHeap(), 0,
+                                         sizeof(pathW) + KeyPath->Length + sizeof(WCHAR));
+            if (buf)
+            {
+                memcpy(buf, pathW, sizeof(pathW));
+                KeyPath->MaximumLength = KeyPath->Length + sizeof(WCHAR);
+                KeyPath->Buffer = (PWCHAR)((LPBYTE)buf + sizeof(pathW));
+                status = RtlConvertSidToUnicodeString(KeyPath,
+                                                      ((TOKEN_USER *)buffer)->User.Sid, FALSE);
+                KeyPath->Buffer = buf;
+                KeyPath->Length += sizeof(pathW);
+                KeyPath->MaximumLength += sizeof(pathW);
+            }
+            else
+                status = STATUS_NO_MEMORY;
+        }
+    }
+    return status;
+}
+
+NTSTATUS WINAPI RtlOpenCurrentUser(
+	IN ACCESS_MASK DesiredAccess, /* [in] */
+	OUT PHANDLE KeyHandle)	      /* [out] handle of HKEY_CURRENT_USER */
+{
+	OBJECT_ATTRIBUTES ObjectAttributes;
+	UNICODE_STRING ObjectName;
+	NTSTATUS ret;
+
+	// TRACE("(0x%08lx, %p)\n",DesiredAccess, KeyHandle);
+
+    if ((ret = RtlFormatCurrentUserKeyPath(&ObjectName))) return ret;
+	InitializeObjectAttributes(&ObjectAttributes,&ObjectName,OBJ_CASE_INSENSITIVE,0, NULL);
+	ret = NtCreateKey(KeyHandle, DesiredAccess, &ObjectAttributes, 0, NULL, 0, NULL);
+	RtlFreeUnicodeString(&ObjectName);
+	return ret;
 }

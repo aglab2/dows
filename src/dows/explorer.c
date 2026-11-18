@@ -944,7 +944,7 @@ static void load_graphics_driver( const WCHAR *driver, GUID *guid )
             break;
         }
 
-        swprintf( libname, ARRAY_SIZE( libname ), L"wine%s.drv", name );
+        swprintf( libname, ARRAY_SIZE( libname ), L"wine%ls.drv", name );
         if ((module = LoadLibraryW( libname )) != 0) break;
         switch (GetLastError())
         {
