@@ -742,11 +742,6 @@ NTSYSAPI NTSTATUS  WINAPI NtQueryFullAttributesFile(const OBJECT_ATTRIBUTES*,FIL
     abort();
 }
 
-NTSTATUS WINAPI NtQueryInformationAtom(ATOM Atom, ATOM_INFORMATION_CLASS AtomInformationClass, PVOID AtomInformation, ULONG AtomInformationLength, PULONG ReturnLength)
-{
-    abort();
-}
-
 NTSYSAPI NTSTATUS  WINAPI NtSetEvent(HANDLE,LONG*)
 {
     abort();
