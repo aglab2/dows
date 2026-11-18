@@ -5,6 +5,7 @@ WINE_1.0 {
     wine_server_send_fd;
     dows_server_init;
     dows_server_get_sent_fd;
+    dows_server_get_thread;
   local:
     *;
 };

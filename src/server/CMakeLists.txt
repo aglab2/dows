@@ -48,6 +48,7 @@ set(SERVER_SOURCES
     user.c
     window.c
     winstation.c
+    _thread.cpp
 )
 
 add_library(server SHARED ${SERVER_SOURCES})

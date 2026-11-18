@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <sys/mman.h>
 
+#include "../server/thread.h"
 #include "wine/server.h"
 
 #define TRACE(...) do{}while(0)
@@ -222,9 +223,12 @@ NTSTATUS WINAPI NtAlertThreadByThreadId( HANDLE tid )
 /***********************************************************************
  *             NtWaitForAlertByThreadId (NTDLL.@)
  */
+extern struct thread* dows_server_get_thread();
 NTSTATUS WINAPI NtWaitForAlertByThreadId( const void *address, const LARGE_INTEGER *timeout )
 {
-    union tid_alert_entry *entry = get_tid_alert_entry( (HANDLE) gettid() /*ULongToHandle(get_thread_data()->tid)*/ );
+    // TODO: maybe gettid works fine here actually
+    struct thread* thr = dows_server_get_thread();
+    union tid_alert_entry *entry = get_tid_alert_entry( (HANDLE) ULongToHandle(thr->id) );
 
     // TRACE( "%p %s\n", address, debugstr_timeout( timeout ) );
 

@@ -6,6 +6,7 @@
 
 #include <pthread.h>
 
+#include "_thread.h"
 #include "handle.h"
 #include "ntstatus.h"
 #include "process.h"
@@ -18,8 +19,6 @@
 
 timeout_t master_socket_timeout = 3 * -TICKS_PER_SEC;  /* master socket timeout, default is 3 seconds */
 
-static struct process* g_process = NULL;
-
 struct thread *current = NULL;  /* thread handling the current request */
 unsigned int global_error = 0;  /* global error code for when no thread is current */
 timeout_t server_start_time = 0;  /* server startup time */
@@ -27,24 +26,26 @@ char *server_dir = NULL;   /* server directory */
 int server_dir_fd = -1;    /* file descriptor for the server dir */
 int config_dir_fd = -1;    /* file descriptor for the config dir */
 
-_Thread_local struct thread* g_thread = NULL;
 static pthread_mutex_t g_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+void dows_server_lock()
+{
+    pthread_mutex_lock(&g_mutex);
+}
+
+void dows_server_unlock()
+{
+    pthread_mutex_unlock(&g_mutex);
+}
 
 unsigned int CDECL wine_server_call( void* req_ptr )
 {
-    pthread_mutex_lock(&g_mutex);
+    // dows_server_get_thread may take dows server lock itself
+    struct thread* thr = dows_server_get_thread();
 
-    if (!g_process)
-    {
-        g_process = create_process( -1, NULL, 0, NULL, NULL, NULL, 0, NULL );
-    }
+    dows_server_lock();
 
-    if (!g_thread)
-    {
-        g_thread = create_thread( -1, g_process, NULL );
-    }
-
-    current = g_thread;
+    current = thr;
 
     struct __server_request_info *reqv = req_ptr;
     enum request req = reqv->u.req.request_header.req;
@@ -91,7 +92,7 @@ unsigned int CDECL wine_server_call( void* req_ptr )
 
     current->reply_data = NULL;
 
-    pthread_mutex_unlock(&g_mutex);
+    dows_server_unlock();
 
     return 0;
 }

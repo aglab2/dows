@@ -9,6 +9,8 @@
 #include <wchar.h>
 #include <ntstatus.h>
 
+#include "../server/thread.h"
+
 struct _IStream; typedef struct _IStream IStream;
 typedef IStream *LPSTREAM;
 
@@ -870,9 +872,11 @@ BOOL WINAPI open_winstation_desktop(void)
     abort();
 }
 
+extern struct thread* dows_server_get_thread();
 HANDLE WINAPI PsGetCurrentThreadId(void)
 {
-    return (HANDLE) gettid();
+    struct thread* thr = dows_server_get_thread();
+    return (HANDLE) thr->id;
 }
 
 HANDLE WINAPI PsGetCurrentProcessId(void)
