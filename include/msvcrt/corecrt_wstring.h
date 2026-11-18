@@ -22,6 +22,8 @@ static inline int ntdll_wcstoumbs( const WCHAR *src, DWORD srclen, char *dst, DW
     return wcstombs(dst, src, dstlen);
 }
 
+BOOL ntdll_umbstowcs( const char *src, DWORD srclen, WCHAR *dst, DWORD dstlen );
+
 _ACRTIMP errno_t __cdecl memcpy_s(void*,size_t,const void*,size_t);
 _ACRTIMP void*   __cdecl _memccpy(void*,const void*,int,size_t);
 _ACRTIMP int     __cdecl _memicmp(const void*,const void*,size_t);

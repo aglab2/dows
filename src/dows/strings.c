@@ -51,6 +51,15 @@ INT WINAPI MultiByteToWideChar(UINT codepage, DWORD flags, const char *src, INT 
     return (INT)r;
 }
 
+/* ntdll_umbstowcs: convert UTF-8 (umb) to UTF-16 (WCHAR)
+ * Returns TRUE on success, FALSE on error */
+BOOL ntdll_umbstowcs( const char *src, DWORD srclen, WCHAR *dst, DWORD dstlen )
+{
+    if (!dst || !dstlen) return FALSE;
+    size_t r = mbstowcs( dst, src, dstlen );
+    return (r != (size_t)-1);
+}
+
 /* ========== DBCS ========== */
 
 BOOL WINAPI IsDBCSLeadByte(BYTE v)        { (void)v; return FALSE; }
