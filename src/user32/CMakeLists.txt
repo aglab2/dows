@@ -74,7 +74,7 @@ set(COMMON_SOURCES
 
 add_custom_command(
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/user32.res
-    COMMAND ${CMAKE_BINARY_DIR}/tools/wrc/wrc
+    COMMAND ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/wrc
         -I${CMAKE_CURRENT_SOURCE_DIR}
         -I${CMAKE_SOURCE_DIR}/include
         -I${CMAKE_SOURCE_DIR}/idl

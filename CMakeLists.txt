@@ -10,6 +10,13 @@ project(dows LANGUAGES C CXX)
 
 set(CMAKE_C_STANDARD 17)
 
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+
+set(CMAKE_BUILD_RPATH_USE_ORIGIN ON)
+set(CMAKE_INSTALL_RPATH \$ORIGIN/../lib)
+set(CMAKE_BUILD_RPATH \$ORIGIN/../lib)
+
 # Optional: keep the source tree clean by using an out-of-source build.
 if("${CMAKE_SOURCE_DIR}" STREQUAL "${CMAKE_BINARY_DIR}")
     message(WARNING "In-source build detected. It is recommended to build in a separate directory.")
