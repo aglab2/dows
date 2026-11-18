@@ -22,6 +22,9 @@ set(COMMON_SOURCES
     registry.c
     dbg.c
     server.c
+    explorer.c
+    registry_adv.c
+    registry_unix.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

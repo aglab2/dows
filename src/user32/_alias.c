@@ -443,10 +443,10 @@ void CallNextHookEx(LONG arg_0, LONG arg_1, LONG arg_2, LONG arg_3)
 //     NtUserClearForeground();
 // }
 
-// void ClipCursor(void* arg_0)
-// {
-//     NtUserClipCursor(arg_0);
-// }
+void ClipCursor(void* arg_0)
+{
+    NtUserClipCursor(arg_0);
+}
 
 void CloseClipboard(void)
 {
@@ -615,10 +615,10 @@ void DestroyWindow(LONG arg_0)
 //     NtUserDrawCaptionTemp(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6);
 // }
 
-// void DrawIconEx(LONG arg_0, LONG arg_1, LONG arg_2, LONG arg_3, LONG arg_4, LONG arg_5, LONG arg_6, LONG arg_7, LONG arg_8)
-// {
-//     NtUserDrawIconEx(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, arg_7, arg_8);
-// }
+void DrawIconEx(LONG arg_0, LONG arg_1, LONG arg_2, LONG arg_3, LONG arg_4, LONG arg_5, LONG arg_6, LONG arg_7, LONG arg_8)
+{
+    NtUserDrawIconEx(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, arg_7, arg_8);
+}
 
 // void DrawMenuBar(LONG arg_0)
 // {
@@ -1000,10 +1000,10 @@ void GetKeyboardState(void* arg_0)
 //     NtUserGetProcessUIContextInformation();
 // }
 
-// void GetProcessWindowStation(void)
-// {
-//     NtUserGetProcessWindowStation();
-// }
+void GetProcessWindowStation(void)
+{
+    NtUserGetProcessWindowStation();
+}
 
 // void GetQueueStatus(LONG arg_0)
 // {
@@ -1065,10 +1065,10 @@ void GetKeyboardState(void* arg_0)
 //     NtUserGetSystemMenu(arg_0, arg_1);
 // }
 
-// void GetThreadDesktop(LONG arg_0)
-// {
-//     NtUserGetThreadDesktop(arg_0);
-// }
+void GetThreadDesktop(LONG arg_0)
+{
+    NtUserGetThreadDesktop(arg_0);
+}
 
 // void GetTitleBarInfo(LONG arg_0, void* arg_1)
 // {
@@ -1100,10 +1100,10 @@ void GetKeyboardState(void* arg_0)
 //     NtUserGetUpdatedClipboardFormats(arg_0, arg_1, arg_2);
 // }
 
-// void GetUserObjectInformationW(LONG arg_0, LONG arg_1, void* arg_2, LONG arg_3, void* arg_4)
-// {
-//     NtUserGetObjectInformation(arg_0, arg_1, arg_2, arg_3, arg_4);
-// }
+void GetUserObjectInformationW(LONG arg_0, LONG arg_1, void* arg_2, LONG arg_3, void* arg_4)
+{
+    NtUserGetObjectInformation(arg_0, arg_1, arg_2, arg_3, arg_4);
+}
 
 // void GetWindowContextHelpId(LONG arg_0)
 // {
@@ -1190,10 +1190,10 @@ void GetKeyboardState(void* arg_0)
 //     NtUserInternalStartMoveSize();
 // }
 
-// void InvalidateRect(LONG arg_0, void* arg_1, LONG arg_2)
-// {
-//     NtUserInvalidateRect(arg_0, arg_1, arg_2);
-// }
+void InvalidateRect(LONG arg_0, void* arg_1, LONG arg_2)
+{
+    NtUserInvalidateRect(arg_0, arg_1, arg_2);
+}
 
 // void InvalidateRgn(LONG arg_0, LONG arg_1, LONG arg_2)
 // {
@@ -1740,10 +1740,10 @@ void SetFocus(LONG arg_0)
 //     NtUserSetTaskmanWindow(arg_0);
 // }
 
-// void SetThreadDesktop(LONG arg_0)
-// {
-//     NtUserSetThreadDesktop(arg_0);
-// }
+void SetThreadDesktop(LONG arg_0)
+{
+    NtUserSetThreadDesktop(arg_0);
+}
 
 // void SetUserObjectCapability(void)
 // {

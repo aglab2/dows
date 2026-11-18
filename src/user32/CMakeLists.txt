@@ -68,7 +68,7 @@ set(COMMON_SOURCES
 	win.c
 	winhelp.c
 	winproc.c
-	#winstation.c
+	winstation.c
 	wsprintf.c
 )
 

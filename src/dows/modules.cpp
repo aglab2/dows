@@ -87,6 +87,7 @@ int dows_dll_register(const char* path, DllMainFn dllMain)
 }
 
 extern void dows_server_init();
+extern void manage_desktop( WCHAR *arg );
 
 void dows_init()
 {
@@ -109,6 +110,8 @@ void dows_init()
     {
         start_dll(mod.second);
     }
+
+    manage_desktop( L"" );
 }
 
 static std::string wide_to_string(const wchar_t* w, size_t len = (size_t)-1)

@@ -287,6 +287,9 @@ DWORD WINAPI CharLowerBuffW(LPWSTR s, DWORD n)
 DWORD WINAPI ExpandEnvironmentStringsW(LPCWSTR s, LPWSTR d, DWORD n)
 { (void)s; (void)d; (void)n; abort(); }
 
+DWORD WINAPI ExpandEnvironmentStringsA(LPCSTR s, LPSTR d, DWORD n)
+{ (void)s; (void)d; (void)n; abort(); }
+
 DWORD WINAPI GetFullPathNameW(LPCWSTR f, DWORD bufsize, LPWSTR buf, LPWSTR *part)
 { (void)f; (void)bufsize; (void)buf; (void)part; abort(); }
 

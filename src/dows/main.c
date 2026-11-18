@@ -192,23 +192,6 @@ DWORD       WINAPI GetModuleFileNameW(HMODULE,LPWSTR,DWORD)
     abort();
 }
 
-
-
-LSTATUS   WINAPI RegOpenKeyW(HKEY,LPCWSTR,PHKEY)
-{
-    abort();
-}
-
-LSTATUS   WINAPI RegGetValueW(HKEY,LPCWSTR,LPCWSTR,DWORD,LPDWORD,PVOID,LPDWORD)
-{
-    abort();
-}
-
-LSTATUS   WINAPI RegCloseKey(HKEY)
-{
-    abort();
-}
-
 HANDLE      WINAPI FindFirstFileW(LPCWSTR,LPWIN32_FIND_DATAW)
 {
     abort();
@@ -340,17 +323,6 @@ void        WINAPI RaiseException(DWORD,DWORD,DWORD,const ULONG_PTR *)
     abort();
 }
 
-LSTATUS   WINAPI RegOpenKeyExW(HKEY,LPCWSTR,DWORD,REGSAM,PHKEY)
-{
-    abort();
-}
-
-LONG WINAPI RegQueryValueExW(HKEY hKey, LPCWSTR lpValueName, LPDWORD lpReserved,
-                             LPDWORD lpType, LPBYTE lpData, LPDWORD lpcbData)
-{
-    abort();
-}
-
 BOOL WINAPI IsBadCodePtr( FARPROC ptr )
 {
     abort();
@@ -457,30 +429,6 @@ BOOL WINAPI UnlockFileEx(HANDLE hFile, DWORD dwReserved, DWORD nNumberOfBytesLow
 }
 
 VOID WINAPI Sleep(DWORD dwMilliseconds)
-{
-    abort();
-}
-
-LSTATUS WINAPI RegCreateKeyExW(HKEY hKey, LPCWSTR lpSubKey, DWORD Reserved,
-                                LPWSTR lpClass, DWORD dwOptions,
-                                REGSAM samDesired, LPSECURITY_ATTRIBUTES lpSecurityAttributes,
-                                PHKEY phkResult, LPDWORD lpdwDisposition)
-{
-    abort();
-}
-
-LSTATUS WINAPI RegOpenKeyExA(HKEY hKey, LPCSTR lpSubKey, DWORD ulOptions,
-                              REGSAM samDesired, PHKEY phkResult)
-{
-    abort();
-}
-
-LSTATUS WINAPI RegQueryInfoKeyW(HKEY hKey, LPWSTR lpClass, LPDWORD lpcClass,
-                                 LPDWORD lpReserved, LPDWORD lpcSubKeys,
-                                 LPDWORD lpcbMaxSubKeyLen, LPDWORD lpcbMaxClassLen,
-                                 LPDWORD lpcValues, LPDWORD lpcbMaxValueNameLen,
-                                 LPDWORD lpcbMaxValueLen, LPDWORD lpcbSecurityDescriptor,
-                                 PFILETIME lpLastWriteTime)
 {
     abort();
 }
@@ -915,47 +863,6 @@ int __wine_setjmpex(void)
     abort();
 }
 
-// ==================== OLE32 ====================
-HRESULT WINAPI RegSetValueW(HKEY hKey, LPCWSTR lpSubKey, DWORD dwType, LPCWSTR lpData, DWORD cbData)
-{
-    abort();
-}
-
-HRESULT WINAPI RegSetValueExW(HKEY hKey, LPCWSTR lpValueName, DWORD Reserved, DWORD dwType, const BYTE *lpData, DWORD cbData)
-{
-    abort();
-}
-
-LSTATUS WINAPI RegQueryValueW(HKEY,LPCWSTR,LPWSTR,LPLONG)
-{
-    abort();
-}
-
-LSTATUS WINAPI RegQueryValueA(HKEY,LPCSTR,LPSTR,LPLONG)
-{
-    abort();
-}
-
-HRESULT WINAPI RegEnumKeyW(HKEY hKey, DWORD dwIndex, LPWSTR lpName, DWORD cchName)
-{
-    abort();
-}
-
-HRESULT WINAPI RegEnumKeyExW(HKEY hKey, DWORD dwIndex, LPWSTR lpName, LPDWORD lpcchName, LPDWORD lpReserved, LPWSTR lpClass, LPDWORD lpcchClass, PFILETIME lpftLastWriteTime)
-{
-    abort();
-}
-
-HRESULT WINAPI RegDeleteKeyW(HKEY hKey, LPCWSTR lpSubKey)
-{
-    abort();
-}
-
-HRESULT WINAPI RegEnumValueW(HKEY hKey, DWORD dwIndex, LPWSTR lpValueName, LPDWORD lpcchValueName, LPDWORD lpReserved, LPDWORD lpType, LPBYTE lpData, LPDWORD lpcbData)
-{
-    abort();
-}
-
 // ==================== OLEAUT32 ====================
 HRESULT WINAPI OLEAUTPS_DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID *ppv)
 {
@@ -1037,21 +944,6 @@ LONG WINAPI LZClose(HFILE hf)
     abort();
 }
 
-HRESULT WINAPI RegDeleteKeyExW(HKEY hKey, LPCWSTR lpSubKey, REGSAM samDesired, DWORD dwReserved)
-{
-    abort();
-}
-
-HRESULT WINAPI RegEnumKeyExA(HKEY hKey, DWORD dwIndex, LPSTR lpName, LPDWORD lpcchName, LPDWORD lpReserved, LPSTR lpClass, LPDWORD lpcchClass, PFILETIME lpftLastWriteTime)
-{
-    abort();
-}
-
-HRESULT WINAPI RegQueryValueExA(HKEY hKey, LPCSTR lpValueName, LPDWORD lpReserved, LPDWORD lpType, LPBYTE lpData, LPDWORD lpcbData)
-{
-    abort();
-}
-
 // ==================== IDL / NDR ====================
 HRESULT WINAPI CStdStubBuffer_Release(void *pStub)
 {
@@ -1129,11 +1021,6 @@ HRESULT WINAPI plugplay_rpc_handle_rundown(void)
 }
 
 HRESULT WINAPI UuidFromStringW(RPC_WSTR StringUuid, UUID *Uuid)
-{
-    abort();
-}
-
-BOOL WINAPI RegOpenKeyA(HKEY hKey, LPCSTR lpSubKey, PHKEY phkResult)
 {
     abort();
 }
@@ -1502,6 +1389,102 @@ NTSTATUS WINAPI NtReleaseKeyedEvent( HANDLE handle, const void *key,
 }
 
 NTSYSAPI NTSTATUS  WINAPI NtWaitForKeyedEvent(HANDLE,const void*,BOOLEAN,const LARGE_INTEGER*)
+{
+    abort();
+}
+
+WINSHELLAPI HINSTANCE WINAPI ShellExecuteW(HWND,LPCWSTR,LPCWSTR,LPCWSTR,LPCWSTR,INT)
+{
+    abort();
+}
+
+WINBASEAPI HRESULT     WINAPI SetThreadDescription(HANDLE,PCWSTR)
+{
+    abort();
+}
+
+BOOL WINAPI InitializeSecurityDescriptor( PSECURITY_DESCRIPTOR descr, DWORD revision )
+{
+    abort();
+}
+
+WINBASEAPI VOID DECLSPEC_NORETURN WINAPI ExitProcess(DWORD)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtSetInformationProcess(HANDLE,PROCESSINFOCLASS,PVOID,ULONG)
+{
+    abort();
+}
+
+BOOL WINAPI GetTokenInformation( HANDLE token, TOKEN_INFORMATION_CLASS class,
+                                 LPVOID info, DWORD len, LPDWORD retlen )
+{
+    abort();
+}
+
+BOOL WINAPI OpenThreadToken( HANDLE thread, DWORD access, BOOL self, HANDLE *handle )
+{
+    abort();
+}
+
+NTSTATUS WINAPI RtlOpenCurrentUser(
+	IN ACCESS_MASK DesiredAccess, /* [in] */
+	OUT PHANDLE KeyHandle)	      /* [out] handle of HKEY_CURRENT_USER */
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtQuerySecurityObject( HANDLE handle, SECURITY_INFORMATION info,
+                                       PSECURITY_DESCRIPTOR descr, ULONG length, ULONG *retlen )
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtSetSecurityObject( HANDLE handle, SECURITY_INFORMATION info, PSECURITY_DESCRIPTOR descr )
+{
+    abort();
+}
+
+NTSTATUS WINAPI RtlConvertSidToUnicodeString(
+       PUNICODE_STRING String,
+       PSID pSid,
+       BOOLEAN AllocateString)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlDosPathNameToNtPathName_U_WithStatus(PCWSTR,PUNICODE_STRING,PWSTR*,CURDIR*)
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtCreateFile( HANDLE *handle, ACCESS_MASK access, OBJECT_ATTRIBUTES *attr,
+                              IO_STATUS_BLOCK *io, LARGE_INTEGER *alloc_size,
+                              ULONG attributes, ULONG sharing, ULONG disposition,
+                              ULONG options, void *ea_buffer, ULONG ea_length )
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtCreateEvent( HANDLE *handle, ACCESS_MASK access, const OBJECT_ATTRIBUTES *attr,
+                               EVENT_TYPE type, BOOLEAN state )
+{
+    abort();
+}
+
+BOOL WINAPI RevertToSelf(void)
+{
+    abort();
+}
+
+BOOL WINAPI ImpersonateSelf( SECURITY_IMPERSONATION_LEVEL level )
+{
+    abort();
+}
+
+WINBASEAPI BOOL        WINAPI GetComputerNameW(LPWSTR,LPDWORD)
 {
     abort();
 }
