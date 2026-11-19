@@ -2,6 +2,7 @@
 
 #include "rsrc.h"
 
+#include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -63,6 +64,12 @@ static std::string get_dll_name(const std::string& path)
     /* Convert to lowercase for case-insensitive lookup */
     std::transform(base.begin(), base.end(), base.begin(), ::tolower);
     return base;
+}
+
+static std::string get_dll_dir(const std::string& path)
+{
+    size_t last_sep = path.find_last_of("/\\");
+    return (last_sep != std::string::npos) ? path.substr(0, last_sep) : path;
 }
 
 static void start_dll(const DllPtr& dll)
@@ -200,6 +207,27 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
 
     if (!dll)
     {
+        size_t sz = strlen(lpLibFileName);
+        if (0 != strncmp(lpLibFileName, "wine", 4))
+        {
+            abort();
+        }
+
+        const char* loc = strchr(lpLibFileName, '.');
+        if (0 != strcmp(loc, ".drv"))
+        {
+            abort();
+        }
+
+        std::string path = get_dll_dir(g_dlls_name["user32"]->path) + "/lib" + std::string{ lpLibFileName, loc } + ".so";
+        void* hndl = dlopen(path.c_str(), RTLD_LAZY);
+        if (!hndl)
+        {
+            const char* reason = dlerror();
+            fprintf(stderr, "%s\n", reason);
+            return NULL;
+        }
+
         abort();
     }
 

@@ -8,7 +8,7 @@
             "name": "gdb: playground",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/buildx/src/playground/playground",
+            "program": "${workspaceFolder}/buildx/playground",
             "args": [],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",
