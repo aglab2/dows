@@ -78,10 +78,15 @@ set(X11_EXT_LIBRARIES
 )
 
 # Required libraries - fail loudly if missing
-find_path(XKBCOMMON_INCLUDE_DIR xkbcommon/xkbregistry.h REQUIRED)
 find_library(XKBCOMMON_LIBRARIES xkbcommon REQUIRED)
 if(NOT XKBCOMMON_LIBRARIES)
     message(FATAL_ERROR "Required library libxkbcommon not found. Install libxkbcommon-dev.")
+endif()
+find_path(XKBCOMMON_INCLUDE_DIR xkbcommon/xkbcommon.h)
+if(XKBCOMMON_INCLUDE_DIR)
+    message(STATUS "xkbcommon found at ${XKBCOMMON_INCLUDE_DIR}")
+else()
+    message(FATAL_ERROR "xkbcommon headers not found. Install libxkbcommon-dev.")
 endif()
 find_package(OpenGL REQUIRED)
 find_package(Vulkan REQUIRED)
@@ -92,7 +97,7 @@ function(find_and_define_soname SONAME_VAR LIB_NAME LIB_VAR)
     if(NOT ${LIB_VAR})
         message(FATAL_ERROR "Required library ${LIB_NAME} not found. Install development package for it.")
     endif()
-    target_compile_definitions(winex11 PRIVATE "${SONAME_VAR}=lib${LIB_NAME}.so")
+    target_compile_definitions(winex11 PRIVATE "${SONAME_VAR}=\"lib${LIB_NAME}.so\"")
 endfunction()
 
 # Define SONAMEs for all libraries used with dlopen in C source files
@@ -106,7 +111,6 @@ find_and_define_soname(SONAME_LIBXI Xi LIB_XINPUT2_DLOPEN)
 find_and_define_soname(SONAME_LIBXCOMPOSITE Xcomposite LIB_XCOMPOSITE_DLOPEN)
 find_and_define_soname(SONAME_LIBXCURSOR Xcursor LIB_XCURSOR_DLOPEN)
 find_and_define_soname(SONAME_LIBXXF86VM Xxf86vm LIB_XVIDMODE_DLOPEN)
-find_and_define_soname(SONAME_LIBXKBREGISTRY xkbcommon LIB_XKBCOMMON_DLOPEN)
 find_and_define_soname(SONAME_LIBGL GL LIB_GL_DLOPEN)
 find_and_define_soname(SONAME_LIBVULKAN vulkan LIB_VULKAN_DLOPEN)
 

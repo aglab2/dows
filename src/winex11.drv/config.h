@@ -12,10 +12,8 @@
 #define HAVE_X11_EXTENSIONS_XSHM_H 1
 #define HAVE_X11_EXTENSIONS_SHAPE_H 1
 #define HAVE_X11_EXTENSIONS_XINPUT2_H 1
-
-/* Optional X11 extensions (disabled if not available) */
-/* #undef HAVE_X11_EXTENSIONS_XCOMPOSITE_H */
-/* #undef HAVE_X11_EXTENSIONS_XF86VMODE_H */
+#define HAVE_X11_EXTENSIONS_XF86VMODE_H 1
+#define HAVE_X11_EXTENSIONS_XF86VMPROTO_H 1
 
 /* Library support defines */
 #define HAVE_LIBXSHAPE 1
