@@ -77,14 +77,38 @@ set(X11_EXT_LIBRARIES
     ${LIB_XCURSOR}
 )
 
-# Required libraries - fail if missing
-find_library(XEXT_LIBRARY Xext REQUIRED)
+# Required libraries - fail loudly if missing
+find_path(XKBCOMMON_INCLUDE_DIR xkbcommon/xkbregistry.h REQUIRED)
+find_library(XKBCOMMON_LIBRARIES xkbcommon REQUIRED)
+if(NOT XKBCOMMON_LIBRARIES)
+    message(FATAL_ERROR "Required library libxkbcommon not found. Install libxkbcommon-dev.")
+endif()
 find_package(OpenGL REQUIRED)
 find_package(Vulkan REQUIRED)
 
-# Required: xkbcommon for keyboard support
-find_path(XKBCOMMON_INCLUDE_DIR xkbcommon/xkbregistry.h)
-find_library(XKBCOMMON_LIBRARIES xkbcommon REQUIRED)
+# Helper: find a library and define its SONAME - fails loudly if missing
+function(find_and_define_soname SONAME_VAR LIB_NAME LIB_VAR)
+    find_library(${LIB_VAR} ${LIB_NAME} REQUIRED)
+    if(NOT ${LIB_VAR})
+        message(FATAL_ERROR "Required library ${LIB_NAME} not found. Install development package for it.")
+    endif()
+    target_compile_definitions(winex11 PRIVATE "${SONAME_VAR}=lib${LIB_NAME}.so")
+endfunction()
+
+# Define SONAMEs for all libraries used with dlopen in C source files
+find_and_define_soname(SONAME_LIBX11 X11 LIB_X11_DLOPEN)
+find_and_define_soname(SONAME_LIBXEXT Xext LIB_XEXT_DLOPEN)
+find_and_define_soname(SONAME_LIBXINERAMA Xi LIB_XINERAMA_DLOPEN)
+find_and_define_soname(SONAME_LIBXRANDR Xrandr LIB_XRANDR_DLOPEN)
+find_and_define_soname(SONAME_LIBXRENDER Xrender LIB_XRENDER_DLOPEN)
+find_and_define_soname(SONAME_LIBXFIXES Xfixes LIB_XFIXES_DLOPEN)
+find_and_define_soname(SONAME_LIBXI Xi LIB_XINPUT2_DLOPEN)
+find_and_define_soname(SONAME_LIBXCOMPOSITE Xcomposite LIB_XCOMPOSITE_DLOPEN)
+find_and_define_soname(SONAME_LIBXCURSOR Xcursor LIB_XCURSOR_DLOPEN)
+find_and_define_soname(SONAME_LIBXXF86VM Xxf86vm LIB_XVIDMODE_DLOPEN)
+find_and_define_soname(SONAME_LIBXKBREGISTRY xkbcommon LIB_XKBCOMMON_DLOPEN)
+find_and_define_soname(SONAME_LIBGL GL LIB_GL_DLOPEN)
+find_and_define_soname(SONAME_LIBVULKAN vulkan LIB_VULKAN_DLOPEN)
 
 target_compile_definitions(winex11 PRIVATE
     -D_WINEX11DRV_
