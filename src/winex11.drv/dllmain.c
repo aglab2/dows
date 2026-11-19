@@ -23,10 +23,13 @@
 #include "winbase.h"
 #include "wine/unixlib.h"
 
+extern NTSTATUS __wine_unix_lib_init(void);
 BOOL WINAPI DllMain( HINSTANCE instance, DWORD reason, void *reserved )
 {
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
 
     DisableThreadLibraryCalls( instance );
-    return !__wine_init_unix_call();
+    if (reason == DLL_PROCESS_ATTACH) return 0 == __wine_unix_lib_init();
+
+    return TRUE;
 }

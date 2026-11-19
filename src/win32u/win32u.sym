@@ -482,6 +482,7 @@ WINE_1.0 {
     NtUserWaitMessage;
     NtUserWindowFromDC;
     NtUserWindowFromPoint;
+    __wine_set_user_driver;
   local:
     *;
 };

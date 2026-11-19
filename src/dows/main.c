@@ -89,7 +89,7 @@ BOOL        WINAPI UnmapViewOfFile(LPCVOID)
 
 DWORD       WINAPI GetVersion(void)
 {
-    abort();
+    return 0x80000000;
 }
 
 DWORD       WINAPI SearchPathW(LPCWSTR,LPCWSTR,LPCWSTR,DWORD,LPWSTR,LPWSTR*)
@@ -1408,8 +1408,11 @@ WINBASEAPI VOID DECLSPEC_NORETURN WINAPI ExitProcess(DWORD)
     abort();
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtSetInformationProcess(HANDLE,PROCESSINFOCLASS,PVOID,ULONG)
+NTSYSAPI NTSTATUS  WINAPI NtSetInformationProcess(HANDLE handle, PROCESSINFOCLASS class, PVOID ptr, ULONG data)
 {
+    if (class == ProcessWineGrantAdminToken)
+        return 0;
+
     abort();
 }
 

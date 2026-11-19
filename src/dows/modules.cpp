@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 
 typedef BOOL WINAPI (*DllMainFn)( HINSTANCE hinst, DWORD reason, LPVOID reserved );
@@ -26,6 +27,8 @@ struct deferred_dll
 
 static int g_next_dll_id = 0;
 static deferred_dll* g_deferred_dll = NULL;
+
+static std::recursive_mutex g_mutex;
 
 struct Dll
 {
@@ -93,12 +96,10 @@ int dows_dll_register(const char* path, DllMainFn dllMain)
     return id;
 }
 
-extern void dows_server_init();
-extern void manage_desktop( WCHAR *arg );
-
-void dows_init()
+static void drain_dlls()
 {
-    dows_server_init();
+    std::vector<DllPtr> dlls_to_init;
+
     while (g_deferred_dll)
     {
         deferred_dll* v = g_deferred_dll;
@@ -111,12 +112,22 @@ void dows_init()
         g_dlls_name[v->name] = dll;
 
         delete v;
+        dlls_to_init.push_back(std::move(dll));
     }
 
-    for (const auto& mod : g_dlls)
+    for (const auto& dll : dlls_to_init)
     {
-        start_dll(mod.second);
+        start_dll(dll);
     }
+}
+
+extern void dows_server_init();
+extern void manage_desktop( WCHAR *arg );
+
+void dows_init()
+{
+    dows_server_init();
+    drain_dlls();
 
     manage_desktop( L"" );
 }
@@ -138,6 +149,7 @@ static std::string wide_to_string(const wchar_t* w, size_t len = (size_t)-1)
 
 static DllPtr find_dll_by_name(const std::string& name)
 {
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
     auto it = g_dlls_name.find(name);
     if (it != g_dlls_name.end())
         return it->second;
@@ -147,6 +159,7 @@ static DllPtr find_dll_by_name(const std::string& name)
 
 static DllPtr find_dll_by_path(const std::string& path)
 {
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
     auto it = g_dlls_path.find(path);
     if (it != g_dlls_path.end())
         return it->second;
@@ -220,15 +233,18 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
         }
 
         std::string path = get_dll_dir(g_dlls_name["user32"]->path) + "/lib" + std::string{ lpLibFileName, loc } + ".so";
+
+        std::lock_guard<std::recursive_mutex> lck(g_mutex);
         void* hndl = dlopen(path.c_str(), RTLD_LAZY);
         if (!hndl)
         {
-            const char* reason = dlerror();
-            fprintf(stderr, "%s\n", reason);
             return NULL;
         }
 
-        abort();
+        drain_dlls();
+        dll = find_dll_by_path(path);
+        if (!dll)
+            abort();
     }
 
     start_dll(dll);
@@ -247,6 +263,7 @@ HMODULE     WINAPI LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwF
 
 WINBASEAPI BOOL       WINAPI FreeLibrary(HMODULE hModule)
 {
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!hModule)
         return FALSE;
 
@@ -345,6 +362,7 @@ static ResourceHandle* create_resource_handle(const ResourceData* data, DWORD la
 
 HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR type, LPCWSTR name)
 {
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!hm || (!type && !name))
         return NULL;
 
@@ -365,6 +383,7 @@ HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR type, LPCWSTR name)
 
 HRSRC       WINAPI FindResourceA(HMODULE hm, LPCSTR type, LPCSTR name)
 {
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!hm || (!type && !name))
         return NULL;
 
@@ -385,6 +404,7 @@ HRSRC       WINAPI FindResourceA(HMODULE hm, LPCSTR type, LPCSTR name)
 
 HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR type, LPCWSTR name, WORD lang)
 {
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!hm || (!type && !name))
         return NULL;
 
@@ -406,6 +426,7 @@ HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR type, LPCWSTR name, WORD 
 
 HRSRC       WINAPI FindResourceExA(HMODULE hm, LPCSTR type, LPCSTR name, WORD lang)
 {
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!hm || (!type && !name))
         return NULL;
 
@@ -427,6 +448,7 @@ HRSRC       WINAPI FindResourceExA(HMODULE hm, LPCSTR type, LPCSTR name, WORD la
 
 HGLOBAL     WINAPI LoadResource(HMODULE hm, HRSRC rs)
 {
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!hm || !rs)
         return NULL;
 
