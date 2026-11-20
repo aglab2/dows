@@ -2012,7 +2012,7 @@ void init_registry(void)
     set_periodic_save_timer();
 
     /* create windows directories */
-
+#if 0
     if (!mkdir( "drive_c/windows", 0777 ))
     {
         mkdir( "drive_c/windows/system32", 0777 );
@@ -2025,6 +2025,7 @@ void init_registry(void)
             }
         }
     }
+#endif
 
     /* go back to the server dir */
     // if (fchdir( server_dir_fd ) == -1) fatal_error( "chdir to server dir: %s\n", strerror( errno ));

@@ -18,3 +18,5 @@
 /* Library support defines */
 #define HAVE_LIBXSHAPE 1
 #define HAVE_LIBXXSHM 1
+#define HAVE_XRRGETPROVIDERRESOURCES
+

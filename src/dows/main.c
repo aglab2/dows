@@ -10,6 +10,7 @@
 #include <ntstatus.h>
 
 #include "../server/thread.h"
+#include "wine/server.h"
 
 struct _IStream; typedef struct _IStream IStream;
 typedef IStream *LPSTREAM;
@@ -17,6 +18,7 @@ typedef IStream *LPSTREAM;
 typedef wchar_t OLECHAR;
 typedef OLECHAR *LPOLESTR;
 
+#include <stdio.h>
 #include <errno.h>
 #include <stdlib.h>
 
@@ -710,9 +712,91 @@ NTSTATUS WINAPI NtGetContextThread(HANDLE ThreadHandle, PCONTEXT ThreadContext)
     abort();
 }
 
-NTSTATUS WINAPI NtQueryInformationToken(HANDLE TokenHandle, TOKEN_INFORMATION_CLASS TokenInformationClass, PVOID TokenInformation, ULONG TokenInformationLength, PULONG ReturnLength)
+NTSTATUS WINAPI NtQueryInformationToken( HANDLE token, TOKEN_INFORMATION_CLASS class,
+                                         void *info, ULONG length, ULONG *retlen )
 {
-    return -1;
+    static const ULONG info_len [] =
+    {
+        0,
+        0,    /* TokenUser */
+        0,    /* TokenGroups */
+        0,    /* TokenPrivileges */
+        0,    /* TokenOwner */
+        0,    /* TokenPrimaryGroup */
+        0,    /* TokenDefaultDacl */
+        sizeof(TOKEN_SOURCE), /* TokenSource */
+        sizeof(TOKEN_TYPE),  /* TokenType */
+        sizeof(SECURITY_IMPERSONATION_LEVEL), /* TokenImpersonationLevel */
+        sizeof(TOKEN_STATISTICS), /* TokenStatistics */
+        0,    /* TokenRestrictedSids */
+        sizeof(DWORD), /* TokenSessionId */
+        0,    /* TokenGroupsAndPrivileges */
+        0,    /* TokenSessionReference */
+        0,    /* TokenSandBoxInert */
+        0,    /* TokenAuditPolicy */
+        0,    /* TokenOrigin */
+        sizeof(TOKEN_ELEVATION_TYPE), /* TokenElevationType */
+        sizeof(TOKEN_LINKED_TOKEN), /* TokenLinkedToken */
+        sizeof(TOKEN_ELEVATION), /* TokenElevation */
+        0,    /* TokenHasRestrictions */
+        0,    /* TokenAccessInformation */
+        0,    /* TokenVirtualizationAllowed */
+        sizeof(DWORD), /* TokenVirtualizationEnabled */
+        sizeof(TOKEN_MANDATORY_LABEL) + sizeof(SID), /* TokenIntegrityLevel [sizeof(SID) includes one SubAuthority] */
+        sizeof(DWORD), /* TokenUIAccess */
+        0,    /* TokenMandatoryPolicy */
+        0,    /* TokenLogonSid */
+        sizeof(DWORD), /* TokenIsAppContainer */
+        0,    /* TokenCapabilities */
+        sizeof(TOKEN_APPCONTAINER_INFORMATION) + sizeof(SID), /* TokenAppContainerSid */
+        0,    /* TokenAppContainerNumber */
+        0,    /* TokenUserClaimAttributes*/
+        0,    /* TokenDeviceClaimAttributes */
+        0,    /* TokenRestrictedUserClaimAttributes */
+        0,    /* TokenRestrictedDeviceClaimAttributes */
+        0,    /* TokenDeviceGroups */
+        0,    /* TokenRestrictedDeviceGroups */
+        0,    /* TokenSecurityAttributes */
+        0,    /* TokenIsRestricted */
+        0     /* TokenProcessTrustLevel */
+    };
+
+    ULONG len = 0;
+    unsigned int status = STATUS_SUCCESS;
+
+    // TRACE( "(%p,%s,%p,%d,%p)\n", token, debugstr_TokenInformationClass(class), info, length, retlen );
+
+    if (class < MaxTokenInfoClass) len = info_len[class];
+    if (retlen) *retlen = len;
+    if (length < len) return STATUS_BUFFER_TOO_SMALL;
+
+    switch (class)
+    {
+    case TokenUser:
+        SERVER_START_REQ( get_token_sid )
+        {
+            TOKEN_USER *tuser = info;
+            PSID sid = tuser + 1;
+            DWORD sid_len = length < sizeof(TOKEN_USER) ? 0 : length - sizeof(TOKEN_USER);
+
+            req->handle = wine_server_obj_handle( token );
+            req->which_sid = class;
+            wine_server_set_reply( req, sid, sid_len );
+            status = wine_server_call( req );
+            if (retlen) *retlen = reply->sid_len + sizeof(TOKEN_USER);
+            if (status == STATUS_SUCCESS)
+            {
+                tuser->User.Sid = sid;
+                tuser->User.Attributes = 0;
+            }
+        }
+        SERVER_END_REQ;
+        break;
+    
+    default:
+        abort();
+    }
+    return status;
 }
 
 NTSTATUS WINAPI NtCompareObjects(HANDLE Object1, HANDLE Object2)
@@ -777,6 +861,7 @@ NTSYSAPI NTSTATUS  WINAPI NtQueryDirectoryFile(HANDLE,HANDLE,PIO_APC_ROUTINE,PVO
 
 NTSYSAPI NTSTATUS  WINAPI NtCreateUserProcess(HANDLE*,HANDLE*,ACCESS_MASK,ACCESS_MASK,OBJECT_ATTRIBUTES*,OBJECT_ATTRIBUTES*,ULONG,ULONG,RTL_USER_PROCESS_PARAMETERS*,PS_CREATE_INFO*,PS_ATTRIBUTE_LIST*)
 {
+    printf("%s\n", __func__);
     return -1;
 }
 
@@ -838,22 +923,32 @@ BOOL WINAPI WDML_NotifyThreadDetach(void)
 }
 
 // ==================== Wine internal ====================
-void __wine_exception_handler(void)
+extern DWORD __cdecl __wine_exception_handler( EXCEPTION_RECORD *record,
+                                               EXCEPTION_REGISTRATION_RECORD *frame,
+                                               CONTEXT *context,
+                                               EXCEPTION_REGISTRATION_RECORD **pdispatcher )
 {
     abort();
 }
 
-void __wine_exception_handler_all(void)
+extern DWORD __cdecl __wine_exception_handler_all( EXCEPTION_RECORD *record,
+                                                   EXCEPTION_REGISTRATION_RECORD *frame,
+                                                   CONTEXT *context,
+                                                   EXCEPTION_REGISTRATION_RECORD **pdispatcher )
 {
     abort();
 }
 
-void __wine_exception_handler_page_fault(void)
+extern DWORD __cdecl __wine_exception_handler_page_fault( EXCEPTION_RECORD *record,
+                                                          EXCEPTION_REGISTRATION_RECORD *frame,
+                                                          CONTEXT *context,
+                                                          EXCEPTION_REGISTRATION_RECORD **pdispatcher )
 {
     abort();
 }
 
-int __wine_setjmpex(void)
+extern int __cdecl __attribute__ ((__nothrow__,__returns_twice__)) __wine_setjmpex( __wine_jmp_buf *buf,
+                                                   EXCEPTION_REGISTRATION_RECORD *frame )
 {
     abort();
 }
@@ -1312,7 +1407,8 @@ PVOID WINAPI RtlImageDirectoryEntryToData(HMODULE Base, BOOL MappedAsImage, WORD
 
 NTSTATUS WINAPI RtlFindActivationContextSectionString(ULONG, const GUID*, ULONG, const UNICODE_STRING*, PVOID)
 {
-    abort();
+    printf("%s\n", __func__);
+    return -1;
 }
 
 PVOID WINAPI RtlImageRvaToVa(const IMAGE_NT_HEADERS*, HMODULE, DWORD, IMAGE_SECTION_HEADER**)
@@ -1443,7 +1539,34 @@ NTSTATUS WINAPI RtlConvertSidToUnicodeString(
        PSID pSid,
        BOOLEAN AllocateString)
 {
-    abort();
+    WCHAR buffer[2 + 10 + 10 + 10 * SID_MAX_SUB_AUTHORITIES];
+    WCHAR *p = buffer;
+    const SID *sid = pSid;
+    DWORD i, len;
+
+    *p++ = 'S';
+    p += swprintf( p, ARRAY_SIZE(buffer) - (p - buffer), L"-%u", sid->Revision );
+    p += swprintf( p, ARRAY_SIZE(buffer) - (p - buffer), L"-%u",
+                   MAKELONG( MAKEWORD( sid->IdentifierAuthority.Value[5],
+                                       sid->IdentifierAuthority.Value[4] ),
+                             MAKEWORD( sid->IdentifierAuthority.Value[3],
+                                       sid->IdentifierAuthority.Value[2] )));
+    for (i = 0; i < sid->SubAuthorityCount; i++)
+        p += swprintf( p, ARRAY_SIZE(buffer) - (p - buffer), L"-%u", sid->SubAuthority[i] );
+
+    len = (p + 1 - buffer) * sizeof(WCHAR);
+
+    String->Length = len - sizeof(WCHAR);
+    if (AllocateString)
+    {
+        String->MaximumLength = len;
+        if (!(String->Buffer = RtlAllocateHeap( GetProcessHeap(), 0, len )))
+            return STATUS_NO_MEMORY;
+    }
+    else if (len > String->MaximumLength) return STATUS_BUFFER_OVERFLOW;
+
+    memcpy( String->Buffer, buffer, len );
+    return STATUS_SUCCESS;
 }
 
 NTSYSAPI NTSTATUS  WINAPI RtlDosPathNameToNtPathName_U_WithStatus(PCWSTR,PUNICODE_STRING,PWSTR*,CURDIR*)

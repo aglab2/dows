@@ -94,7 +94,7 @@ unsigned int CDECL wine_server_call( void* req_ptr )
 
     dows_server_unlock();
 
-    return 0;
+    return get_error();
 }
 
 void *set_reply_data_size( data_size_t size )
