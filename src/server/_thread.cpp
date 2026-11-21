@@ -1,5 +1,3 @@
-#pragma once
-
 #include "_thread.h"
 
 extern "C"
@@ -11,6 +9,7 @@ extern struct process *create_process( int fd, struct process *parent, unsigned 
                                 const struct startup_info_data *info,
                                 const struct security_descriptor *sd, void *handles,
                                 unsigned int handle_count, struct token *token );
+extern int get_process_id_ex(struct process *process);
 
 void dows_server_lock();
 void dows_server_unlock();
@@ -58,6 +57,12 @@ Thread::~Thread()
 
 static thread_local Thread g_thread;
 
+int dows_server_process_create()
+{
+    g_process = create_process( -1, NULL, 0, NULL, NULL, NULL, 0, NULL );
+    return get_process_id_ex(g_process);
+}
+
 struct thread* dows_server_get_thread()
 {
     if (g_thread)
@@ -66,11 +71,6 @@ struct thread* dows_server_get_thread()
     }
 
     dows_server_lock();
-    if (!g_process)
-    {
-        g_process = create_process( -1, NULL, 0, NULL, NULL, NULL, 0, NULL );
-    }
-
     g_thread.init(g_process);
     struct thread* thr = g_thread.get();
     dows_server_unlock();

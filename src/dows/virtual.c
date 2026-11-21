@@ -449,6 +449,14 @@ static struct file_view* alloc_view()
     return &gFileView; 
 }
 
+static struct file_view* find_view(void* base, size_t sz)
+{
+    gFileView.base = base;
+    gFileView.protect = 0;
+    gFileView.size = sz;
+    return &gFileView;
+}
+
 static inline BOOL is_vprot_exec_write( BYTE vprot )
 {
     return (vprot & VPROT_EXEC) && (vprot & (VPROT_WRITE | VPROT_WRITECOPY));
@@ -1276,4 +1284,168 @@ NTSTATUS WINAPI NtMapViewOfSection( HANDLE handle, HANDLE process, PVOID *addr_p
 
     return virtual_map_section( handle, addr_ptr, 0, get_zero_bits_limit( zero_bits ), commit_size,
                                 offset_ptr, size_ptr, alloc_type, protect, 0 );
+}
+
+/***********************************************************************
+ *           decommit_pages
+ *
+ * Decommit some pages of a given view.
+ * virtual_mutex must be held by caller.
+ */
+static NTSTATUS decommit_pages( struct file_view *view, char *base, size_t size )
+{
+    char *host_end, *host_start = (char *)ROUND_SIZE( 0, base, host_page_mask );
+
+    if (!size)
+    {
+        size = view->size;
+        host_end = host_start + view->size;
+    }
+    else host_end = ROUND_ADDR( base + size, host_page_mask );
+
+    if (host_start < host_end) anon_mmap_fixed( host_start, host_end - host_start, PROT_NONE, 0 );
+    set_page_vprot_bits( base, size, 0, VPROT_COMMITTED );
+    if (host_start < host_end) kernel_writewatch_register_range( view, host_start, host_end - host_start );
+    return STATUS_SUCCESS;
+}
+
+#define remove_pages_from_view(...) 0
+
+/***********************************************************************
+ *           free_pages
+ *
+ * Free some pages of a given view.
+ * virtual_mutex must be held by caller.
+ */
+static NTSTATUS free_pages( struct file_view *view, char *base, size_t size )
+{
+    char *host_base = (char *)ROUND_SIZE( 0, base, host_page_mask );
+    char *host_end = base + size;
+    NTSTATUS status;
+
+    if (size == view->size)
+    {
+        assert( base == view->base );
+        delete_view( view );
+        return STATUS_SUCCESS;
+    }
+
+    /* new view needs to start on page boundary */
+
+    if (view->base == base)  /* shrink from the start */
+    {
+        if (size & host_page_mask)
+        {
+            ERR( "unaligned partial free %p-%p\n", base, base + size );
+            return STATUS_CONFLICTING_ADDRESSES;
+        }
+    }
+    else if (base + size < (char *)view->base + view->size)  /* create a hole */
+    {
+        if ((UINT_PTR)(base + size) & host_page_mask)
+        {
+            ERR( "unaligned partial free %p-%p\n", base, base + size );
+            return STATUS_CONFLICTING_ADDRESSES;
+        }
+    }
+
+    status = remove_pages_from_view( view, base, size );
+    if (!status)
+    {
+        set_page_vprot( base, size, 0 );
+        // if (view->protect & VPROT_ARM64EC) clear_arm64ec_range( base, size );
+        if (host_base < host_end) unmap_area( host_base, host_end - host_base );
+    }
+    return status;
+}
+
+
+/***********************************************************************
+ *           free_pages_preserve_placeholder
+ *
+ * Turn pages of a given view into a placeholder.
+ * virtual_mutex must be held by caller.
+ */
+static NTSTATUS free_pages_preserve_placeholder( struct file_view *view, char *base, size_t size )
+{
+    abort();
+}
+
+static NTSTATUS coalesce_placeholders( struct file_view *view, char *base, size_t size )
+{
+    abort();
+}
+
+/***********************************************************************
+ *             NtFreeVirtualMemory   (NTDLL.@)
+ *             ZwFreeVirtualMemory   (NTDLL.@)
+ */
+NTSTATUS WINAPI NtFreeVirtualMemory( HANDLE process, PVOID *addr_ptr, SIZE_T *size_ptr, ULONG type )
+{
+    struct file_view *view;
+    char *base;
+    sigset_t sigset;
+    unsigned int status = STATUS_SUCCESS;
+    LPVOID addr = *addr_ptr;
+    SIZE_T size = *size_ptr;
+
+    // TRACE("%p %p %08lx %x\n", process, addr, size, type );
+
+    if (process != NtCurrentProcess())
+    {
+        abort();
+    }
+
+    /* Fix the parameters */
+
+    if (size) size = ROUND_SIZE( addr, size, page_mask );
+    base = ROUND_ADDR( addr, page_mask );
+
+    server_enter_uninterrupted_section( &virtual_mutex, &sigset );
+
+    /* avoid freeing the DOS area when a broken app passes a NULL pointer */
+    if (!base)
+    {
+#ifndef _WIN64
+        /* address 1 is magic to mean release reserved space */
+        if (addr == (void *)1 && !size && type == MEM_RELEASE) virtual_release_address_space();
+        else
+#endif
+        status = STATUS_INVALID_PARAMETER;
+    }
+    else if (!(view = find_view( base, size ))) status = STATUS_MEMORY_NOT_ALLOCATED;
+    else if (!is_view_valloc( view )) status = STATUS_INVALID_PARAMETER;
+    else if (!size && base != view->base) status = STATUS_FREE_VM_NOT_AT_BASE;
+    else if ((char *)view->base + view->size - base < size && !(type & MEM_COALESCE_PLACEHOLDERS))
+             status = STATUS_UNABLE_TO_FREE_VM;
+    else switch (type)
+    {
+    case MEM_DECOMMIT:
+        status = decommit_pages( view, base, size );
+        break;
+    case MEM_RELEASE:
+        if (!size) size = view->size;
+        status = free_pages( view, base, size );
+        break;
+    case MEM_RELEASE | MEM_PRESERVE_PLACEHOLDER:
+        status = free_pages_preserve_placeholder( view, base, size );
+        break;
+    case MEM_RELEASE | MEM_COALESCE_PLACEHOLDERS:
+        status = coalesce_placeholders( view, base, size );
+        break;
+    case MEM_COALESCE_PLACEHOLDERS:
+        status = STATUS_INVALID_PARAMETER_4;
+        break;
+    default:
+        status = STATUS_INVALID_PARAMETER;
+        break;
+    }
+
+    if (status == STATUS_SUCCESS)
+    {
+        *addr_ptr = base;
+        *size_ptr = size;
+    }
+    server_leave_uninterrupted_section( &virtual_mutex, &sigset );
+    return status;
 }

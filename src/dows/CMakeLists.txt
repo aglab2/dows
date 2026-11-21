@@ -28,6 +28,7 @@ set(COMMON_SOURCES
     uuid.c
     file.c
     config.c
+    setjmp.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

@@ -1,11 +1,13 @@
 #include "windows.h"
 
+#include "ntstatus.h"
 #include "rsrc.h"
 
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <winternl.h>
 #include <wchar.h>
 
 #include <algorithm>
@@ -129,12 +131,16 @@ static void start_dlls(std::vector<DllPtr> dlls_to_init)
 extern void init_files();
 extern void dows_server_init();
 extern void manage_desktop( WCHAR *arg );
+extern void dows_pid_register(int);
+extern int dows_server_process_create();
 
 extern void dows_dirs_init();
 void dows_init()
 {
     dows_dirs_init();
     dows_server_init();
+    int pid = dows_server_process_create();
+    dows_pid_register(pid);
     init_files();
     auto dlls = drain_dlls();
 
@@ -504,6 +510,64 @@ BOOL        WINAPI FreeResource(HGLOBAL hg)
 {
     (void)hg;
     return TRUE;
+}
+
+#ifndef min
+#define min(a,b)   (((a) < (b)) ? (a) : (b))
+#endif
+
+/**************************************************************************
+ *	RtlCopyUnicodeString   (NTDLL.@)
+ *
+ * Copies from one UNICODE_STRING to another.
+ *
+ * RETURNS
+ *     nothing
+ */
+void WINAPI RtlCopyUnicodeString( UNICODE_STRING *dst, const UNICODE_STRING *src )
+{
+    if (src)
+    {
+        unsigned int len = min( src->Length, dst->MaximumLength );
+        memcpy( dst->Buffer, src->Buffer, len );
+        dst->Length = len;
+        /* append terminating '\0' if enough space */
+        if (len < dst->MaximumLength) dst->Buffer[len / sizeof(WCHAR)] = 0;
+    }
+    else dst->Length = 0;
+}
+
+NTSTATUS WINAPI LdrGetDllFullName(HMODULE module, PUNICODE_STRING name)
+{
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
+    NTSTATUS status;
+
+    if (!module) abort();
+
+    int id = reinterpret_cast<int>(module);
+    auto it = g_dlls.find(id);
+    if (it == g_dlls.end())
+        return -1;
+
+    auto dll = it->second;
+
+    size_t wcslen = mbstowcs(NULL, dll->path.c_str(), 0);
+    std::wstring s(wcslen + 1, L'\0');
+    mbstowcs(&s[0], dll->path.c_str(), wcslen + 1);
+
+    UNICODE_STRING dllstr{
+        .Length = s.size() * sizeof(WCHAR),
+        .MaximumLength = s.capacity() * sizeof(WCHAR),
+        .Buffer = (PWSTR) s.data(),
+    };
+
+    {
+        RtlCopyUnicodeString( name, &dllstr );
+        if (name->MaximumLength < dllstr.Length + sizeof(WCHAR)) status = STATUS_BUFFER_TOO_SMALL;
+        else status = STATUS_SUCCESS;
+    }
+
+    return status;
 }
 
 }

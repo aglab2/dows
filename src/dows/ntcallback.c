@@ -31,8 +31,6 @@ NTSTATUS WINAPI KeUserModeCallback(ULONG FunctionIndex, const void *args, ULONG 
     NTSTATUS status = func((void *)args, len);
 
     if (callback_result_status == STATUS_PENDING) {
-        abort();
-    } else {
         callback_result_status = status;
     }
 

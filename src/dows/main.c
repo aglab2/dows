@@ -673,11 +673,6 @@ NTSYSAPI NTSTATUS  WINAPI NtSetEvent(HANDLE,LONG*)
     abort();
 }
 
-NTSTATUS WINAPI NtFreeVirtualMemory(HANDLE ProcessHandle, PVOID *BaseAddress, PSIZE_T RegionSize, ULONG FreeType)
-{
-    abort();
-}
-
 NTSYSAPI NTSTATUS  WINAPI NtWaitForMultipleObjects(ULONG,const HANDLE*,WAIT_TYPE,BOOLEAN,const LARGE_INTEGER*)
 {
     abort();
@@ -867,9 +862,15 @@ HANDLE WINAPI PsGetCurrentThreadId(void)
     return (HANDLE) thr->id;
 }
 
+static int gPid;
+void dows_pid_register(int pid)
+{
+    gPid = pid;
+}
+
 HANDLE WINAPI PsGetCurrentProcessId(void)
 {
-    return (HANDLE) getpid();
+    return (HANDLE) gPid;
 }
 
 BOOL WINAPI I_ScRegisterDeviceNotification(HANDLE hRecipient, void *NotifyFilter, DWORD Flags)
@@ -908,12 +909,6 @@ extern DWORD __cdecl __wine_exception_handler_page_fault( EXCEPTION_RECORD *reco
                                                           EXCEPTION_REGISTRATION_RECORD *frame,
                                                           CONTEXT *context,
                                                           EXCEPTION_REGISTRATION_RECORD **pdispatcher )
-{
-    abort();
-}
-
-extern int __cdecl __attribute__ ((__nothrow__,__returns_twice__)) __wine_setjmpex( __wine_jmp_buf *buf,
-                                                   EXCEPTION_REGISTRATION_RECORD *frame )
 {
     abort();
 }
@@ -1081,11 +1076,6 @@ HRESULT WINAPI UuidFromStringW(RPC_WSTR StringUuid, UUID *Uuid)
 }
 
 NTSTATUS WINAPI LdrLoadDll(LPCWSTR, DWORD *, const UNICODE_STRING*, HMODULE*)
-{
-    abort();
-}
-
-NTSTATUS WINAPI LdrGetDllFullName(HMODULE BaseAddress, PUNICODE_STRING FullPath)
 {
     abort();
 }

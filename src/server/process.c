@@ -2123,3 +2123,8 @@ DECL_HANDLER(list_processes)
         }
     }
 }
+
+int get_process_id_ex(struct process *process)
+{
+    return process->id;
+}
