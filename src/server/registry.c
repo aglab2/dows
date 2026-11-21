@@ -723,6 +723,7 @@ static struct key *create_key_object( struct object *parent, const struct unicod
 
             if (options & REG_OPTION_CREATE_LINK) key->flags |= KEY_SYMLINK;
             if (options & REG_OPTION_VOLATILE) key->flags |= KEY_VOLATILE;
+            /*
             else if (parent && (get_parent( key )->flags & KEY_VOLATILE))
             {
                 set_error( STATUS_CHILD_MUST_BE_VOLATILE );
@@ -730,6 +731,7 @@ static struct key *create_key_object( struct object *parent, const struct unicod
                 release_object( key );
                 return NULL;
             }
+            */
             else key->flags |= KEY_DIRTY;
         }
     }

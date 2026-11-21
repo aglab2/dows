@@ -373,10 +373,10 @@ static ResourceHandle* create_resource_handle(const ResourceData* data, DWORD la
     return handle;
 }
 
-HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR type, LPCWSTR name)
+HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR name, LPCWSTR type)
 {
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    if (!hm || (!type && !name))
+    if (!hm || (!name && !type))
         return NULL;
 
     int id = reinterpret_cast<int>(hm);
@@ -394,10 +394,10 @@ HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR type, LPCWSTR name)
     return (HRSRC)handle;
 }
 
-HRSRC       WINAPI FindResourceA(HMODULE hm, LPCSTR type, LPCSTR name)
+HRSRC       WINAPI FindResourceA(HMODULE hm, LPCSTR name, LPCSTR type)
 {
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    if (!hm || (!type && !name))
+    if (!hm || (!name && !type))
         return NULL;
 
     int id = reinterpret_cast<int>(hm);
@@ -415,10 +415,10 @@ HRSRC       WINAPI FindResourceA(HMODULE hm, LPCSTR type, LPCSTR name)
     return (HRSRC)handle;
 }
 
-HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR type, LPCWSTR name, WORD lang)
+HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR name, LPCWSTR type, WORD lang)
 {
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    if (!hm || (!type && !name))
+    if (!hm || (!name && !type))
         return NULL;
 
     int id = reinterpret_cast<int>(hm);
@@ -437,10 +437,10 @@ HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR type, LPCWSTR name, WORD 
     return (HRSRC)handle;
 }
 
-HRSRC       WINAPI FindResourceExA(HMODULE hm, LPCSTR type, LPCSTR name, WORD lang)
+HRSRC       WINAPI FindResourceExA(HMODULE hm, LPCSTR name, LPCSTR type, WORD lang)
 {
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    if (!hm || (!type && !name))
+    if (!hm || (!name && !type))
         return NULL;
 
     int id = reinterpret_cast<int>(hm);

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include <unistd.h>
 #include <fstream>
 #include <iostream>
 
@@ -68,7 +69,6 @@ const ResourceData* Resources::find(const ResIdent& type, const ResIdent& name, 
 static bool load_res(const std::string& path, Resources& resources) {
     std::ifstream fp(path, std::ios::binary | std::ios::ate);
     if (!fp.is_open()) {
-        // fprintf(stderr, "Cannot open %s\n", path.c_str());
         return false;
     }
 
@@ -155,10 +155,28 @@ static bool load_res(const std::string& path, Resources& resources) {
     return true;
 }
 
+/* Get the directory containing the executable */
+static std::string get_exe_dir() {
+    char buf[4096];
+    ssize_t len = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+    if (len != -1) {
+        buf[len] = '\0';
+        char* last_slash = strrchr(buf, '/');
+        if (last_slash) {
+            *last_slash = '\0';
+            return std::string(buf);
+        }
+    }
+    return ".";
+}
+
 struct Resources dows_load_resource(const std::string& dll_path) {
     /* Transform dllPath to .res path:
      * e.g., /home/admin/Documents/dows/buildx/src/user32/libuser32.so
-     *   -> /home/admin/Documents/dows/buildx/src/user32/user32.res */
+     *   -> /home/admin/Documents/dows/buildx/src/user32/user32.res
+     * 
+     * We resolve relative paths relative to the executable's directory,
+     * since the current working directory may differ from where the DLL is located. */
     std::string res_path;
     
     size_t dir_end = dll_path.find_last_of('/');
@@ -175,6 +193,19 @@ struct Resources dows_load_resource(const std::string& dll_path) {
     }
     
     res_path = dir + basename;
+    
+    /* If relative path, resolve relative to executable directory */
+    if (res_path[0] != '/') {
+        std::string exe_dir = get_exe_dir();
+        res_path = exe_dir + "/" + res_path;
+    }
+    
+    /* Resolve to canonical absolute path */
+    char* abs_path = realpath(res_path.c_str(), nullptr);
+    if (abs_path) {
+        res_path = abs_path;
+        free(abs_path);
+    }
     
     Resources resources;
     if (!load_res(res_path, resources)) {
