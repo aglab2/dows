@@ -22,6 +22,8 @@ typedef OLECHAR *LPOLESTR;
 #include <errno.h>
 #include <stdlib.h>
 
+const char *config_dir;
+
 BOOL        WINAPI GlobalUnlock(HGLOBAL hMem)
 {
     abort();
@@ -347,7 +349,7 @@ int __cdecl __stdio_common_vswscanf(unsigned __int64 opts, const wchar_t *str, s
 
 const char *WINAPI ntdll_get_build_dir(void)
 {
-    abort();
+    return config_dir;
 }
 
 const char *WINAPI ntdll_get_data_dir(void)
@@ -667,22 +669,12 @@ BOOL WINAPI ResetEvent(HANDLE hEvent)
     abort();
 }
 
-NTSTATUS WINAPI NtDeviceIoControlFile(HANDLE FileHandle, HANDLE Event, PIO_APC_ROUTINE ApcRoutine, PVOID ApcContext, PIO_STATUS_BLOCK IoStatusBlock, ULONG IoControlCode, PVOID InputBuffer, ULONG InputBufferLength, PVOID OutputBuffer, ULONG OutputBufferLength)
-{
-    abort();
-}
-
 NTSYSAPI NTSTATUS  WINAPI NtDelayExecution(BOOLEAN,const LARGE_INTEGER*)
 {
     abort();
 }
 
 NTSYSAPI ULONG     WINAPI NtGetTickCount(VOID)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI NtQueryFullAttributesFile(const OBJECT_ATTRIBUTES*,FILE_NETWORK_OPEN_INFORMATION*)
 {
     abort();
 }
@@ -809,16 +801,6 @@ NTSTATUS WINAPI NtUnmapViewOfSection(HANDLE ProcessHandle, PVOID BaseAddress)
     abort();
 }
 
-NTSTATUS WINAPI NtOpenFile(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, OBJECT_ATTRIBUTES *ObjectAttributes, PIO_STATUS_BLOCK IoStatusBlock, ULONG ShareAccess, ULONG OpenOptions)
-{
-    abort();
-}
-
-NTSTATUS WINAPI NtQueryObject(HANDLE Handle, OBJECT_INFORMATION_CLASS ObjectInformationClass, PVOID ObjectInformation, ULONG ObjectInformationLength, PULONG ReturnLength)
-{
-    abort();
-}
-
 NTSTATUS WINAPI NtQueryPerformanceCounter(LARGE_INTEGER *PerformanceCounter, PLARGE_INTEGER PerformanceFrequency)
 {
     abort();
@@ -850,11 +832,6 @@ NTSTATUS WINAPI NtAllocateLocallyUniqueId(PLUID Luid)
 }
 
 NTSTATUS WINAPI NtRaiseException(PEXCEPTION_RECORD ExceptionRecord, PCONTEXT ContextRecord, BOOL FirstChance)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI NtQueryDirectoryFile(HANDLE,HANDLE,PIO_APC_ROUTINE,PVOID,PIO_STATUS_BLOCK,PVOID,ULONG,FILE_INFORMATION_CLASS,BOOLEAN,PUNICODE_STRING,BOOLEAN)
 {
     abort();
 }
@@ -1574,14 +1551,6 @@ NTSYSAPI NTSTATUS  WINAPI RtlDosPathNameToNtPathName_U_WithStatus(PCWSTR,PUNICOD
     abort();
 }
 
-NTSTATUS WINAPI NtCreateFile( HANDLE *handle, ACCESS_MASK access, OBJECT_ATTRIBUTES *attr,
-                              IO_STATUS_BLOCK *io, LARGE_INTEGER *alloc_size,
-                              ULONG attributes, ULONG sharing, ULONG disposition,
-                              ULONG options, void *ea_buffer, ULONG ea_length )
-{
-    abort();
-}
-
 NTSTATUS WINAPI NtCreateEvent( HANDLE *handle, ACCESS_MASK access, const OBJECT_ATTRIBUTES *attr,
                                EVENT_TYPE type, BOOLEAN state )
 {
@@ -1657,4 +1626,99 @@ NTSTATUS WINAPI RtlOpenCurrentUser(
 	ret = NtCreateKey(KeyHandle, DesiredAccess, &ObjectAttributes, 0, NULL, 0, NULL);
 	RtlFreeUnicodeString(&ObjectName);
 	return ret;
+}
+
+extern ssize_t virtual_locked_read( int fd, void *addr, size_t size )
+{
+    abort();
+}
+
+NTSTATUS tape_DeviceIoControl( HANDLE device, HANDLE event, PIO_APC_ROUTINE apc, void *apc_user,
+                               IO_STATUS_BLOCK *io, UINT code,
+                               void *in_buffer, UINT in_size, void *out_buffer, UINT out_size )
+{
+    abort();
+}
+
+unsigned int server_wait_for_object( HANDLE handle, BOOL alertable, const LARGE_INTEGER *timeout )
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtQueueApcThread( HANDLE handle, PNTAPCFUNC func, ULONG_PTR arg1,
+                                  ULONG_PTR arg2, ULONG_PTR arg3 )
+{
+    abort();
+}
+
+NTSTATUS sock_ioctl( HANDLE handle, HANDLE event, PIO_APC_ROUTINE apc, void *apc_user, IO_STATUS_BLOCK *io,
+                     UINT code, void *in_buffer, UINT in_size, void *out_buffer, UINT out_size )
+{
+    abort();
+}
+
+NTSTATUS WINAPI NtResetEvent( HANDLE handle, LONG *prev_state )
+{
+    abort();
+}
+
+NTSTATUS cdrom_DeviceIoControl( HANDLE device, HANDLE event, PIO_APC_ROUTINE apc, void *apc_user,
+                                IO_STATUS_BLOCK *io, UINT code, void *in_buffer,
+                                UINT in_size, void *out_buffer, UINT out_size )
+{
+    abort();
+}
+
+NTSTATUS WINAPI __wine_unix_spawnvp( char * const argv[], int wait )
+{
+    abort();
+}
+
+BOOL virtual_check_buffer_for_read( const void *ptr, SIZE_T size )
+{
+    abort();
+}
+
+unsigned int virtual_locked_server_call( void *req_ptr )
+{
+    abort();
+}
+
+extern wchar_t *wcsupr( wchar_t *str )
+{
+    abort();
+}
+
+NTSTATUS serial_DeviceIoControl( HANDLE device, HANDLE event, PIO_APC_ROUTINE apc, void *apc_user,
+                                 IO_STATUS_BLOCK *io, UINT code, void *in_buffer,
+                                 UINT in_size, void *out_buffer, UINT out_size )
+{
+    abort();
+}
+
+NTSTATUS serial_FlushBuffersFile( int fd )
+{
+    abort();
+}
+
+ssize_t virtual_locked_pread( int fd, void *addr, size_t size, off_t offset )
+{
+    abort();
+}
+
+NTSTATUS sock_write( HANDLE handle, int fd, HANDLE event, PIO_APC_ROUTINE apc,
+                     void *apc_user, IO_STATUS_BLOCK *io, const void *buffer, ULONG length )
+{
+    abort();
+}
+
+NTSTATUS sock_read( HANDLE handle, int fd, HANDLE event, PIO_APC_ROUTINE apc,
+                    void *apc_user, IO_STATUS_BLOCK *io, void *buffer, ULONG length )
+{
+    abort();
+}
+
+BOOL virtual_check_buffer_for_write( void *ptr, SIZE_T size )
+{
+    abort();
 }

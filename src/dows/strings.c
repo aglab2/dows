@@ -251,8 +251,12 @@ NTSTATUS WINAPI RtlUTF8ToUnicodeN(WCHAR *u, DWORD umax, DWORD *ulen, const char 
 
 NTSTATUS WINAPI RtlUnicodeToCustomCPN(CPTABLEINFO *t, char *o, DWORD omax, DWORD *olen, const WCHAR *i, DWORD isize)
 { (void)t; (void)o; (void)omax; (void)olen; (void)i; (void)isize; abort(); }
+
 NTSTATUS WINAPI RtlCustomCPToUnicodeN(CPTABLEINFO *t, WCHAR *i, DWORD imax, DWORD *ilen, const char *o, DWORD obytes)
-{ (void)t; (void)i; (void)imax; (void)ilen; (void)o; (void)obytes; abort(); }
+{
+    return RtlUTF8ToUnicodeN(i, imax, ilen, o, obytes);
+}
+
 VOID     WINAPI RtlInitCodePageTable(USHORT *t, CPTABLEINFO *info)
 { (void)t; memset(info, 0, sizeof(*info)); }
 
@@ -310,6 +314,3 @@ BOOLEAN WINAPI RtlDosPathNameToNtPathName_U(PCWSTR d, PUNICODE_STRING n, PWSTR *
 
 HRESULT WINAPI PathCchFindExtension(PWSTR p, ULONG c, PWSTR *e, PWSTR *x)
 { (void)p; (void)c; (void)e; (void)x; abort(); }
-
-const char *WINAPI ntdll_get_dos_file_name(void) { abort(); }
-const char *WINAPI ntdll_get_unix_file_name(void) { abort(); }

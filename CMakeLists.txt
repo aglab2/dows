@@ -27,7 +27,9 @@ add_compile_options(
     -fms-extensions
     -Wno-incompatible-pointer-types
     -ggdb
+    -fsanitize=address
 )
+add_link_options(-fsanitize=address)
 
 include_directories(include idl)
 

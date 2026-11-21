@@ -421,5 +421,6 @@ NTSTATUS WINAPI NtGetNlsSectionPtr(ULONG sectionType, ULONG version, void *secti
     (void)sectionType;
     (void)version;
     (void)sectionData;
-    abort();
+    *sectionPtr = NULL;
+    return 0;
 }

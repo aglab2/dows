@@ -667,17 +667,7 @@ NTSTATUS WINAPI NtLoadKey2( const OBJECT_ATTRIBUTES *attr, OBJECT_ATTRIBUTES *fi
 }
 
 extern NTSTATUS get_nt_and_unix_names( OBJECT_ATTRIBUTES *attr, UNICODE_STRING *nt_name,
-                                       char **unix_name, UINT disposition, BOOL open_reparse )
-{
-    abort();
-}
-
-extern NTSTATUS open_unix_file( HANDLE *handle, const char *unix_name, ACCESS_MASK access,
-                                OBJECT_ATTRIBUTES *attr, ULONG attributes, ULONG sharing, ULONG disposition,
-                                ULONG options, void *ea_buffer, ULONG ea_length )
-{
-    abort();
-}
+                                       char **unix_name, UINT disposition, BOOL open_reparse );
 
 /******************************************************************************
  *              NtLoadKeyEx  (NTDLL.@)
