@@ -39,7 +39,7 @@ set(SERVER_SOURCES
     #serial.c
     signal.c
     #sock.c
-    #symlink.c
+    symlink.c
     thread.c
     #timer.c
     token.c

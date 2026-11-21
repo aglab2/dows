@@ -333,10 +333,10 @@ static void create_session( unsigned int id )
     {
         dir_bno      = (struct directory *)grab_object( dir_bno_global );
         dir_windows  = create_directory( &root_directory->obj, &dir_windows_str, 0, HASH_SIZE, NULL );
-        // link_bno     = create_obj_symlink( &dir_id->obj, &dir_bno_str, OBJ_PERMANENT, &dir_bno->obj, NULL );
-        // link_windows = create_obj_symlink( &dir_id->obj, &dir_windows_str, OBJ_PERMANENT, &dir_windows->obj, NULL );
-        // release_object( link_bno );
-        // release_object( link_windows );
+        link_bno     = create_obj_symlink( &dir_id->obj, &dir_bno_str, OBJ_PERMANENT, &dir_bno->obj, NULL );
+        link_windows = create_obj_symlink( &dir_id->obj, &dir_windows_str, OBJ_PERMANENT, &dir_windows->obj, NULL );
+        release_object( link_bno );
+        release_object( link_windows );
     }
     else
     {
@@ -346,7 +346,6 @@ static void create_session( unsigned int id )
     }
     dir_winstation = create_directory( &dir_windows->obj, &dir_winstations_str, OBJ_PERMANENT, HASH_SIZE, NULL );
 
-#if 0
     link_global  = create_obj_symlink( &dir_bno->obj, &link_global_str, OBJ_PERMANENT, &dir_bno_global->obj, NULL );
     link_local   = create_obj_symlink( &dir_bno->obj, &link_local_str, OBJ_PERMANENT, &dir_bno->obj, NULL );
     link_session = create_obj_symlink( &dir_bno->obj, &link_session_str, OBJ_PERMANENT, &dir_bnolinks->obj, NULL );
@@ -355,7 +354,6 @@ static void create_session( unsigned int id )
     release_object( link_local );
     release_object( link_session );
     release_object( link_bno );
-#endif
 
     release_object( dir_dosdevices );
     release_object( dir_winstation );
@@ -526,27 +524,142 @@ void init_directories( struct fd *intl_fd )
 #else
 void dows_init_directories()
 {
-    struct directory *dir_kernel;
-
-    root_directory = create_directory( NULL, NULL, OBJ_PERMANENT, HASH_SIZE, NULL );
-
+    /* Directories */
+    static const WCHAR dir_globalW[] = {'?','?'};
+    static const WCHAR dir_driverW[] = {'D','r','i','v','e','r'};
+    static const WCHAR dir_deviceW[] = {'D','e','v','i','c','e'};
+    static const WCHAR dir_objtypeW[] = {'O','b','j','e','c','t','T','y','p','e','s'};
     static const WCHAR dir_kernelW[] = {'K','e','r','n','e','l','O','b','j','e','c','t','s'};
+    static const WCHAR dir_nlsW[] = {'N','L','S'};
+    static const struct unicode_str dir_global_str = {dir_globalW, sizeof(dir_globalW)};
+    static const struct unicode_str dir_driver_str = {dir_driverW, sizeof(dir_driverW)};
+    static const struct unicode_str dir_device_str = {dir_deviceW, sizeof(dir_deviceW)};
+    static const struct unicode_str dir_objtype_str = {dir_objtypeW, sizeof(dir_objtypeW)};
     static const struct unicode_str dir_kernel_str = {dir_kernelW, sizeof(dir_kernelW)};
+    static const struct unicode_str dir_nls_str = {dir_nlsW, sizeof(dir_nlsW)};
 
-    dir_kernel     = create_directory( &root_directory->obj, &dir_kernel_str, OBJ_PERMANENT, HASH_SIZE, NULL );
+    /* symlinks */
+    static const WCHAR link_dosdevW[] = {'D','o','s','D','e','v','i','c','e','s'};
+    static const WCHAR link_globalrootW[] = {'G','L','O','B','A','L','R','O','O','T'};
+    static const WCHAR link_globalW[] = {'G','l','o','b','a','l'};
+    static const WCHAR link_nulW[]    = {'N','U','L'};
+    static const WCHAR link_pipeW[]   = {'P','I','P','E'};
+    static const WCHAR link_mailslotW[] = {'M','A','I','L','S','L','O','T'};
+    static const WCHAR link_coninW[]  = {'C','O','N','I','N','$'};
+    static const WCHAR link_conoutW[] = {'C','O','N','O','U','T','$'};
+    static const WCHAR link_conW[]    = {'C','O','N'};
+    static const WCHAR link_currentinW[]  = {'\\','D','e','v','i','c','e','\\','C','o','n','D','r','v',
+        '\\','C','u','r','r','e','n','t','I','n'};
+    static const WCHAR link_currentoutW[] = {'\\','D','e','v','i','c','e','\\','C','o','n','D','r','v',
+        '\\','C','u','r','r','e','n','t','O','u','t'};
+    static const WCHAR link_consoleW[]    = {'\\','D','e','v','i','c','e','\\','C','o','n','D','r','v',
+        '\\','C','o','n','s','o','l','e'};
+    static const struct unicode_str link_dosdev_str = {link_dosdevW, sizeof(link_dosdevW)};
+    static const struct unicode_str link_globalroot_str = {link_globalrootW, sizeof(link_globalrootW)};
+    static const struct unicode_str link_global_str = {link_globalW, sizeof(link_globalW)};
+    static const struct unicode_str link_nul_str    = {link_nulW, sizeof(link_nulW)};
+    static const struct unicode_str link_pipe_str   = {link_pipeW, sizeof(link_pipeW)};
+    static const struct unicode_str link_mailslot_str = {link_mailslotW, sizeof(link_mailslotW)};
+    static const struct unicode_str link_con_str      = {link_conW, sizeof(link_conW)};
+    static const struct unicode_str link_conin_str    = {link_coninW, sizeof(link_coninW)};
+    static const struct unicode_str link_conout_str   = {link_conoutW, sizeof(link_conoutW)};
+    static const struct unicode_str link_currentin_str = {link_currentinW, sizeof(link_currentinW)};
+    static const struct unicode_str link_currentout_str = {link_currentoutW, sizeof(link_currentoutW)};
+    static const struct unicode_str link_console_str  = {link_consoleW, sizeof(link_consoleW)};
 
-    create_session(0);
-    create_session(1);
+    /* devices */
+    static const WCHAR named_pipeW[] = {'N','a','m','e','d','P','i','p','e'};
+    static const WCHAR mailslotW[] = {'M','a','i','l','S','l','o','t'};
+    static const WCHAR condrvW[] = {'C','o','n','D','r','v'};
+    static const WCHAR nullW[] = {'N','u','l','l'};
+    static const WCHAR afdW[] = {'A','f','d'};
+    static const struct unicode_str named_pipe_str = {named_pipeW, sizeof(named_pipeW)};
+    static const struct unicode_str mailslot_str = {mailslotW, sizeof(mailslotW)};
+    static const struct unicode_str condrv_str = {condrvW, sizeof(condrvW)};
+    static const struct unicode_str null_str = {nullW, sizeof(nullW)};
+    static const struct unicode_str afd_str = {afdW, sizeof(afdW)};
 
+    /* events */
+    static const WCHAR event_low_memW[] = {'L','o','w','M','e','m','o','r','y','C','o','n','d','i','t','i','o','n'};
+    static const WCHAR event_low_pagedW[] = {'L','o','w','P','a','g','e','d','P','o','o','l','C','o','n','d','i','t','i','o','n'};
+    static const WCHAR event_low_nonpgW[] = {'L','o','w','N','o','n','P','a','g','e','d','P','o','o','l','C','o','n','d','i','t','i','o','n'};
+    static const WCHAR event_high_memW[] = {'H','i','g','h','M','e','m','o','r','y','C','o','n','d','i','t','i','o','n'};
+    static const WCHAR event_high_pagedW[] = {'H','i','g','h','P','a','g','e','d','P','o','o','l','C','o','n','d','i','t','i','o','n'};
+    static const WCHAR event_high_nonpgW[] = {'H','i','g','h','N','o','n','P','a','g','e','d','P','o','o','l','C','o','n','d','i','t','i','o','n'};
+    static const WCHAR keyed_event_crit_sectW[] = {'C','r','i','t','S','e','c','O','u','t','O','f','M','e','m','o','r','y','E','v','e','n','t'};
+    static const struct unicode_str kernel_events[] =
+    {
+        { event_low_memW, sizeof(event_low_memW) },
+        { event_low_pagedW, sizeof(event_low_pagedW) },
+        { event_low_nonpgW, sizeof(event_low_nonpgW) },
+        { event_high_memW, sizeof(event_high_memW) },
+        { event_high_pagedW, sizeof(event_high_pagedW) },
+        { event_high_nonpgW, sizeof(event_high_nonpgW) }
+    };
+    static const struct unicode_str keyed_event_crit_sect_str = {keyed_event_crit_sectW, sizeof(keyed_event_crit_sectW)};
+
+    /* mappings */
+    static const WCHAR intlW[] = {'N','l','s','S','e','c','t','i','o','n','L','A','N','G','_','I','N','T','L'};
+    static const WCHAR user_dataW[] = {'_','_','w','i','n','e','_','u','s','e','r','_','s','h','a','r','e','d','_','d','a','t','a'};
     static const WCHAR sessionW[] = {'_','_','w','i','n','e','_','s','e','s','s','i','o','n'};
+    static const struct unicode_str intl_str = {intlW, sizeof(intlW)};
+    static const struct unicode_str user_data_str = {user_dataW, sizeof(user_dataW)};
     static const struct unicode_str session_str = {sessionW, sizeof(sessionW)};
 
+    struct directory *dir_driver, *dir_device, *dir_global, *dir_kernel, *dir_nls;
+    struct object *named_pipe_device, *mailslot_device, *null_device, *atom_table;
     struct mapping *session_mapping;
+    unsigned int i;
+
+    root_directory = create_directory( NULL, NULL, OBJ_PERMANENT, HASH_SIZE, NULL );
+    dir_driver     = create_directory( &root_directory->obj, &dir_driver_str, OBJ_PERMANENT, HASH_SIZE, NULL );
+    dir_device     = create_directory( &root_directory->obj, &dir_device_str, OBJ_PERMANENT, HASH_SIZE, NULL );
+    dir_objtype    = create_directory( &root_directory->obj, &dir_objtype_str, OBJ_PERMANENT, HASH_SIZE, NULL );
+    dir_kernel     = create_directory( &root_directory->obj, &dir_kernel_str, OBJ_PERMANENT, HASH_SIZE, NULL );
+    dir_global     = create_directory( &root_directory->obj, &dir_global_str, OBJ_PERMANENT, HASH_SIZE, NULL );
+    dir_nls        = create_directory( &root_directory->obj, &dir_nls_str, OBJ_PERMANENT, HASH_SIZE, NULL );
+
+    /* devices */
+    // named_pipe_device = create_named_pipe_device( &dir_device->obj, &named_pipe_str, OBJ_PERMANENT, NULL );
+    // mailslot_device   = create_mailslot_device( &dir_device->obj, &mailslot_str, OBJ_PERMANENT, NULL );
+    // null_device       = create_unix_device( &dir_device->obj, &null_str, OBJ_PERMANENT, NULL, "/dev/null" );
+    // release_object( create_console_device( &dir_device->obj, &condrv_str, OBJ_PERMANENT, NULL ));
+    // release_object( create_socket_device( &dir_device->obj, &afd_str, OBJ_PERMANENT, NULL ));
+
+    /* sessions */
+    create_session( 0 );
+    create_session( default_session_id );
+
+    /* object types */
+
+    for (i = 0; i < ARRAY_SIZE(types); i++)
+        release_object( create_object_type( &dir_objtype->obj, i, OBJ_PERMANENT, NULL ));
+
+    /* symlinks */
+    release_object( create_obj_symlink( &root_directory->obj, &link_dosdev_str, OBJ_PERMANENT, &dir_global->obj, NULL ));
+    release_object( create_root_symlink( &dir_global->obj, &link_globalroot_str, OBJ_PERMANENT, NULL ));
+    release_object( create_obj_symlink( &dir_global->obj, &link_global_str, OBJ_PERMANENT, &dir_global->obj, NULL ));
+    // release_object( create_obj_symlink( &dir_global->obj, &link_nul_str, OBJ_PERMANENT, null_device, NULL ));
+    // release_object( create_obj_symlink( &dir_global->obj, &link_pipe_str, OBJ_PERMANENT, named_pipe_device, NULL ));
+    // release_object( create_obj_symlink( &dir_global->obj, &link_mailslot_str, OBJ_PERMANENT, mailslot_device, NULL ));
+    release_object( create_symlink( &dir_global->obj, &link_conin_str, OBJ_PERMANENT, &link_currentin_str, NULL ));
+    release_object( create_symlink( &dir_global->obj, &link_conout_str, OBJ_PERMANENT, &link_currentout_str, NULL ));
+    release_object( create_symlink( &dir_global->obj, &link_con_str, OBJ_PERMANENT, &link_console_str, NULL ));
+
+    /* events */
+    for (i = 0; i < ARRAY_SIZE( kernel_events ); i++)
+        release_object( create_event( &dir_kernel->obj, &kernel_events[i], OBJ_PERMANENT, 1, 0, NULL ));
+    release_object( create_keyed_event( &dir_kernel->obj, &keyed_event_crit_sect_str, OBJ_PERMANENT, NULL ));
+
+    /* mappings */
+    // int intl_fd=  
+    // release_object( create_fd_mapping( &dir_nls->obj, &intl_str, intl_fd, OBJ_PERMANENT, NULL ));
+    // release_object( create_user_data_mapping( &dir_kernel->obj, &user_data_str, OBJ_PERMANENT, NULL ));
+    // release_object( intl_fd );
+
     session_mapping = create_session_mapping( &dir_kernel->obj, &session_str, OBJ_PERMANENT, NULL );
     set_session_mapping( session_mapping );
     release_object( session_mapping );
-
-    struct object *atom_table;
 
     atom_table = create_atom_table();
     set_global_atom_table( atom_table );
@@ -556,7 +669,16 @@ void dows_init_directories()
     set_user_atom_table( atom_table );
     release_object( atom_table );
 
+    // release_object( named_pipe_device );
+    // release_object( mailslot_device );
+    // release_object( null_device );
+    release_object( root_directory );
+    release_object( dir_driver );
+    release_object( dir_device );
+    release_object( dir_objtype );
     release_object( dir_kernel );
+    release_object( dir_nls );
+    release_object( dir_global );
 }
 #endif
 

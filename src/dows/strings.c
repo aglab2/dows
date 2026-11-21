@@ -178,14 +178,29 @@ BOOLEAN WINAPI RtlCreateUnicodeStringFromAsciiz(PUNICODE_STRING s, PCSZ src)
     return TRUE;
 }
 
-NTSTATUS WINAPI RtlAnsiStringToUnicodeString(PUNICODE_STRING dst, PCANSI_STRING src, BOOLEAN alloc)
+DWORD WINAPI RtlAnsiStringToUnicodeSize( const STRING *str )
 {
-    (void)alloc;
-    if (src->Length > 0 && src->Buffer) {
-        INT r = MultiByteToWideChar(CP_UTF8, 0, src->Buffer, (INT)src->Length, dst->Buffer, (INT)(dst->MaximumLength / sizeof(WCHAR)));
-        if (r < 0) return STATUS_INVALID_PARAMETER;
-        dst->Length = (UINT16)(r * sizeof(WCHAR));
+    DWORD ret;
+    RtlMultiByteToUnicodeSize( &ret, str->Buffer, str->Length );
+    return ret + sizeof(WCHAR);
+}
+
+NTSTATUS WINAPI RtlAnsiStringToUnicodeString(PUNICODE_STRING uni, PCANSI_STRING ansi, BOOLEAN doalloc)
+{
+    DWORD total = RtlAnsiStringToUnicodeSize( ansi );
+
+    if (total > 0xffff) return STATUS_INVALID_PARAMETER_2;
+    uni->Length = total - sizeof(WCHAR);
+    if (doalloc)
+    {
+        uni->MaximumLength = total;
+        if (!(uni->Buffer = RtlAllocateHeap( GetProcessHeap(), 0, total )))
+            return STATUS_NO_MEMORY;
     }
+    else if (total > uni->MaximumLength) return STATUS_BUFFER_OVERFLOW;
+
+    RtlMultiByteToUnicodeN( uni->Buffer, uni->Length, NULL, ansi->Buffer, ansi->Length );
+    uni->Buffer[uni->Length / sizeof(WCHAR)] = 0;
     return STATUS_SUCCESS;
 }
 
@@ -210,7 +225,7 @@ NTSTATUS WINAPI RtlMultiByteToUnicodeN(LPWSTR u, DWORD umax, LPDWORD ulen, LPCST
 {
     INT r = MultiByteToWideChar(CP_UTF8, 0, mb, (INT)mbytes, u, (INT)umax);
     if (r < 0) return STATUS_INVALID_PARAMETER;
-    *ulen = (DWORD)(r * sizeof(WCHAR));
+    if (ulen) *ulen = (DWORD)(r * sizeof(WCHAR));
     return STATUS_SUCCESS;
 }
 

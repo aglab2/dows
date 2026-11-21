@@ -262,7 +262,7 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
 
     start_dll(dll);
 
-    return NULL;
+    return (HMODULE) dll->id;
 }
 
 HMODULE     WINAPI LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags)

@@ -6572,7 +6572,7 @@ static void update_external_font_keys(void)
     struct external_key *key, *next;
     struct gdi_font_face *face;
     DWORD len, i = 0;
-    WCHAR value[LF_FULLFACESIZE + 12], *tmp, *path;
+    WCHAR value[LF_FULLFACESIZE + 120], *tmp, *path;
     char buffer[2048];
     KEY_VALUE_FULL_INFORMATION *info = (KEY_VALUE_FULL_INFORMATION *)buffer;
     WCHAR *file;

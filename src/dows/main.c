@@ -11,6 +11,7 @@
 
 #include "../server/thread.h"
 #include "wine/server.h"
+#include "unix_private.h"
 
 struct _IStream; typedef struct _IStream IStream;
 typedef IStream *LPSTREAM;
@@ -799,9 +800,23 @@ NTSTATUS WINAPI NtResumeThread(HANDLE ThreadHandle, PULONG SuspendCount)
     abort();
 }
 
-NTSTATUS WINAPI NtAllocateLocallyUniqueId(PLUID Luid)
+NTSTATUS WINAPI NtAllocateLocallyUniqueId(PLUID luid)
 {
-    abort();
+    unsigned int status;
+
+    if (!luid) return STATUS_ACCESS_VIOLATION;
+
+    SERVER_START_REQ( allocate_locally_unique_id )
+    {
+        status = wine_server_call( req );
+        if (!status)
+        {
+            luid->LowPart = reply->luid.low_part;
+            luid->HighPart = reply->luid.high_part;
+        }
+    }
+    SERVER_END_REQ;
+    return status;
 }
 
 NTSTATUS WINAPI NtRaiseException(PEXCEPTION_RECORD ExceptionRecord, PCONTEXT ContextRecord, BOOL FirstChance)
@@ -1127,9 +1142,15 @@ NTSTATUS WINAPI LdrQueryImageFileExecutionOptions(const UNICODE_STRING *key, LPC
     return STATUS_NOT_FOUND;
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtQuerySystemTime(PLARGE_INTEGER)
+NTSYSAPI NTSTATUS  WINAPI NtQuerySystemTime(PLARGE_INTEGER time)
 {
-    abort();
+    {
+        struct timeval now;
+
+        gettimeofday( &now, 0 );
+        time->QuadPart = ticks_from_time_t( now.tv_sec ) + now.tv_usec * 10;
+    }
+    return STATUS_SUCCESS;
 }
 
 const GUID GUID_NULL = { 0x00000000, 0x0000, 0x0000, { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } };

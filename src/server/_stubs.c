@@ -58,15 +58,12 @@ void sigio_callback(void) { abort(); }
 void req_release_kernel_object() { abort(); }
 void do_change_notify( int unix_fd ) { abort(); }
 void get_thread_context() { abort(); }
-void req_query_symlink() { abort(); }
 void req_continue_debug_event() { abort(); }
 void generate_debug_event( struct thread *thread, int code, const void *arg ) { abort(); }
 void init_tracing_mechanism() { abort(); }
 void req_create_timer() { abort(); }
 void req_read_directory_changes() { abort(); }
-void req_open_symlink() { abort(); }
 void req_queue_exception_event() { abort(); }
-void req_create_symlink() { abort(); }
 void req_open_completion() { abort(); }
 struct completion *get_completion_obj( struct process *process, obj_handle_t handle, unsigned int access ) { abort(); }
 void req_get_directory_cache_entry() { abort(); }
@@ -94,7 +91,6 @@ int write_process_memory( struct process *process, client_ptr_t ptr, data_size_t
 
 struct type_descr semaphore_type;
 struct type_descr completion_type;
-struct type_descr symlink_type;
 struct type_descr device_type;
 struct type_descr timer_type;
 struct type_descr debug_obj_type;
