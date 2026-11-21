@@ -43,7 +43,7 @@ INT WINAPI MultiByteToWideChar(UINT codepage, DWORD flags, const char *src, INT 
     size_t n = srclen;
     if (n == (UINT)-1) n = strlen(src);
 
-    if (!dst) return (INT)strlen(src);
+    if (!dst) return (INT)n;
 
     if (dstlen == 0) return 0;
     size_t r = mbstowcs(dst, src, (size_t)dstlen);
@@ -182,17 +182,16 @@ NTSTATUS WINAPI RtlAnsiStringToUnicodeString(PUNICODE_STRING dst, PCANSI_STRING 
 {
     (void)alloc;
     if (src->Length > 0 && src->Buffer) {
-        INT r = MultiByteToWideChar(CP_UTF8, 0, src->Buffer, (INT)src->Length, dst->Buffer, (INT)(dst->MaximumLength / 2));
+        INT r = MultiByteToWideChar(CP_UTF8, 0, src->Buffer, (INT)src->Length, dst->Buffer, (INT)(dst->MaximumLength / sizeof(WCHAR)));
         if (r < 0) return STATUS_INVALID_PARAMETER;
-        dst->Length = (UINT16)(r * 2);
+        dst->Length = (UINT16)(r * sizeof(WCHAR));
     }
     return STATUS_SUCCESS;
 }
 
 NTSTATUS WINAPI RtlUnicodeToMultiByteN(LPSTR mb, DWORD mbmax, LPDWORD mblen, LPCWSTR u, DWORD ubytes)
 {
-    INT wlen = (INT)(ubytes / 2);
-    if (!mb) { *mblen = (DWORD)wlen; return STATUS_SUCCESS; }
+    INT wlen = (INT)(ubytes / sizeof(WCHAR));
     INT r = WideCharToMultiByte(CP_UTF8, 0, u, wlen, mb, (INT)mbmax, NULL, NULL);
     if (r < 0) return STATUS_INVALID_PARAMETER;
     *mblen = (DWORD)r;
@@ -201,7 +200,7 @@ NTSTATUS WINAPI RtlUnicodeToMultiByteN(LPSTR mb, DWORD mbmax, LPDWORD mblen, LPC
 
 NTSTATUS WINAPI RtlUnicodeToMultiByteSize(PULONG bytes, PCWSTR u, DWORD ubytes)
 {
-    INT r = WideCharToMultiByte(CP_UTF8, 0, u, (INT)(ubytes / 2), NULL, 0, NULL, NULL);
+    INT r = WideCharToMultiByte(CP_UTF8, 0, u, (INT)(ubytes / sizeof(WCHAR)), NULL, 0, NULL, NULL);
     if (r < 0) return STATUS_INVALID_PARAMETER;
     *bytes = (ULONG)r;
     return STATUS_SUCCESS;
@@ -211,7 +210,7 @@ NTSTATUS WINAPI RtlMultiByteToUnicodeN(LPWSTR u, DWORD umax, LPDWORD ulen, LPCST
 {
     INT r = MultiByteToWideChar(CP_UTF8, 0, mb, (INT)mbytes, u, (INT)umax);
     if (r < 0) return STATUS_INVALID_PARAMETER;
-    *ulen = (DWORD)r;
+    *ulen = (DWORD)(r * sizeof(WCHAR));
     return STATUS_SUCCESS;
 }
 
@@ -219,7 +218,7 @@ NTSTATUS WINAPI RtlMultiByteToUnicodeSize(DWORD *ulen, LPCSTR mb, DWORD mbytes)
 {
     INT r = MultiByteToWideChar(CP_UTF8, 0, mb, (INT)mbytes, NULL, 0);
     if (r < 0) return STATUS_INVALID_PARAMETER;
-    *ulen = (DWORD)r;
+    *ulen = (DWORD)(r * sizeof(WCHAR));
     return STATUS_SUCCESS;
 }
 
@@ -227,7 +226,7 @@ NTSTATUS WINAPI RtlMultiByteToUnicodeSize(DWORD *ulen, LPCSTR mb, DWORD mbytes)
 
 NTSTATUS WINAPI RtlUnicodeToUTF8N(LPSTR utf8, DWORD utf8max, LPDWORD utf8len, LPCWSTR u, DWORD ubytes)
 {
-    INT wlen = (INT)(ubytes / 2);
+    INT wlen = (INT)(ubytes / sizeof(WCHAR));
     (void)wlen;
     if (!utf8) { *utf8len = 0; return STATUS_SUCCESS; }
     if (utf8max == 0) return STATUS_SUCCESS;
@@ -241,9 +240,9 @@ NTSTATUS WINAPI RtlUTF8ToUnicodeN(WCHAR *u, DWORD umax, DWORD *ulen, const char 
 {
     if (!u) { *ulen = 0; return STATUS_SUCCESS; }
     if (umax == 0) return STATUS_SUCCESS;
-    size_t r = mbstowcs(u, utf8, umax);
+    size_t r = mbstowcs(u, utf8, umax / sizeof(WCHAR));
     if (r == (size_t)-1) return STATUS_INVALID_PARAMETER;
-    *ulen = (DWORD)r;
+    *ulen = (DWORD)r * sizeof(WCHAR);
     return STATUS_SUCCESS;
 }
 
