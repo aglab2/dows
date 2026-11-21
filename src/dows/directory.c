@@ -5,6 +5,8 @@
 #include "ntstatus.h"
 #include "wine/server.h"
 
+#include <stdio.h>
+
 static unsigned int validate_open_object_attributes( const OBJECT_ATTRIBUTES *attr )
 {
     if (!attr || attr->Length != sizeof(*attr)) return STATUS_INVALID_PARAMETER;

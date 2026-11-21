@@ -10,6 +10,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <unistd.h>
+#include <sys/errno.h>
 
 pthread_mutex_t fd_cache_mutex = PTHREAD_MUTEX_INITIALIZER;
 
@@ -214,3 +215,147 @@ NTSTATUS WINAPI NtQueryInformationAtom(RTL_ATOM atom, ATOM_INFORMATION_CLASS cla
     }
     return status;
 }
+
+#if 0
+/***********************************************************************
+ *              wait_select_reply
+ *
+ * Wait for a reply on the waiting pipe of the current thread.
+ */
+static int wait_select_reply( int wait_fd[2], void *cookie )
+{
+    int signaled;
+    struct wake_up_reply reply;
+
+    for (;;)
+    {
+        int ret;
+        ret = read( wait_fd[0], &reply, sizeof(reply) );
+        if (ret == sizeof(reply))
+        {
+            if (!reply.cookie) abort_thread( reply.signaled );  /* thread got killed */
+            if (wine_server_get_ptr(reply.cookie) == cookie) return reply.signaled;
+            /* we stole another reply, wait for the real one */
+            signaled = wait_select_reply( wait_fd, cookie );
+            /* and now put the wrong one back in the pipe */
+            for (;;)
+            {
+                ret = write( wait_fd[1], &reply, sizeof(reply) );
+                if (ret == sizeof(reply)) break;
+                if (ret >= 0) server_protocol_error( "partial wakeup write %d\n", ret );
+                if (errno == EINTR) continue;
+                server_protocol_perror("wakeup write");
+            }
+            return signaled;
+        }
+        if (ret >= 0) server_protocol_error( "partial wakeup read %d\n", ret );
+        if (errno == EINTR) continue;
+        server_protocol_perror("wakeup read");
+    }
+}
+
+/***********************************************************************
+ *              server_select
+ */
+unsigned int server_select( const union select_op *select_op, data_size_t size, UINT flags,
+                            timeout_t abs_timeout, struct context_data *context, struct user_apc *user_apc )
+{
+    unsigned int ret;
+    int cookie;
+    struct thread_data *data = get_thread_data();
+    obj_handle_t apc_handle = 0;
+    BOOL suspend_context = !!context;
+    union apc_result result;
+    sigset_t old_set;
+    int signaled;
+    data_size_t reply_size;
+    struct
+    {
+        union apc_call call;
+        struct context_data context[2];
+    } reply_data;
+
+    memset( &result, 0, sizeof(result) );
+
+    do
+    {
+        // pthread_sigmask( SIG_BLOCK, &server_block_set, &old_set );
+        for (;;)
+        {
+            SERVER_START_REQ( select )
+            {
+                req->flags    = flags;
+                req->cookie   = wine_server_client_ptr( &cookie );
+                req->prev_apc = apc_handle;
+                req->timeout  = abs_timeout;
+                req->size     = size;
+                wine_server_add_data( req, &result, sizeof(result) );
+                wine_server_add_data( req, select_op, size );
+                if (suspend_context)
+                {
+                    data_size_t ctx_size = (context[1].machine ? 2 : 1) * sizeof(*context);
+                    wine_server_add_data( req, context, ctx_size );
+                    suspend_context = FALSE; /* server owns the context now */
+                }
+                wine_server_set_reply( req, &reply_data,
+                                       context ? sizeof(reply_data) : sizeof(reply_data.call) );
+                ret = server_call_unlocked( req );
+                signaled    = reply->signaled;
+                apc_handle  = reply->apc_handle;
+                reply_size  = wine_server_reply_size( reply );
+            }
+            SERVER_END_REQ;
+
+            if (ret != STATUS_KERNEL_APC) break;
+            invoke_system_apc( &reply_data.call, &result, FALSE );
+
+            /* don't signal multiple times */
+            if (size >= sizeof(select_op->signal_and_wait) && select_op->op == SELECT_SIGNAL_AND_WAIT)
+                size = offsetof( union select_op, signal_and_wait.signal );
+        }
+        pthread_sigmask( SIG_SETMASK, &old_set, NULL );
+        if (signaled) break;
+
+        ret = wait_select_reply( data->wait_fd, &cookie );
+    }
+    while (ret == STATUS_USER_APC || ret == STATUS_KERNEL_APC);
+
+    if (ret == STATUS_USER_APC) *user_apc = reply_data.call.user;
+    if (reply_size > sizeof(reply_data.call))
+    {
+        memcpy( context, reply_data.context, reply_size - sizeof(reply_data.call) );
+        context[0].flags &= ~SERVER_CTX_EXEC_SPACE;
+        context[1].flags &= ~SERVER_CTX_EXEC_SPACE;
+    }
+    return ret;
+}
+
+
+/***********************************************************************
+ *              server_wait
+ */
+unsigned int server_wait( const union select_op *select_op, data_size_t size, UINT flags,
+                          const LARGE_INTEGER *timeout )
+{
+    timeout_t abs_timeout = timeout ? timeout->QuadPart : TIMEOUT_INFINITE;
+    unsigned int ret;
+    struct user_apc apc;
+
+    if (abs_timeout < 0)
+    {
+        LARGE_INTEGER now;
+
+        NtQueryPerformanceCounter( &now, NULL );
+        abs_timeout -= now.QuadPart;
+    }
+
+    ret = server_select( select_op, size, flags, abs_timeout, NULL, &apc );
+    if (ret == STATUS_USER_APC) return invoke_user_apc( NULL, &apc, ret );
+
+    /* A test on Windows 2000 shows that Windows always yields during
+       a wait, but a wait that is hit by an event gets a priority
+       boost as well.  This seems to model that behavior the closest.  */
+    if (ret == STATUS_TIMEOUT) NtYieldExecution();
+    return ret;
+}
+#endif

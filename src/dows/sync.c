@@ -41,6 +41,7 @@ WINE_DEFAULT_DEBUG_CHANNEL(sync);
 WINE_DECLARE_DEBUG_CHANNEL(relay);
 
 #define DEFINE_FASTCALL_WRAPPER(...)
+#define inproc_release_mutex(...) STATUS_NOT_IMPLEMENTED
 
 /******************************************************************
  *              RtlRunOnceInitialize (NTDLL.@)
@@ -1594,4 +1595,121 @@ unsigned int alloc_object_attributes( const OBJECT_ATTRIBUTES *attr, struct obje
 
     *ret_len = len;
     return STATUS_SUCCESS;
+}
+
+#if 0
+static NTSTATUS inproc_release_mutex( HANDLE handle, LONG *prev_count )
+{
+    struct inproc_sync stack, *sync;
+    NTSTATUS ret;
+
+    if (inproc_device_fd < 0) return STATUS_NOT_IMPLEMENTED;
+    if ((ret = get_inproc_sync( handle, INPROC_SYNC_MUTEX, 0, &stack, &sync ))) return ret;
+    ret = linux_release_mutex_obj( sync->fd, prev_count );
+    release_inproc_sync( sync );
+    return ret;
+}
+
+static NTSTATUS inproc_wait( DWORD count, const HANDLE *handles, WAIT_TYPE type,
+                             BOOLEAN alertable, const LARGE_INTEGER *timeout )
+{
+    struct inproc_sync *syncs[64], stack[ARRAY_SIZE(syncs)];
+    int objs[ARRAY_SIZE(syncs)], alert_fd = 0;
+    NTSTATUS ret;
+
+    if (inproc_device_fd < 0) return STATUS_NOT_IMPLEMENTED;
+
+    assert( count <= ARRAY_SIZE(syncs) );
+    objs[0] = -1;  /* make gcc happy, otherwise it thinks objs is not initialized */
+    for (int i = 0; i < count; ++i)
+    {
+        if ((ret = get_inproc_sync( handles[i], INPROC_SYNC_UNKNOWN, SYNCHRONIZE, &stack[i], &syncs[i] )))
+        {
+            while (i--) release_inproc_sync( syncs[i] );
+            return ret;
+        }
+        objs[i] = syncs[i]->fd;
+    }
+
+    if (alertable) alert_fd = get_inproc_alert_fd();
+    ret = linux_wait_objs( inproc_device_fd, count, objs, type, alert_fd, timeout );
+
+    while (count--) release_inproc_sync( syncs[count] );
+    return ret;
+}
+#endif
+
+NTSYSAPI NTSTATUS  WINAPI NtCreateMutant(HANDLE *handle, ACCESS_MASK access, const OBJECT_ATTRIBUTES *attr, BOOLEAN owned)
+{
+    unsigned int ret;
+    data_size_t len;
+    struct object_attributes *objattr;
+
+    // TRACE( "access %#x, name %s, owned %u\n", access,
+    //        attr ? debugstr_us(attr->ObjectName) : "(null)", owned );
+
+    *handle = 0;
+    if ((ret = alloc_object_attributes( attr, &objattr, &len ))) return ret;
+
+    SERVER_START_REQ( create_mutex )
+    {
+        req->access  = access;
+        req->owned   = owned;
+        wine_server_add_data( req, objattr, len );
+        ret = wine_server_call( req );
+        *handle = wine_server_ptr_handle( reply->handle );
+    }
+    SERVER_END_REQ;
+
+    free( objattr );
+    return ret;
+}
+
+NTSTATUS WINAPI NtReleaseMutant( HANDLE handle, LONG *prev_count )
+{
+    unsigned int ret;
+
+    TRACE( "handle %p, prev_count %p\n", handle, prev_count );
+
+    if ((ret = inproc_release_mutex( handle, prev_count )) != STATUS_NOT_IMPLEMENTED)
+        return ret;
+
+    SERVER_START_REQ( release_mutex )
+    {
+        req->handle = wine_server_obj_handle( handle );
+        ret = wine_server_call( req );
+        if (prev_count) *prev_count = 1 - reply->prev_count;
+    }
+    SERVER_END_REQ;
+    return ret;
+}
+
+/******************************************************************
+ *		NtWaitForSingleObject (NTDLL.@)
+ */
+NTSTATUS WINAPI NtWaitForSingleObject( HANDLE handle, BOOLEAN alertable, const LARGE_INTEGER *timeout )
+{
+#if 0
+    union select_op select_op;
+    UINT flags = SELECT_INTERRUPTIBLE;
+    unsigned int ret;
+
+    TRACE( "handle %p, alertable %u, timeout %s\n", handle, alertable, debugstr_timeout(timeout) );
+
+    if ((ret = inproc_wait( 1, &handle, WaitAny, alertable, timeout )) != STATUS_NOT_IMPLEMENTED)
+    {
+        TRACE( "-> %#x\n", ret );
+        return ret;
+    }
+
+    abort();
+    if (alertable) flags |= SELECT_ALERTABLE;
+    select_op.wait.op = SELECT_WAIT;
+    select_op.wait.handles[0] = wine_server_obj_handle( handle );
+    ret = server_wait( &select_op, offsetof( union select_op, wait.handles[1] ), flags, timeout );
+    TRACE( "-> %#x\n", ret );
+    return ret;
+#else
+    return 0;
+#endif
 }

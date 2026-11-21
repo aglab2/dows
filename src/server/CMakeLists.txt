@@ -25,7 +25,7 @@ set(SERVER_SOURCES
     #mailslot.c
     #main.c
     mapping.c
-    #mutex.c
+    mutex.c
     #named_pipe.c
     object.c
     process.c

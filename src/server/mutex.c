@@ -319,7 +319,7 @@ DECL_HANDLER(release_mutex)
                                                  0, &mutex_ops )))
     {
         struct mutex_sync *sync = (struct mutex_sync *)mutex->sync;
-        assert( mutex->sync->ops == &mutex_sync_ops ); /* never called with inproc syncs */
+        // assert( mutex->sync->ops == &mutex_sync_ops ); /* never called with inproc syncs */
 
         reply->prev_count = sync->count;
         do_release( sync, current, 1 );

@@ -27,6 +27,7 @@ set(COMMON_SOURCES
     registry_unix.c
     uuid.c
     file.c
+    config.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

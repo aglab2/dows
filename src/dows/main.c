@@ -22,8 +22,6 @@ typedef OLECHAR *LPOLESTR;
 #include <errno.h>
 #include <stdlib.h>
 
-const char *config_dir;
-
 BOOL        WINAPI GlobalUnlock(HGLOBAL hMem)
 {
     abort();
@@ -343,16 +341,6 @@ int __cdecl __stdio_common_vswprintf(unsigned __int64 opts, wchar_t *str, size_t
 }
 
 int __cdecl __stdio_common_vswscanf(unsigned __int64 opts, const wchar_t *str, size_t count, const wchar_t *format, va_list args)
-{
-    abort();
-}
-
-const char *WINAPI ntdll_get_build_dir(void)
-{
-    return config_dir;
-}
-
-const char *WINAPI ntdll_get_data_dir(void)
 {
     abort();
 }
@@ -694,11 +682,6 @@ NTSYSAPI NTSTATUS  WINAPI NtWaitForMultipleObjects(ULONG,const HANDLE*,WAIT_TYPE
     abort();
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtWaitForSingleObject(HANDLE,BOOLEAN,const LARGE_INTEGER*)
-{
-    abort();
-}
-
 NTSTATUS WINAPI NtGetContextThread(HANDLE ThreadHandle, PCONTEXT ThreadContext)
 {
     abort();
@@ -802,16 +785,6 @@ NTSTATUS WINAPI NtUnmapViewOfSection(HANDLE ProcessHandle, PVOID BaseAddress)
 }
 
 NTSTATUS WINAPI NtQueryPerformanceCounter(LARGE_INTEGER *PerformanceCounter, PLARGE_INTEGER PerformanceFrequency)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI NtCreateMutant(HANDLE*,ACCESS_MASK,const OBJECT_ATTRIBUTES*,BOOLEAN)
-{
-    abort();
-}
-
-NTSTATUS WINAPI NtReleaseMutant(HANDLE MutantHandle, PLONG PreviousCount)
 {
     abort();
 }

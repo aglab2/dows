@@ -21,7 +21,6 @@ void set_thread_context() { abort(); }
 const char *server_argv0 = NULL;
 void send_thread_signal() { abort(); }
 void req_socket_send_icmp_id() { abort(); }
-void req_create_mutex() { abort(); }
 void req_set_debug_obj_info() { abort(); }
 void req_read_change() { abort(); }
 void req_create_mailslot() { abort(); }
@@ -33,7 +32,6 @@ void req_set_serial_info() { abort(); }
 void req_delete_device() { abort(); }
 void req_set_irp_result() { abort(); }
 void req_set_mailslot_info() { abort(); }
-void req_release_mutex() { abort(); }
 int is_serial_fd( struct fd *fd ) { abort(); }
 void req_debug_process() { abort(); }
 void req_socket_get_icmp_id() { abort(); }
@@ -67,12 +65,10 @@ void init_tracing_mechanism() { abort(); }
 void req_create_timer() { abort(); }
 void req_read_directory_changes() { abort(); }
 void req_open_symlink() { abort(); }
-void req_query_mutex() { abort(); }
 void req_queue_exception_event() { abort(); }
 void req_create_symlink() { abort(); }
 void req_open_completion() { abort(); }
 struct completion *get_completion_obj( struct process *process, obj_handle_t handle, unsigned int access ) { abort(); }
-void req_open_mutex() { abort(); }
 void req_get_directory_cache_entry() { abort(); }
 void req_wait_debug_event() { abort(); }
 void req_get_timer_info() { abort(); }
@@ -84,7 +80,6 @@ void req_add_completion() { abort(); }
 void req_release_semaphore() { abort(); }
 void req_remove_completion() { abort(); }
 void req_get_serial_info() { abort(); }
-void abandon_mutexes( struct thread *thread ) { abort(); }
 void req_get_udp_endpoints() { abort(); }
 void req_create_semaphore() { abort(); }
 void req_query_semaphore() { abort(); }
@@ -101,6 +96,5 @@ struct type_descr semaphore_type;
 struct type_descr completion_type;
 struct type_descr symlink_type;
 struct type_descr device_type;
-struct type_descr mutex_type;
 struct type_descr timer_type;
 struct type_descr debug_obj_type;
