@@ -570,4 +570,32 @@ NTSTATUS WINAPI LdrGetDllFullName(HMODULE module, PUNICODE_STRING name)
     return status;
 }
 
+DWORD       WINAPI GetModuleFileNameW(HMODULE hm, LPWSTR str, DWORD sz)
+{
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
+    if (!hm)
+    {
+        void *ret_addr = __builtin_return_address(0);
+        Dl_info info;
+        if (!dladdr((void *)ret_addr, &info))
+            abort();
+
+        auto it = g_dlls_path.find(info.dli_fname);
+        if (it == g_dlls_path.end())
+            abort();
+
+        hm = (HMODULE) it->second->id;
+    }
+
+    int id = reinterpret_cast<int>(hm);
+    auto it = g_dlls.find(id);
+    if (it == g_dlls.end())
+        abort();
+
+    auto dll = it->second;
+    mbstowcs((wchar_t*) str, dll->path.c_str(), sz);
+
+    return 0;
+}
+
 }

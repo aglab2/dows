@@ -190,11 +190,6 @@ BOOL        WINAPI GetModuleHandleExW(DWORD,LPCWSTR,HMODULE*)
     abort();
 }
 
-DWORD       WINAPI GetModuleFileNameW(HMODULE,LPWSTR,DWORD)
-{
-    abort();
-}
-
 HANDLE      WINAPI FindFirstFileW(LPCWSTR,LPWIN32_FIND_DATAW)
 {
     abort();
@@ -278,7 +273,7 @@ DWORD       WINAPI GetModuleFileNameA(HMODULE,LPSTR,DWORD)
 
 DWORD WINAPI GetFileVersionInfoSizeW(LPCWSTR,LPDWORD)
 {
-    abort();
+    return 0;
 }
 
 BOOL  WINAPI GetFileVersionInfoW(LPCWSTR,DWORD,DWORD,LPVOID)
