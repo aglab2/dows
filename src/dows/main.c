@@ -125,9 +125,28 @@ DWORD       WINAPI GetFileSize(HANDLE,LPDWORD)
     abort();
 }
 
-INT         WINAPI MulDiv(INT,INT,INT)
+INT WINAPI MulDiv( INT nMultiplicand, INT nMultiplier, INT nDivisor)
 {
-    abort();
+    LONGLONG ret;
+
+    if (!nDivisor) return -1;
+
+    /* We want to deal with a positive divisor to simplify the logic. */
+    if (nDivisor < 0)
+    {
+      nMultiplicand = - nMultiplicand;
+      nDivisor = -nDivisor;
+    }
+
+    /* If the result is positive, we "add" to round. else, we subtract to round. */
+    if ( ( (nMultiplicand <  0) && (nMultiplier <  0) ) ||
+         ( (nMultiplicand >= 0) && (nMultiplier >= 0) ) )
+      ret = (((LONGLONG)nMultiplicand * nMultiplier) + (nDivisor/2)) / nDivisor;
+    else
+      ret = (((LONGLONG)nMultiplicand * nMultiplier) - (nDivisor/2)) / nDivisor;
+
+    if ((ret > 2147483647) || (ret < -2147483647)) return -1;
+    return ret;
 }
 
 BOOL        WINAPI SetCurrentDirectoryW(LPCWSTR lpPathName)
@@ -223,16 +242,6 @@ ULONGLONG   WINAPI GetTickCount64(void)
 }
 
 UINT        WINAPI WinExec(LPCSTR,UINT)
-{
-    abort();
-}
-
-UINT        WINAPI GlobalGetAtomNameA(ATOM,LPSTR,INT)
-{
-    abort();
-}
-
-UINT        WINAPI GlobalGetAtomNameW(ATOM,LPWSTR,INT)
 {
     abort();
 }
@@ -818,11 +827,6 @@ NTSYSAPI NTSTATUS  WINAPI NtCreateUserProcess(HANDLE*,HANDLE*,ACCESS_MASK,ACCESS
 {
     printf("%s\n", __func__);
     return -1;
-}
-
-NTSYSAPI NTSTATUS  WINAPI NtAddAtom(const WCHAR*,ULONG,RTL_ATOM*)
-{
-    abort();
 }
 
 NTSTATUS WINAPI NtDuplicateObject(HANDLE SourceProcessHandle, HANDLE SourceHandle, HANDLE TargetProcessHandle, PHANDLE TargetHandle, ACCESS_MASK DesiredAccess, ULONG HandleAttributes, ULONG Options)

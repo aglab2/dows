@@ -60,7 +60,7 @@ const ResourceData* Resources::find(const ResIdent& type, const ResIdent& name, 
         return nullptr;
 
     auto langIt = it->second.find(lang);
-    if (langIt != it->second.end())
+    if (langIt == it->second.end())
         langIt = it->second.begin();
 
     return &langIt->second;
@@ -146,6 +146,9 @@ static bool load_res(const std::string& path, Resources& resources) {
         /* Extract data payload */
         std::vector<uint8_t> data(buf.data() + offset + header_size,
                                    buf.data() + offset + header_size + res_size);
+
+        if (!res_size)
+            abort();
 
         resources.insert(type_ident, name_ident, language, std::move(data));
 

@@ -6,6 +6,7 @@
 #include <wchar.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <wctype.h>
 
 /* English (US) locale = 0x0409 */
 #define ENGLISH_US_LCID 0x0409
@@ -423,4 +424,57 @@ NTSTATUS WINAPI NtGetNlsSectionPtr(ULONG sectionType, ULONG version, void *secti
     (void)sectionData;
     *sectionPtr = NULL;
     return 0;
+}
+
+/******************************************************************************
+ *	RtlHashUnicodeString   (NTDLL.@)
+ */
+NTSTATUS WINAPI RtlHashUnicodeString( const UNICODE_STRING *string, BOOLEAN case_insensitive,
+                                      ULONG alg, ULONG *hash )
+{
+    unsigned int i;
+
+    if (!string || !hash) return STATUS_INVALID_PARAMETER;
+
+    switch (alg)
+    {
+    case HASH_STRING_ALGORITHM_DEFAULT:
+    case HASH_STRING_ALGORITHM_X65599:
+        break;
+    default:
+        return STATUS_INVALID_PARAMETER;
+    }
+
+    *hash = 0;
+    if (!case_insensitive)
+        for (i = 0; i < string->Length / sizeof(WCHAR); i++)
+            *hash = *hash * 65599 + string->Buffer[i];
+    else
+        for (i = 0; i < string->Length / sizeof(WCHAR); i++)
+            *hash = *hash * 65599 + towupper(string->Buffer[i]);
+
+    return STATUS_SUCCESS;
+}
+
+
+/******************************************************************************
+ *	RtlCompareUnicodeStrings   (NTDLL.@)
+ */
+LONG WINAPI RtlCompareUnicodeStrings( const WCHAR *s1, SIZE_T len1, const WCHAR *s2, SIZE_T len2,
+                                      BOOLEAN case_insensitive )
+{
+    LONG ret = 0;
+    SIZE_T len = min( len1, len2 );
+
+    if (case_insensitive)
+    {
+        while (!ret && len--) ret = towupper( *s1++ ) -
+                                    towupper( *s2++ );
+    }
+    else
+    {
+        while (!ret && len--) ret = *s1++ - *s2++;
+    }
+    if (!ret) ret = len1 - len2;
+    return ret;
 }

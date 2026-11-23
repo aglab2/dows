@@ -29,6 +29,9 @@ set(COMMON_SOURCES
     file.c
     config.c
     setjmp.c
+    atom.c
+    atom_nt.c
+    handletable.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

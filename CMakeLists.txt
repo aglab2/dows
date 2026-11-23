@@ -54,5 +54,6 @@ add_subdirectory(src/imm32)
 add_subdirectory(src/playground)
 add_subdirectory(src/server)
 add_subdirectory(src/winex11.drv)
+add_subdirectory(src/uxtheme)
 
 add_subdirectory(tools/wrc)

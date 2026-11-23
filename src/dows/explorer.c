@@ -1036,8 +1036,9 @@ static void initialize_display_settings( unsigned int width, unsigned int height
             ERR( "Failed to set primary display settings.\n" );
     }
 
-    thread = CreateThread( NULL, 0, display_settings_restorer_thread, NULL, 0, NULL );
-    if (thread) CloseHandle( thread );
+    // TODO: FIXME
+    // thread = CreateThread( NULL, 0, display_settings_restorer_thread, NULL, 0, NULL );
+    // if (thread) CloseHandle( thread );
 }
 
 static void set_desktop_window_title( HWND hwnd, const WCHAR *name )
@@ -1198,8 +1199,9 @@ void manage_desktop( WCHAR *arg )
         SetWindowPos( hwnd, 0, GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
                       GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN),
                       SWP_SHOWWINDOW );
-        thread = CreateThread( NULL, 0, clipboard_thread, NULL, 0, &id );
-        if (thread) CloseHandle( thread );
+        // TODO: FIXME
+        // thread = CreateThread( NULL, 0, clipboard_thread, NULL, 0, &id );
+        // if (thread) CloseHandle( thread );
         SystemParametersInfoW( SPI_SETDESKWALLPAPER, 0, NULL, FALSE );
         ClipCursor( NULL );
         initialize_display_settings( width, height );
@@ -1208,11 +1210,12 @@ void manage_desktop( WCHAR *arg )
         // initialize_systray( using_root, enable_shell, show_systray, no_tray_items );
         // if (!using_root && enable_launchers) initialize_launchers( hwnd );
 
-        if ((shell32 = LoadLibraryW( L"shell32.dll" )) &&
-            (pShellDDEInit = (void *)GetProcAddress( shell32, (LPCSTR)188)))
-        {
-            pShellDDEInit( TRUE );
-        }
+        // TODO: FIXME
+        // if ((shell32 = LoadLibraryW( L"shell32.dll" )) &&
+        //     (pShellDDEInit = (void *)GetProcAddress( shell32, (LPCSTR)188)))
+        // {
+        //     pShellDDEInit( TRUE );
+        // }
     }
 
     /* if we have a command line, execute it */
@@ -1237,6 +1240,8 @@ void manage_desktop( WCHAR *arg )
     /* Ideally we would set the window of an IShellView here, but we never
        actually create one, so the desktop window itself will have to do. */
     set_shell_window( hwnd );
+
+    return;
 
     /* run the desktop message loop */
     if (hwnd)

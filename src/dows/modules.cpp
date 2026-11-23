@@ -40,6 +40,7 @@ struct Dll
     DllMainFn dllMain;
     bool active = false;
     Resources rsrc;
+    void* hndl = NULL;
 
     Dll(int i, std::string p, std::string n, DllMainFn fn)
         : id(i), path(std::move(p)), name(std::move(n)), dllMain(fn) {}
@@ -240,30 +241,53 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
     if (!dll)
     {
         size_t sz = strlen(lpLibFileName);
-        if (0 != strncmp(lpLibFileName, "wine", 4))
+        std::string unixPath;
+        void* hndl;
+        if (0 == strncmp(lpLibFileName, "wine", 4))
+        {
+            const char* loc = strchr(lpLibFileName, '.');
+            if (0 != strcmp(loc, ".drv"))
+            {
+                abort();
+            }
+
+            unixPath = get_dll_dir(g_dlls_name["user32"]->path) + "/lib" + std::string{ lpLibFileName, loc } + ".so";
+
+            std::lock_guard<std::recursive_mutex> lck(g_mutex);
+            hndl = dlopen(unixPath.c_str(), RTLD_LAZY);
+            if (!hndl)
+            {
+                return NULL;
+            }
+        }
+        else if (*lpLibFileName != '\\' && *lpLibFileName != '/')
+        {
+            const char* loc = strchr(lpLibFileName, '.');
+            if (0 != strcmp(loc, ".dll"))
+            {
+                abort();
+            }
+
+            unixPath = get_dll_dir(g_dlls_name["user32"]->path) + "/lib" + std::string{ lpLibFileName, loc } + ".so";
+
+            std::lock_guard<std::recursive_mutex> lck(g_mutex);
+            hndl = dlopen(unixPath.c_str(), RTLD_LAZY);
+            if (!hndl)
+            {
+                return NULL;
+            }
+        }
+        else
         {
             abort();
-        }
-
-        const char* loc = strchr(lpLibFileName, '.');
-        if (0 != strcmp(loc, ".drv"))
-        {
-            abort();
-        }
-
-        std::string path = get_dll_dir(g_dlls_name["user32"]->path) + "/lib" + std::string{ lpLibFileName, loc } + ".so";
-
-        std::lock_guard<std::recursive_mutex> lck(g_mutex);
-        void* hndl = dlopen(path.c_str(), RTLD_LAZY);
-        if (!hndl)
-        {
-            return NULL;
         }
 
         start_dlls(drain_dlls());
-        dll = find_dll_by_path(path);
+        dll = find_dll_by_path(unixPath);
         if (!dll)
             abort();
+
+        dll->hndl = hndl;
     }
 
     start_dll(dll);
@@ -303,20 +327,16 @@ WINBASEAPI BOOL       WINAPI FreeLibrary(HMODULE hModule)
 
 FARPROC     WINAPI GetProcAddress(HMODULE hModule, LPCSTR lpProcName)
 {
-    abort();
-#if 0
     if (!hModule || !lpProcName)
-        return NULL;
+        abort();
 
     int id = reinterpret_cast<int>(hModule);
     auto it = g_dlls.find(id);
     if (it == g_dlls.end())
         return NULL;
 
-    (void) it;
-    (void) lpProcName;
-    return NULL;
-#endif
+    void* fn = dlsym(it->second->hndl, lpProcName);
+    return (FARPROC) fn;
 }
 
 struct ResourceHandle
@@ -438,6 +458,8 @@ HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR name, LPCWSTR type, WORD 
     DWORD lang_dword = lang;
 
     const ResourceData* data = rsrc.find(type_ident, name_ident, lang_dword);
+    if (!data)
+        data = rsrc.find(name_ident, type_ident, lang_dword);
 
     auto* handle = create_resource_handle(data, lang_dword);
     return (HRSRC)handle;

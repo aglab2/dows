@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include <pthread.h>
+#include <unistd.h>
 
 #include "_thread.h"
 #include "handle.h"
@@ -84,6 +85,7 @@ unsigned int CDECL wine_server_call( void* req_ptr )
     current->reply_data = reqv->reply_data;
     current->reply_size = reqv->u.req.request_header.reply_size;
 
+    set_error(0);
     req_handlers[req]( &current->req, &reqv->u.reply );
 
     current->req_data = NULL;
@@ -107,19 +109,72 @@ void *set_reply_data_size( data_size_t size )
     abort();
 }
 
-NTSTATUS CDECL wine_server_handle_to_fd( HANDLE handle, unsigned int access, int *unix_fd, unsigned int *options )
+/***********************************************************************
+ *           wine_server_fd_to_handle
+ */
+NTSTATUS CDECL wine_server_fd_to_handle( int fd, unsigned int access, unsigned int attributes,
+                                         HANDLE *handle )
 {
-    abort();
+    unsigned int ret;
+
+    *handle = 0;
+    wine_server_send_fd( fd );
+
+    SERVER_START_REQ( alloc_file_handle )
+    {
+        req->access     = access;
+        req->attributes = attributes;
+        req->fd         = fd;
+        if (!(ret = wine_server_call( req ))) *handle = wine_server_ptr_handle( reply->handle );
+    }
+    SERVER_END_REQ;
+    return ret;
 }
 
+
+/***********************************************************************
+ *           wine_server_handle_to_fd (NTDLL.@)
+ */
+NTSTATUS CDECL wine_server_handle_to_fd( HANDLE handle, unsigned int access, int *unix_fd,
+                                         unsigned int *options )
+{
+#if 0
+    int needs_close;
+    NTSTATUS ret = server_get_unix_fd( handle, access, unix_fd, &needs_close, NULL, options );
+
+    if (!ret && !needs_close)
+    {
+        if ((*unix_fd = dup(*unix_fd)) == -1) ret = STATUS_TOO_MANY_OPENED_FILES;
+    }
+    return ret;
+#else
+    abort();
+#endif
+}
+
+_Thread_local int g_recvt_fd = -1;
 void CDECL wine_server_send_fd( int fd )
 {
-    abort();
+    if (-1 != g_recvt_fd)
+        abort();
+
+    g_recvt_fd = fd;
 }
 
 void write_reply( struct thread *thread )
 {
     abort();
+}
+
+int receive_fd( struct process *process )
+{
+    if (-1 == g_recvt_fd)
+        abort();
+
+    current->inflight[0].client = g_recvt_fd;
+    current->inflight[0].server = dup(g_recvt_fd);
+    g_recvt_fd = -1;
+    return 0;
 }
 
 static const struct object_attributes empty_attributes;
@@ -209,11 +264,6 @@ int send_client_fd( struct process *process, int fd, obj_handle_t handle )
 {
     g_sent_fd = fd;
     return 0;
-}
-
-int receive_fd( struct process *process )
-{
-    abort();
 }
 
 void read_request( struct thread *thread )
