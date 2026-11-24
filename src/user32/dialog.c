@@ -142,7 +142,7 @@ static const WORD *DIALOG_GetControl32( const WORD *p, DLG_CONTROL_INFO *info,
     else
     {
         info->className = p;
-        p += lstrlenW( info->className ) + 1;
+        p += 2 * (lstrlenW( info->className ) + 1);
     }
 
     if (GET_WORD(p) == 0xffff)  /* Is it an integer id? */
@@ -153,7 +153,7 @@ static const WORD *DIALOG_GetControl32( const WORD *p, DLG_CONTROL_INFO *info,
     else
     {
         info->windowName = p;
-        p += lstrlenW( info->windowName ) + 1;
+        p += 2 * (lstrlenW( info->windowName ) + 1);
     }
 
     TRACE("    %s %s %Id, %d, %d, %d, %d, %08lx, %08lx, %08lx\n",
@@ -357,7 +357,7 @@ static LPCSTR DIALOG_ParseTemplate32( LPCSTR template, DLG_TEMPLATE * result )
     default:
         result->menuName = p;
         TRACE(" MENU %s\n", debugstr_w(result->menuName) );
-        p += lstrlenW( result->menuName ) + 1;
+        p += 2 * (lstrlenW( result->menuName ) + 1);
         break;
     }
 
@@ -377,14 +377,14 @@ static LPCSTR DIALOG_ParseTemplate32( LPCSTR template, DLG_TEMPLATE * result )
     default:
         result->className = p;
         TRACE(" CLASS %s\n", debugstr_w( result->className ));
-        p += lstrlenW( result->className ) + 1;
+        p += 2 * (lstrlenW( result->className ) + 1);
         break;
     }
 
     /* Get the window caption */
 
     result->caption = p;
-    p += lstrlenW( result->caption ) + 1;
+    p += 2 * (lstrlenW( result->caption ) + 1);
     TRACE(" CAPTION %s\n", debugstr_w( result->caption ) );
 
     /* Get the font name */
@@ -419,7 +419,7 @@ static LPCSTR DIALOG_ParseTemplate32( LPCSTR template, DLG_TEMPLATE * result )
                 result->italic = LOBYTE(GET_WORD(p)); p++;
             }
             result->faceName = p;
-            p += lstrlenW( result->faceName ) + 1;
+            p += 2 * (lstrlenW( result->faceName ) + 1);
 
             TRACE(" FONT %d, %s, %d, %s\n",
                   result->pointSize, debugstr_w( result->faceName ),

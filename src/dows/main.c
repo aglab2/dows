@@ -667,17 +667,20 @@ NTSYSAPI NTSTATUS  WINAPI NtDelayExecution(BOOLEAN,const LARGE_INTEGER*)
     abort();
 }
 
+#define TICKS_PER_SEC 10000000
+static timeout_t monotonic_counter(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_BOOTTIME, &ts);
+    return (timeout_t)ts.tv_sec * TICKS_PER_SEC + ts.tv_nsec / 100;
+}
+
 NTSYSAPI ULONG     WINAPI NtGetTickCount(VOID)
 {
-    abort();
+    return monotonic_counter();
 }
 
 NTSYSAPI NTSTATUS  WINAPI NtSetEvent(HANDLE,LONG*)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI NtWaitForMultipleObjects(ULONG,const HANDLE*,WAIT_TYPE,BOOLEAN,const LARGE_INTEGER*)
 {
     abort();
 }
@@ -784,14 +787,17 @@ NTSTATUS WINAPI NtUnmapViewOfSection(HANDLE ProcessHandle, PVOID BaseAddress)
     abort();
 }
 
-NTSTATUS WINAPI NtQueryPerformanceCounter(LARGE_INTEGER *PerformanceCounter, PLARGE_INTEGER PerformanceFrequency)
+NTSTATUS WINAPI NtQueryPerformanceCounter(LARGE_INTEGER *counter, LARGE_INTEGER *frequency)
 {
-    abort();
+    counter->QuadPart = monotonic_counter();
+    if (frequency) frequency->QuadPart = TICKSPERSEC;
+    return STATUS_SUCCESS;
 }
 
 NTSTATUS WINAPI NtYieldExecution(void)
 {
-    abort();
+    return 0;
+    // abort();
 }
 
 NTSTATUS WINAPI NtResumeThread(HANDLE ThreadHandle, PULONG SuspendCount)

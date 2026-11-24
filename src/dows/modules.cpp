@@ -391,7 +391,7 @@ static ResIdent make_name_ident(LPCSTR name)
 static ResourceHandle* create_resource_handle(const ResourceData* data, DWORD lang)
 {
     if (!data)
-        abort();
+        return NULL;
 
     auto* handle = new ResourceHandle();
     handle->data = data;
@@ -415,6 +415,8 @@ HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR name, LPCWSTR type)
     ResIdent name_ident = make_name_ident(name);
 
     const ResourceData* data = rsrc.find(type_ident, name_ident, 0 /*lang*/);
+    if (!data)
+        data = rsrc.find(name_ident, type_ident, 0 /*lang*/);
 
     auto* handle = create_resource_handle(data, 0);
     return (HRSRC)handle;

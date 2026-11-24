@@ -397,7 +397,7 @@ static void dialog2res(name_id_t *name, dialog_t *dlg)
 		if(dlg->title)
 			put_string(dlg->title, TRUE, dlg->lvc.language);
 		else
-			put_word(0);
+			put_dword(0);
 		if(dlg->font)
 		{
 			put_word(dlg->font->size);
@@ -530,7 +530,7 @@ static void menuitem2res(menu_item_t *menitem, language_t lang)
 			put_string(itm->name, TRUE, lang);
 		else
                 {
-			if (win32) put_word(0);
+			if (win32) put_dword(0);
 			else put_byte(0);
 		}
 		if(itm->popup)
@@ -558,7 +558,7 @@ static void menuexitem2res(menu_item_t *menitem, language_t lang)
 		if(itm->name)
 			put_string(itm->name, TRUE, lang);
 		else
-			put_word(0);
+			put_dword(0);
 		align_output(4);
 		if(itm->popup)
 		{
@@ -916,7 +916,7 @@ static void stringtable2res(stringtable_t *stt)
 			else
 			{
 				if (win32)
-					put_word(0);
+					put_dword(0);
 				else
 					put_byte(0);
 			}
