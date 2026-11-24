@@ -1684,12 +1684,43 @@ NTSTATUS WINAPI NtReleaseMutant( HANDLE handle, LONG *prev_count )
     return ret;
 }
 
+static NTSTATUS inproc_wait( DWORD count, const HANDLE *handles, WAIT_TYPE type,
+                             BOOLEAN alertable, const LARGE_INTEGER *timeout )
+{
+#if 0
+    struct inproc_sync *syncs[64], stack[ARRAY_SIZE(syncs)];
+    int objs[ARRAY_SIZE(syncs)], alert_fd = 0;
+    NTSTATUS ret;
+
+    if (inproc_device_fd < 0) return STATUS_NOT_IMPLEMENTED;
+
+    assert( count <= ARRAY_SIZE(syncs) );
+    objs[0] = -1;  /* make gcc happy, otherwise it thinks objs is not initialized */
+    for (int i = 0; i < count; ++i)
+    {
+        if ((ret = get_inproc_sync( handles[i], INPROC_SYNC_UNKNOWN, SYNCHRONIZE, &stack[i], &syncs[i] )))
+        {
+            while (i--) release_inproc_sync( syncs[i] );
+            return ret;
+        }
+        objs[i] = syncs[i]->fd;
+    }
+
+    if (alertable) alert_fd = get_inproc_alert_fd();
+    ret = linux_wait_objs( inproc_device_fd, count, objs, type, alert_fd, timeout );
+
+    while (count--) release_inproc_sync( syncs[count] );
+    return ret;
+#else
+    return STATUS_NOT_IMPLEMENTED;
+#endif
+}
+
 /******************************************************************
  *		NtWaitForSingleObject (NTDLL.@)
  */
 NTSTATUS WINAPI NtWaitForSingleObject( HANDLE handle, BOOLEAN alertable, const LARGE_INTEGER *timeout )
 {
-#if 0
     union select_op select_op;
     UINT flags = SELECT_INTERRUPTIBLE;
     unsigned int ret;
@@ -1702,21 +1733,57 @@ NTSTATUS WINAPI NtWaitForSingleObject( HANDLE handle, BOOLEAN alertable, const L
         return ret;
     }
 
-    abort();
     if (alertable) flags |= SELECT_ALERTABLE;
     select_op.wait.op = SELECT_WAIT;
     select_op.wait.handles[0] = wine_server_obj_handle( handle );
     ret = server_wait( &select_op, offsetof( union select_op, wait.handles[1] ), flags, timeout );
     TRACE( "-> %#x\n", ret );
     return ret;
-#else
-    return 0;
-#endif
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtWaitForMultipleObjects(ULONG,const HANDLE*,WAIT_TYPE,BOOLEAN,const LARGE_INTEGER*)
+static BOOL is_pseudo_handle( HANDLE handle )
 {
-    abort();
+    return ((ULONG)(ULONG_PTR)handle >= 0xfffffffa);
+}
+
+/******************************************************************
+ *		NtWaitForMultipleObjects (NTDLL.@)
+ */
+NTSTATUS WINAPI NtWaitForMultipleObjects( DWORD count, const HANDLE *handles, WAIT_TYPE type,
+                                          BOOLEAN alertable, const LARGE_INTEGER *timeout )
+{
+    union select_op select_op;
+    UINT i, flags = SELECT_INTERRUPTIBLE;
+    unsigned int ret;
+
+    if (!count || count > MAXIMUM_WAIT_OBJECTS) return STATUS_INVALID_PARAMETER_1;
+    if (type != WaitAll && type != WaitAny) FIXME( "Unsupported wait type %u\n", type );
+
+    if (TRACE_ON(sync))
+    {
+        TRACE( "type %u, alertable %u, handles {%p", type, alertable, handles[0] );
+        for (i = 1; i < count; i++) TRACE( ", %p", handles[i] );
+        TRACE( "}, timeout %s\n", debugstr_timeout(timeout) );
+    }
+
+    /* Reject pseudo-handles up front. These are not valid for multi-object waits. */
+    for (i = 0; i < count; i++)
+    {
+        if (is_pseudo_handle( handles[i] )) return STATUS_INVALID_HANDLE;
+    }
+
+    if ((ret = inproc_wait( count, handles, type, alertable, timeout )) != STATUS_NOT_IMPLEMENTED)
+    {
+        TRACE( "-> %#x\n", ret );
+        return ret;
+    }
+
+    if (alertable) flags |= SELECT_ALERTABLE;
+    select_op.wait.op = type == WaitAll ? SELECT_WAIT_ALL : SELECT_WAIT;
+    for (i = 0; i < count; i++) select_op.wait.handles[i] = wine_server_obj_handle( handles[i] );
+    ret = server_wait( &select_op, offsetof( union select_op, wait.handles[count] ), flags, timeout );
+    TRACE( "-> %#x\n", ret );
+    return ret;
 }
 
 static unsigned int is_integral_atom( const WCHAR *atomstr, ULONG len, RTL_ATOM *ret_atom )

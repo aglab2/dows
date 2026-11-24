@@ -216,7 +216,10 @@ NTSTATUS WINAPI NtQueryInformationAtom(RTL_ATOM atom, ATOM_INFORMATION_CLASS cla
     return status;
 }
 
-#if 0
+#define abort_thread(...) abort()
+#define server_protocol_error(...) abort()
+#define server_protocol_perror(...) abort()
+
 /***********************************************************************
  *              wait_select_reply
  *
@@ -224,6 +227,7 @@ NTSTATUS WINAPI NtQueryInformationAtom(RTL_ATOM atom, ATOM_INFORMATION_CLASS cla
  */
 static int wait_select_reply( int wait_fd[2], void *cookie )
 {
+    abort();
     int signaled;
     struct wake_up_reply reply;
 
@@ -254,6 +258,27 @@ static int wait_select_reply( int wait_fd[2], void *cookie )
     }
 }
 
+static unsigned int server_call_unlocked( void *req_ptr )
+{
+    return wine_server_call(req_ptr);
+}
+
+static void invoke_system_apc( const union apc_call *call, union apc_result *result, BOOL self )
+{
+    SIZE_T size, bits;
+    void *addr;
+
+    memset( result, 0, sizeof(*result) );
+
+    switch (call->type)
+    {
+    case APC_NONE:
+        break;
+    default:
+        abort();
+    }
+}
+
 /***********************************************************************
  *              server_select
  */
@@ -262,7 +287,7 @@ unsigned int server_select( const union select_op *select_op, data_size_t size, 
 {
     unsigned int ret;
     int cookie;
-    struct thread_data *data = get_thread_data();
+    // struct thread_data *data = get_thread_data();
     obj_handle_t apc_handle = 0;
     BOOL suspend_context = !!context;
     union apc_result result;
@@ -313,10 +338,11 @@ unsigned int server_select( const union select_op *select_op, data_size_t size, 
             if (size >= sizeof(select_op->signal_and_wait) && select_op->op == SELECT_SIGNAL_AND_WAIT)
                 size = offsetof( union select_op, signal_and_wait.signal );
         }
-        pthread_sigmask( SIG_SETMASK, &old_set, NULL );
+        // pthread_sigmask( SIG_SETMASK, &old_set, NULL );
         if (signaled) break;
 
-        ret = wait_select_reply( data->wait_fd, &cookie );
+        int wait_fd[2] = {};
+        ret = wait_select_reply( wait_fd, &cookie );
     }
     while (ret == STATUS_USER_APC || ret == STATUS_KERNEL_APC);
 
@@ -328,6 +354,11 @@ unsigned int server_select( const union select_op *select_op, data_size_t size, 
         context[1].flags &= ~SERVER_CTX_EXEC_SPACE;
     }
     return ret;
+}
+
+static NTSTATUS invoke_user_apc( CONTEXT *context, const struct user_apc *apc, NTSTATUS status )
+{
+    abort();
 }
 
 
@@ -358,4 +389,3 @@ unsigned int server_wait( const union select_op *select_op, data_size_t size, UI
     if (ret == STATUS_TIMEOUT) NtYieldExecution();
     return ret;
 }
-#endif
