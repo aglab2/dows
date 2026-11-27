@@ -220,6 +220,8 @@ NTSTATUS WINAPI NtQueryInformationAtom(RTL_ATOM atom, ATOM_INFORMATION_CLASS cla
 #define server_protocol_error(...) abort()
 #define server_protocol_perror(...) abort()
 
+extern void dows_server_drain();
+
 /***********************************************************************
  *              wait_select_reply
  *
@@ -227,12 +229,12 @@ NTSTATUS WINAPI NtQueryInformationAtom(RTL_ATOM atom, ATOM_INFORMATION_CLASS cla
  */
 static int wait_select_reply( int wait_fd[2], void *cookie )
 {
-    abort();
     int signaled;
     struct wake_up_reply reply;
 
     for (;;)
     {
+        dows_server_drain();
         int ret;
         ret = read( wait_fd[0], &reply, sizeof(reply) );
         if (ret == sizeof(reply))
@@ -278,6 +280,8 @@ static void invoke_system_apc( const union apc_call *call, union apc_result *res
         abort();
     }
 }
+
+extern int* dows_server_get_wait_fds();
 
 /***********************************************************************
  *              server_select
@@ -341,8 +345,7 @@ unsigned int server_select( const union select_op *select_op, data_size_t size, 
         // pthread_sigmask( SIG_SETMASK, &old_set, NULL );
         if (signaled) break;
 
-        int wait_fd[2] = {};
-        ret = wait_select_reply( wait_fd, &cookie );
+        ret = wait_select_reply( dows_server_get_wait_fds(), &cookie );
     }
     while (ret == STATUS_USER_APC || ret == STATUS_KERNEL_APC);
 

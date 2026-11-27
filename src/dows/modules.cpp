@@ -15,6 +15,8 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
+#include <future>
 
 typedef BOOL WINAPI (*DllMainFn)( HINSTANCE hinst, DWORD reason, LPVOID reserved );
 
@@ -129,11 +131,15 @@ static void start_dlls(std::vector<DllPtr> dlls_to_init)
     }
 }
 
+typedef void (*wakeup_fn)(void*);
+
 extern void init_files();
 extern void dows_server_init();
-extern void manage_desktop( WCHAR *arg );
+extern void manage_desktop( WCHAR *arg, wakeup_fn, void* );
 extern void dows_pid_register(int);
 extern int dows_server_process_create();
+
+static std::thread g_explorer_thread;
 
 extern void dows_dirs_init();
 void dows_init()
@@ -149,7 +155,13 @@ void dows_init()
 
     start_dlls(std::move(dlls));
 
-    manage_desktop( L"" );
+    std::promise<void> promise;
+    g_explorer_thread = std::thread([&]() {
+        manage_desktop( L"", [](void* ctx){
+            reinterpret_cast<std::promise<void>*>(ctx)->set_value();
+        }, &promise );
+    });
+    promise.get_future().wait();
 }
 
 static std::string wide_to_string(const wchar_t* w, size_t len = (size_t)-1)

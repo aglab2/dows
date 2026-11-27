@@ -40,7 +40,8 @@ WINE_DEFAULT_DEBUG_CHANNEL(explorer);
 #define DESKTOP_CLASS_ATOM ((LPCWSTR)MAKEINTATOM(32769))
 #define DESKTOP_ALL_ACCESS 0x01ff
 
-static const WCHAR default_driver[] = L"mac,x11,wayland";
+// static const WCHAR default_driver[] = L"mac,x11,wayland";
+static const WCHAR default_driver[] = L"wayland";
 
 static BOOL using_root = TRUE;
 
@@ -1110,7 +1111,8 @@ static void set_shell_window( HWND hwnd )
 }
 
 /* main desktop management function */
-void manage_desktop( WCHAR *arg )
+typedef void (*wakeup_fn)(void*);
+void manage_desktop( WCHAR *arg, wakeup_fn wakeu, void* ctx )
 {
     HDESK desktop = 0;
     GUID guid;
@@ -1241,7 +1243,7 @@ void manage_desktop( WCHAR *arg )
        actually create one, so the desktop window itself will have to do. */
     set_shell_window( hwnd );
 
-    return;
+    wakeu(ctx);
 
     /* run the desktop message loop */
     if (hwnd)

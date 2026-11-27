@@ -25,7 +25,7 @@ void req_set_debug_obj_info() { abort(); }
 void req_read_change() { abort(); }
 void req_create_mailslot() { abort(); }
 void req_create_named_pipe() { abort(); }
-void init_thread_context() { abort(); }
+void init_thread_context() { }
 void req_create_debug_obj() { abort(); }
 void resume_delayed_debug_events( struct thread *thread ) { abort(); }
 void req_set_serial_info() { abort(); }
@@ -59,7 +59,7 @@ void req_release_kernel_object() { abort(); }
 void do_change_notify( int unix_fd ) { abort(); }
 void get_thread_context() { abort(); }
 void req_continue_debug_event() { abort(); }
-void generate_debug_event( struct thread *thread, int code, const void *arg ) { abort(); }
+void generate_debug_event( struct thread *thread, int code, const void *arg ) { }
 void init_tracing_mechanism() { abort(); }
 void req_create_timer() { abort(); }
 void req_read_directory_changes() { abort(); }

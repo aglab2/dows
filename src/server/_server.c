@@ -283,3 +283,12 @@ void dows_server_init()
     init_threading();
     init_registry();
 }
+
+extern void main_loop_or(int fd);
+extern int* dows_server_get_wait_fds();
+void dows_server_drain()
+{
+    dows_server_lock();
+    main_loop_or(*dows_server_get_wait_fds());
+    dows_server_unlock();
+}

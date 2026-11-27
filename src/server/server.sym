@@ -8,6 +8,8 @@ WINE_1.0 {
     dows_server_get_sent_fd;
     dows_server_get_thread;
     dows_server_process_create;
+    dows_server_get_wait_fds;
+    dows_server_drain;
   local:
     *;
 };

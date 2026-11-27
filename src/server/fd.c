@@ -1016,6 +1016,48 @@ void main_loop(void)
 }
 
 
+void main_loop_or(int fd)
+{
+    int i, ret, timeout;
+
+    set_current_time();
+    server_start_time = current_time;
+
+    main_loop_epoll();
+    /* fall through to normal poll loop */
+
+    while (active_users)
+    {
+        timeout = get_next_timeout( NULL );
+
+        if (!active_users) break;  /* last user removed by a timeout */
+
+        struct pollfd rfd;
+        rfd.fd = fd;
+        rfd.events = POLL_IN;
+
+        ret = poll ( &rfd, 1, 0 );
+        if (ret > 0)
+            break;
+
+        ret = poll( pollfd, nb_users, timeout );
+        set_current_time();
+
+        if (ret > 0)
+        {
+            for (i = 0; i < nb_users; i++)
+            {
+                if (pollfd[i].revents)
+                {
+                    fd_poll_event( poll_users[i], pollfd[i].revents );
+                    if (!--ret) break;
+                }
+            }
+        }
+    }
+}
+
+
 /****************************************************************/
 /* device functions */
 

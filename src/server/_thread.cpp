@@ -1,5 +1,7 @@
 #include "_thread.h"
 
+#include <unistd.h>
+
 extern "C"
 {
 extern struct thread *create_thread( int fd, struct process *process, const struct security_descriptor *sd );
@@ -55,11 +57,15 @@ Thread::~Thread()
     }
 }
 
+extern "C" void server_init_thread();
+
 static thread_local Thread g_thread;
 
 int dows_server_process_create()
 {
-    g_process = create_process( -1, NULL, 0, NULL, NULL, NULL, 0, NULL );
+    int fds[2];
+    pipe(fds);
+    g_process = create_process( *fds, NULL, 0, NULL, NULL, NULL, 0, NULL );
     return get_process_id_ex(g_process);
 }
 
@@ -74,6 +80,8 @@ struct thread* dows_server_get_thread()
     g_thread.init(g_process);
     struct thread* thr = g_thread.get();
     dows_server_unlock();
+
+    server_init_thread();
 
     return thr;
 }

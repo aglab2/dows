@@ -523,7 +523,7 @@ struct thread *create_thread( int fd, struct process *process, const struct secu
             close( request_pipe[1] );
             return NULL;
         }
-        close( request_pipe[1] );
+        // close( request_pipe[1] );
         fd = request_pipe[0];
     }
 
@@ -1727,11 +1727,13 @@ done:
 
 static int init_thread( struct thread *thread, int reply_fd, int wait_fd )
 {
+#if 0
     if ((reply_fd = thread_get_inflight_fd( thread, reply_fd )) == -1)
     {
         set_error( STATUS_TOO_MANY_OPENED_FILES );
         return 0;
     }
+#endif
     if ((wait_fd = thread_get_inflight_fd( thread, wait_fd )) == -1)
     {
         set_error( STATUS_TOO_MANY_OPENED_FILES );
@@ -1744,14 +1746,18 @@ static int init_thread( struct thread *thread, int reply_fd, int wait_fd )
         goto error;
     }
 
+#if 0
     if (fcntl( reply_fd, F_SETFL, O_NONBLOCK ) == -1) goto error;
 
     thread->reply_fd = create_anonymous_fd( &thread_fd_ops, reply_fd, &thread->obj, 0 );
+#endif
     thread->wait_fd  = create_anonymous_fd( &thread_fd_ops, wait_fd, &thread->obj, 0 );
-    return thread->reply_fd && thread->wait_fd;
+    return !!thread->wait_fd; // thread->reply_fd && 
 
  error:
+#if 0
     if (reply_fd != -1) close( reply_fd );
+#endif
     if (wait_fd != -1) close( wait_fd );
     return 0;
 }
@@ -1797,15 +1803,17 @@ DECL_HANDLER(init_thread)
 {
     if (!init_thread( current, req->reply_fd, req->wait_fd )) return;
 
+#if 0
     if (!is_valid_address(req->teb))
     {
         set_error( STATUS_INVALID_PARAMETER );
         return;
     }
+#endif
 
     current->unix_pid = current->process->unix_pid;
     current->unix_tid = req->unix_tid;
-    current->teb      = req->teb;
+    // current->teb      = req->teb;
     current->entry_point = req->entry;
 
     init_thread_context( current );
