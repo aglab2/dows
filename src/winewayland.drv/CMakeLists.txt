@@ -2,13 +2,14 @@ cmake_minimum_required(VERSION 3.24)
 project(winewayland LANGUAGES C)
 
 find_package(Threads REQUIRED)
+find_package(PkgConfig REQUIRED)
 #find_package(PNG REQUIRED)
 
-#find_package(Wayland REQUIRED Client)
-#find_package(Wayland-Client REQUIRED)
-
+pkg_check_modules(WAYLAND REQUIRED wayland-client>=1.15)
 find_path(WAYLAND_EGL_INCLUDE_DIR wayland-egl.h)
 find_library(WAYLAND_EGL_LIBRARY wayland-egl)
+find_path(WAYLAND_CURSOR_INCLUDE_DIR wayland-cursor.h)
+find_library(WAYLAND_CURSOR_LIBRARY wayland-cursor)
 
 find_package(OpenGL REQUIRED)
 
@@ -48,7 +49,7 @@ set(COMMON_SOURCES
     xdg-toplevel-icon-v1.c
 )
 
-add_library(winewayland SHARED ${COMMON_SOURCES} ${PROTOCOL_SOURCES})
+add_library(winewayland SHARED ${COMMON_SOURCES})
 set_target_properties(winewayland PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )
@@ -56,8 +57,7 @@ set_target_properties(winewayland PROPERTIES
 target_include_directories(winewayland PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_BINARY_DIR}
-    ${Wayland_INCLUDE_DIRS}
-    ${Wayland-Client_INCLUDE_DIRS}
+    ${WAYLAND_INCLUDE_DIRS}
     ${XKBCOMMON_INCLUDE_DIR}
     #${XKBREGISTRY_INCLUDE_DIR}
 )
@@ -66,17 +66,12 @@ if(WAYLAND_EGL_INCLUDE_DIR)
     target_include_directories(winewayland PRIVATE ${WAYLAND_EGL_INCLUDE_DIR})
 endif()
 
-if(WAYLAND_CURSOR_INCLUDE_DIR)
-    target_include_directories(winewayland PRIVATE ${WAYLAND_CURSOR_INCLUDE_DIR})
-endif()
-
 #target_compile_definitions(winewayland PRIVATE
 #    -D_WINEX11DRV_
 #)
 
 set(WAYLAND_LIBS
-    ${Wayland_LIBRARIES}
-    ${Wayland-Client_LIBRARIES}
+    ${WAYLAND_LIBRARIES}
     ${XKBCOMMON_LIBRARY}
     Threads::Threads
     ${CMAKE_DL_LIBS}

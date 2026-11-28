@@ -12,6 +12,8 @@
 #include <unistd.h>
 #include <sys/errno.h>
 
+#include "kernel_private.h"
+
 pthread_mutex_t fd_cache_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 #define server_enter_uninterrupted_section(...)
@@ -388,4 +390,19 @@ unsigned int server_wait( const union select_op *select_op, data_size_t size, UI
        boost as well.  This seems to model that behavior the closest.  */
     if (ret == STATUS_TIMEOUT) NtYieldExecution();
     return ret;
+}
+
+/*********************************************************************
+ *           CloseHandle   (kernelbase.@)
+ */
+BOOL WINAPI DECLSPEC_HOTPATCH CloseHandle( HANDLE handle )
+{
+    // if (handle == (HANDLE)STD_INPUT_HANDLE)
+    //     handle = InterlockedExchangePointer( &NtCurrentTeb()->Peb->ProcessParameters->hStdInput, 0 );
+    // else if (handle == (HANDLE)STD_OUTPUT_HANDLE)
+    //     handle = InterlockedExchangePointer( &NtCurrentTeb()->Peb->ProcessParameters->hStdOutput, 0 );
+    // else if (handle == (HANDLE)STD_ERROR_HANDLE)
+    //     handle = InterlockedExchangePointer( &NtCurrentTeb()->Peb->ProcessParameters->hStdError, 0 );
+
+    return set_ntstatus( NtClose( handle ));
 }

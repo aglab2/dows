@@ -53,13 +53,6 @@ HGLOBAL     WINAPI GlobalReAlloc(HGLOBAL hMem, SIZE_T dwBytes, UINT flag)
     abort();
 }
 
-BOOL        WINAPI CloseHandle(HANDLE)
-{
-    abort();
-}
-
-
-
 HANDLE      WINAPI OpenProcess(DWORD,BOOL,DWORD)
 {
     abort();

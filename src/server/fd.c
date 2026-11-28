@@ -642,6 +642,8 @@ static inline void main_loop_epoll(void)
             uint32_t unique_id = events[i].data.u64 >> 32;
             if (unique_ids[user] == unique_id)
                 pollfd[user].revents = events[i].events;
+            else
+                abort();
         }
 
         /* read events from the pollfd array, as set_fd_events may modify them */
@@ -651,6 +653,8 @@ static inline void main_loop_epoll(void)
             uint32_t unique_id = events[i].data.u64 >> 32;
             if (unique_ids[user] == unique_id && pollfd[user].revents)
                 fd_poll_event( poll_users[user], pollfd[user].revents );
+            else
+                abort();
         }
     }
 
@@ -1706,6 +1710,15 @@ void set_fd_events( struct fd *fd, int events )
     int user = fd->poll_index;
     assert( poll_users[user] == fd );
 
+    if (events == -1)  /* stop waiting on this fd completely */
+    {
+        unique_ids[user] = 0;
+    }
+    else
+    {
+        unique_ids[user] = ++next_unique_id;
+    }
+
     set_fd_epoll_events( fd, user, events );
 
     if (events == -1)  /* stop waiting on this fd completely */
@@ -1713,13 +1726,11 @@ void set_fd_events( struct fd *fd, int events )
         pollfd[user].fd = -1;
         pollfd[user].events = POLLERR;
         pollfd[user].revents = 0;
-        unique_ids[user] = 0;
     }
     else
     {
         pollfd[user].fd = fd->unix_fd;
         pollfd[user].events = events;
-        unique_ids[user] = ++next_unique_id;
     }
 }
 
