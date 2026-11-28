@@ -7,6 +7,7 @@
 #include <winspool.h>
 #include <wingdi.h>
 #include <wchar.h>
+#include <wctype.h>
 #include <ntstatus.h>
 
 #include "../server/thread.h"
@@ -1667,9 +1668,10 @@ unsigned int virtual_locked_server_call( void *req_ptr )
     abort();
 }
 
-extern wchar_t *wcsupr( wchar_t *str )
+wchar_t *wcsupr( wchar_t *str )
 {
-    abort();
+    for (wchar_t *p = str; *p; p++) *p = towupper(*p);
+    return str;
 }
 
 NTSTATUS serial_DeviceIoControl( HANDLE device, HANDLE event, PIO_APC_ROUTINE apc, void *apc_user,
