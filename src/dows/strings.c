@@ -19,16 +19,8 @@ INT WINAPI WideCharToMultiByte(UINT codepage, DWORD flags, LPCWSTR src, INT srcl
                                LPSTR dst, INT dstlen, LPCSTR defchar, BOOL *used)
 {
     if (codepage != CP_UTF8 && codepage != CP_ACP) abort();
-    if (!src) return 0;
-    (void)flags; (void)defchar; (void)used;
 
-    size_t n = srclen;
-    if (n == (UINT)-1) n = wcslen(src);
-
-    if (!dst) return (INT)wcstombs(NULL, src, 0);
-
-    if (dstlen == 0) return 0;
-    size_t r = wcstombs(dst, src, (size_t)dstlen);
+    size_t r = wcsnrtombs(dst, &src, dstlen, srclen, NULL);
     if (r == (size_t)-1) return 0;
     return (INT)r;
 }
@@ -37,32 +29,20 @@ INT WINAPI MultiByteToWideChar(UINT codepage, DWORD flags, const char *src, INT 
                                WCHAR *dst, INT dstlen)
 {
     if (codepage != CP_UTF8 && codepage != CP_ACP) abort();
-    if (!src) return 0;
-    (void)flags;
 
-    size_t n = srclen;
-    if (n == (UINT)-1) n = strlen(src);
-
-    if (!dst) return (INT)n;
-
-    if (dstlen == 0) return 0;
-    size_t r = mbstowcs(dst, src, (size_t)dstlen);
+    size_t r = mbsnrtowcs(dst, &src, dstlen, srclen, NULL);
     if (r == (size_t)-1) return 0;
     return (INT)r;
 }
 
 DWORD ntdll_umbstowcs( const char *src, DWORD srclen, WCHAR *dst, DWORD dstlen )
 {
-    if (!dst || !dstlen) return FALSE;
-    size_t r = mbstowcs( dst, src, dstlen );
-    return r;
+    return mbsnrtowcs( dst, &src, dstlen, srclen, NULL );
 }
 
 int ntdll_wcstoumbs( const WCHAR *src, DWORD srclen, char *dst, DWORD dstlen, BOOL strict )
 {
-    if (!dst || !dstlen) return FALSE;
-    size_t r = wcstombs( dst, src, dstlen );
-    return r;
+    return wcsnrtombs( dst, &src, dstlen, srclen, NULL );
 }
 
 /* ========== DBCS ========== */
@@ -106,7 +86,6 @@ INT WINAPI CompareStringW(LCID Locale, DWORD dwFlags, LPCWSTR a, INT c1, LPCWSTR
 
 INT WINAPI CompareStringOrdinal(LPCWSTR a, int c1, LPCWSTR b, int c2, BOOL bCaseSensitive)
 {
-    (void)bCaseSensitive;
     if (c1 == -1) c1 = (INT)wcslen(a);
     if (c2 == -1) c2 = (INT)wcslen(b);
     if (!bCaseSensitive) {
@@ -246,11 +225,7 @@ NTSTATUS WINAPI RtlMultiByteToUnicodeSize(DWORD *ulen, LPCSTR mb, DWORD mbytes)
 
 NTSTATUS WINAPI RtlUnicodeToUTF8N(LPSTR utf8, DWORD utf8max, LPDWORD utf8len, LPCWSTR u, DWORD ubytes)
 {
-    INT wlen = (INT)(ubytes / sizeof(WCHAR));
-    (void)wlen;
-    if (!utf8) { *utf8len = 0; return STATUS_SUCCESS; }
-    if (utf8max == 0) return STATUS_SUCCESS;
-    size_t r = wcstombs(utf8, u, utf8max);
+    size_t r = wcsnrtombs(utf8, &u, utf8max, ubytes / sizeof(WCHAR), NULL);
     if (r == (size_t)-1) return STATUS_INVALID_PARAMETER;
     *utf8len = (DWORD)r;
     return STATUS_SUCCESS;
@@ -258,9 +233,7 @@ NTSTATUS WINAPI RtlUnicodeToUTF8N(LPSTR utf8, DWORD utf8max, LPDWORD utf8len, LP
 
 NTSTATUS WINAPI RtlUTF8ToUnicodeN(WCHAR *u, DWORD umax, DWORD *ulen, const char *utf8, DWORD utf8bytes)
 {
-    if (!u) { *ulen = 0; return STATUS_SUCCESS; }
-    if (umax == 0) return STATUS_SUCCESS;
-    size_t r = mbstowcs(u, utf8, umax / sizeof(WCHAR));
+    size_t r = mbsnrtowcs(u, &utf8, umax / sizeof(WCHAR), utf8bytes, NULL);
     if (r == (size_t)-1) return STATUS_INVALID_PARAMETER;
     *ulen = (DWORD)r * sizeof(WCHAR);
     return STATUS_SUCCESS;

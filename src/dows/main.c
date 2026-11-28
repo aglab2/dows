@@ -45,7 +45,13 @@ SIZE_T      WINAPI GlobalSize(HGLOBAL hMem)
 
 HGLOBAL     WINAPI GlobalAlloc(UINT flag,SIZE_T dwBytes)
 {
-    abort();
+    void* buf = malloc(dwBytes);
+    if (flag & GMEM_ZEROINIT)
+    {
+        memset(buf, 0, dwBytes);
+    }
+
+    return (HGLOBAL) buf;
 }
 
 HGLOBAL     WINAPI GlobalReAlloc(HGLOBAL hMem, SIZE_T dwBytes, UINT flag)
