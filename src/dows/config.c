@@ -6,10 +6,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <wchar.h>
 
 #include <sys/errno.h>
 #include <sys/fcntl.h>
 #include <sys/stat.h>
+#include <dirent.h>
 
 #define fatal_perror(...) do{}while(0)
 #define fatal_error(...) do{}while(0)
@@ -155,4 +157,116 @@ const WCHAR *ntdll_get_build_dir(void)
 const WCHAR *WINAPI ntdll_get_data_dir(void)
 {
     return nt_build_dir;
+}
+
+void install_fonts(void)
+{
+    char fonts_dir[MAX_PATH];
+    snprintf(fonts_dir, sizeof(fonts_dir), "%s/drive_c/windows/fonts", config_dir);
+    
+    struct stat st;
+    if (stat(fonts_dir, &st) == 0 && S_ISDIR(st.st_mode))
+    {
+        /* Check if there are any .ttf files */
+        DIR *dir = opendir(fonts_dir);
+        if (dir)
+        {
+            struct dirent *entry;
+            BOOL has_fonts = FALSE;
+            while ((entry = readdir(dir)) != NULL)
+            {
+                const char *name = entry->d_name;
+                size_t len = strlen(name);
+                if (len > 4 && strcmp(name + len - 4, ".ttf") == 0)
+                {
+                    has_fonts = TRUE;
+                    break;
+                }
+            }
+            closedir(dir);
+            if (has_fonts)
+            {
+                return;
+            }
+        }
+    }
+    
+    /* Get build dir path - this is where Fonts/ is copied to at build time */
+    const char *build_dir = get_bindir(NULL);
+    if (!build_dir)
+    {
+        fprintf(stderr, "dows: warning: cannot get build dir, skipping font install\n");
+        return;
+    }
+
+    /* Source path: build_dir/Fonts/ */
+    char src_fonts_dir[MAX_PATH];
+    snprintf(src_fonts_dir, sizeof(src_fonts_dir), "%s/Fonts", build_dir);
+    
+    /* Check if source exists */
+    if (stat(src_fonts_dir, &st) != 0 || !S_ISDIR(st.st_mode))
+    {
+        fprintf(stderr, "dows: warning: Fonts directory not found at %s, skipping font install\n", src_fonts_dir);
+        return;
+    }
+    
+    /* Create target directories */
+    char windir[MAX_PATH];
+    snprintf(windir, sizeof(windir), "%s/drive_c/windows", config_dir);
+    mkdir(windir, 0755);
+    mkdir(fonts_dir, 0755);
+    
+    /* Copy font files */
+    DIR *src = opendir(src_fonts_dir);
+    if (!src)
+    {
+        fprintf(stderr, "dows: warning: cannot open Fonts directory, skipping font install\n");
+        return;
+    }
+    
+    int copied = 0;
+    struct dirent *entry;
+    while ((entry = readdir(src)) != NULL)
+    {
+        const char *name = entry->d_name;
+        size_t len = strlen(name);
+        
+        /* Only copy .ttf files */
+        if (len <= 4 || strcmp(name + len - 4, ".ttf") != 0)
+            continue;
+        
+        char src_path[MAX_PATH], dst_path[MAX_PATH];
+        snprintf(src_path, sizeof(src_path), "%s/%s", src_fonts_dir, name);
+        snprintf(dst_path, sizeof(dst_path), "%s/%s", fonts_dir, name);
+        
+        /* Copy the file */
+        FILE *in = fopen(src_path, "rb");
+        if (!in) continue;
+        
+        FILE *out = fopen(dst_path, "wb");
+        if (!out)
+        {
+            fclose(in);
+            continue;
+        }
+        
+        char buf[8192];
+        size_t n;
+        while ((n = fread(buf, 1, sizeof(buf), in)) > 0)
+            fwrite(buf, 1, n, out);
+        
+        fclose(in);
+        fclose(out);
+        copied++;
+    }
+    closedir(src);
+    
+    if (copied > 0)
+    {
+        fprintf(stderr, "dows: installed %d fonts to %s\n", copied, fonts_dir);
+    }
+    else
+    {
+        fprintf(stderr, "dows: no font files found to install\n");
+    }
 }

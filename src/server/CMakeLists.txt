@@ -6,7 +6,7 @@ set(SERVER_SOURCES
     _stubs.c
     async.c
     atom.c
-    #change.c
+    change.c
     class.c
     clipboard.c
     #completion.c

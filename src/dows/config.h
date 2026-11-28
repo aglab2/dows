@@ -13,3 +13,4 @@
 
 extern wchar_t *wcsupr( wchar_t *str );
 extern const char *config_dir;
+extern void install_fonts(void);

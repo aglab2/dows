@@ -142,9 +142,11 @@ extern int dows_server_process_create();
 static std::thread g_explorer_thread;
 
 extern void dows_dirs_init();
+extern void install_fonts();
 void dows_init()
 {
     dows_dirs_init();
+    install_fonts();
     dows_server_init();
     int pid = dows_server_process_create();
     dows_pid_register(pid);

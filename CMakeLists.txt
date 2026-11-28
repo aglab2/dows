@@ -57,4 +57,7 @@ add_subdirectory(src/winex11.drv)
 add_subdirectory(src/winewayland.drv)
 add_subdirectory(src/uxtheme)
 
+# Copy Fonts directory to build directory for runtime font access
+file(COPY Fonts DESTINATION .)
+
 add_subdirectory(tools/wrc)

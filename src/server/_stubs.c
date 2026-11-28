@@ -13,7 +13,6 @@ void req_create_device() { abort(); }
 void req_open_semaphore() { abort(); }
 void req_create_device_manager() { abort(); }
 void add_completion( struct completion *completion, apc_param_t ckey, apc_param_t cvalue, unsigned int status, apc_param_t information ) { abort(); }
-struct object *create_dir_obj( struct fd *fd, unsigned int access, mode_t mode ) { abort(); }
 void trace_request() { abort(); }
 void req_get_next_console_request() { abort(); }
 void sigchld_callback() { abort(); }
@@ -22,7 +21,6 @@ const char *server_argv0 = NULL;
 void send_thread_signal() { abort(); }
 void req_socket_send_icmp_id() { abort(); }
 void req_set_debug_obj_info() { abort(); }
-void req_read_change() { abort(); }
 void req_create_mailslot() { abort(); }
 void req_create_named_pipe() { abort(); }
 void init_thread_context() { }
@@ -39,7 +37,6 @@ void req_socket_get_events() { abort(); }
 void req_get_next_device_request() { abort(); }
 void req_get_exception_status() { abort(); }
 void req_get_kernel_object_handle() { abort(); }
-struct dir *get_dir_obj( struct process *process, obj_handle_t handle, unsigned int access ) { abort(); }
 
 void free_kernel_objects( struct object *obj ) {}
 
@@ -54,19 +51,15 @@ void req_set_timer() { abort(); }
 void req_open_timer() { abort(); }
 void req_query_completion() { abort(); }
 void req_get_thread_completion() { abort(); }
-void sigio_callback(void) { abort(); }
 void req_release_kernel_object() { abort(); }
-void do_change_notify( int unix_fd ) { abort(); }
 void get_thread_context() { abort(); }
 void req_continue_debug_event() { abort(); }
 void generate_debug_event( struct thread *thread, int code, const void *arg ) { }
 void init_tracing_mechanism() { abort(); }
 void req_create_timer() { abort(); }
-void req_read_directory_changes() { abort(); }
 void req_queue_exception_event() { abort(); }
 void req_open_completion() { abort(); }
 struct completion *get_completion_obj( struct process *process, obj_handle_t handle, unsigned int access ) { abort(); }
-void req_get_directory_cache_entry() { abort(); }
 void req_wait_debug_event() { abort(); }
 void req_get_timer_info() { abort(); }
 struct list *no_kernel_obj_list( struct object *obj ) { abort(); }
