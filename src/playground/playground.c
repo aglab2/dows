@@ -5,6 +5,6 @@ extern void dows_init();
 int main(void) {
     dows_init();
 
-    MessageBoxA(NULL, "Asdcscsdc", "Bdcscavfv", MB_OK);
+    MessageBoxA(NULL, "This a test message that I am expecting to show up!", "Title", MB_OK);
     return 0;
 }

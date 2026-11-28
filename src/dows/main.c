@@ -30,12 +30,12 @@ BOOL        WINAPI GlobalUnlock(HGLOBAL hMem)
 
 HGLOBAL     WINAPI GlobalFree(HGLOBAL hMem)
 {
-    abort();
+    free((void*) hMem);
 }
 
 LPVOID      WINAPI GlobalLock(HGLOBAL hMem)
 {
-    abort();
+    return (LPVOID) hMem;
 }
 
 SIZE_T      WINAPI GlobalSize(HGLOBAL hMem)

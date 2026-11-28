@@ -4,6 +4,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include <wchar.h>
 #include <wctype.h>
@@ -20,7 +21,7 @@ INT WINAPI WideCharToMultiByte(UINT codepage, DWORD flags, LPCWSTR src, INT srcl
 {
     if (codepage != CP_UTF8 && codepage != CP_ACP) abort();
 
-    size_t r = wcsnrtombs(dst, &src, dstlen, srclen, NULL);
+    size_t r = wcsnrtombs(dst, &src, dst ? (size_t)dstlen : SIZE_MAX, srclen, NULL);
     if (r == (size_t)-1) return 0;
     return (INT)r;
 }
@@ -30,19 +31,19 @@ INT WINAPI MultiByteToWideChar(UINT codepage, DWORD flags, const char *src, INT 
 {
     if (codepage != CP_UTF8 && codepage != CP_ACP) abort();
 
-    size_t r = mbsnrtowcs(dst, &src, dstlen, srclen, NULL);
+    size_t r = mbsnrtowcs(dst, &src, dst ? (size_t)dstlen : SIZE_MAX, srclen, NULL);
     if (r == (size_t)-1) return 0;
     return (INT)r;
 }
 
 DWORD ntdll_umbstowcs( const char *src, DWORD srclen, WCHAR *dst, DWORD dstlen )
 {
-    return mbsnrtowcs( dst, &src, dstlen, srclen, NULL );
+    return mbsnrtowcs( dst, &src, dst ? dstlen : SIZE_MAX, srclen, NULL );
 }
 
 int ntdll_wcstoumbs( const WCHAR *src, DWORD srclen, char *dst, DWORD dstlen, BOOL strict )
 {
-    return wcsnrtombs( dst, &src, dstlen, srclen, NULL );
+    return wcsnrtombs( dst, &src, dst ? dstlen : SIZE_MAX, srclen, NULL );
 }
 
 /* ========== DBCS ========== */
@@ -225,7 +226,7 @@ NTSTATUS WINAPI RtlMultiByteToUnicodeSize(DWORD *ulen, LPCSTR mb, DWORD mbytes)
 
 NTSTATUS WINAPI RtlUnicodeToUTF8N(LPSTR utf8, DWORD utf8max, LPDWORD utf8len, LPCWSTR u, DWORD ubytes)
 {
-    size_t r = wcsnrtombs(utf8, &u, utf8max, ubytes / sizeof(WCHAR), NULL);
+    size_t r = wcsnrtombs(utf8, &u, utf8 ? utf8max : SIZE_MAX, ubytes / sizeof(WCHAR), NULL);
     if (r == (size_t)-1) return STATUS_INVALID_PARAMETER;
     *utf8len = (DWORD)r;
     return STATUS_SUCCESS;
@@ -233,7 +234,7 @@ NTSTATUS WINAPI RtlUnicodeToUTF8N(LPSTR utf8, DWORD utf8max, LPDWORD utf8len, LP
 
 NTSTATUS WINAPI RtlUTF8ToUnicodeN(WCHAR *u, DWORD umax, DWORD *ulen, const char *utf8, DWORD utf8bytes)
 {
-    size_t r = mbsnrtowcs(u, &utf8, umax / sizeof(WCHAR), utf8bytes, NULL);
+    size_t r = mbsnrtowcs(u, &utf8, u ? (umax / sizeof(WCHAR)) : SIZE_MAX, utf8bytes, NULL);
     if (r == (size_t)-1) return STATUS_INVALID_PARAMETER;
     *ulen = (DWORD)r * sizeof(WCHAR);
     return STATUS_SUCCESS;
