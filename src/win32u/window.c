@@ -3142,6 +3142,9 @@ NTSTATUS WINAPI NtUserBuildHwndList( HDESK desktop, HWND hwnd, BOOL children, BO
                                      ULONG thread_id, ULONG count, HWND *buffer, ULONG *size )
 {
     user_handle_t *list = (user_handle_t *)buffer;
+    for (int i = 0; i < count; i++)
+        list[i] = 0;
+
     int i;
     NTSTATUS status;
 

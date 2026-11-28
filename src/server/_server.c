@@ -82,31 +82,37 @@ unsigned int CDECL wine_server_call( void* req_ptr )
     /* Initialize thread state for request handler access */
     current->req = reqv->u.req;
     current->req_data = combined_data;
-    current->reply_data = reqv->reply_data;
-    current->reply_size = reqv->u.req.request_header.reply_size;
+    current->reply_data = NULL;
+    current->reply_size = 0;
 
     set_error(0);
     req_handlers[req]( &current->req, &reqv->u.reply );
+
+    reqv->u.reply.reply_header.error = current->error;
+    reqv->u.reply.reply_header.reply_size = current->reply_size;
 
     current->req_data = NULL;
     if (combined_data_alloc)
         free(combined_data);
 
-    current->reply_data = NULL;
+    if (current->reply_data)
+    {
+        memcpy(reqv->reply_data, current->reply_data, current->reply_size);
+        free(current->reply_data);
+        current->reply_data = NULL;
+    }
 
     dows_server_unlock();
 
-    return get_error();
+    return reqv->u.reply.reply_header.error;
 }
 
 void *set_reply_data_size( data_size_t size )
 {
-    if (current->reply_size >= size) {
-        return current->reply_data;
-    } else {
-        return NULL;
-    }
-    abort();
+    assert( size <= get_reply_max_size() );
+    if (size && !(current->reply_data = mem_alloc( size ))) size = 0;
+    current->reply_size = size;
+    return current->reply_data;
 }
 
 /***********************************************************************

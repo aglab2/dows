@@ -420,7 +420,7 @@ BOOL WINAPI UnlockFileEx(HANDLE hFile, DWORD dwReserved, DWORD nNumberOfBytesLow
 
 VOID WINAPI Sleep(DWORD dwMilliseconds)
 {
-    abort();
+    sleep(dwMilliseconds / 1000);
 }
 
 VOID WINAPI GetSystemTime(LPSYSTEMTIME lpSystemTime)

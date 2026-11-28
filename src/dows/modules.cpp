@@ -161,6 +161,7 @@ void dows_init()
             reinterpret_cast<std::promise<void>*>(ctx)->set_value();
         }, &promise );
     });
+    g_explorer_thread.detach();
     promise.get_future().wait();
 }
 

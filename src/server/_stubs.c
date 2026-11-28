@@ -48,7 +48,7 @@ void req_set_named_pipe_info() { abort(); }
 void req_create_completion() { abort(); }
 void req_cancel_timer() { abort(); }
 void req_get_kernel_object_ptr() { abort(); }
-void cleanup_thread_completion( struct thread *thread ) { abort(); }
+void cleanup_thread_completion( struct thread *thread ) { }
 void req_get_tcp_connections() { abort(); }
 void req_set_timer() { abort(); }
 void req_open_timer() { abort(); }
