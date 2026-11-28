@@ -269,6 +269,7 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
             hndl = dlopen(unixPath.c_str(), RTLD_LAZY);
             if (!hndl)
             {
+                fprintf(stderr, "%s\n", dlerror());
                 return NULL;
             }
         }

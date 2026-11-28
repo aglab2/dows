@@ -271,24 +271,27 @@ void read_request( struct thread *thread )
     abort();
 }
 
+extern void dows_server_drain();
+static void* server_thread(void * _)
+{
+    dows_server_drain();
+    return NULL;
+}
+
+extern void init_epoll(void);
 extern void set_current_time();
 extern void init_memory();
 extern void dows_init_directories();
 void dows_server_init()
 {
+    init_epoll();
     set_current_time();
     // init_signals();
     init_memory();
     dows_init_directories();
     init_threading();
     init_registry();
-}
 
-extern void main_loop_or(int fd);
-extern int* dows_server_get_wait_fds();
-void dows_server_drain()
-{
-    dows_server_lock();
-    main_loop_or(*dows_server_get_wait_fds());
-    dows_server_unlock();
+    pthread_t thrId;
+    pthread_create(&thrId, NULL, server_thread, NULL);
 }

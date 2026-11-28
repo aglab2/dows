@@ -59,7 +59,7 @@ target_include_directories(winewayland PRIVATE
     ${Wayland_INCLUDE_DIRS}
     ${Wayland-Client_INCLUDE_DIRS}
     ${XKBCOMMON_INCLUDE_DIR}
-    ${XKBREGISTRY_INCLUDE_DIR}
+    #${XKBREGISTRY_INCLUDE_DIR}
 )
 
 if(WAYLAND_EGL_INCLUDE_DIR)

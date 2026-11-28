@@ -637,11 +637,6 @@ DWORD WINAPI MsgWaitForMultipleObjectsEx(DWORD nCount, const HANDLE *pHandles, D
     abort();
 }
 
-HANDLE WINAPI CreateThread(LPSECURITY_ATTRIBUTES lpThreadAttributes, SIZE_T dwStackSize, LPTHREAD_START_ROUTINE lpStartAddress, LPVOID lpParameter, DWORD dwCreationFlags, LPDWORD lpThreadId)
-{
-    abort();
-}
-
 BOOL WINAPI PostThreadMessageW(DWORD idThread, UINT Msg, WPARAM wParam, LPARAM lParam)
 {
     abort();
@@ -1710,4 +1705,23 @@ NTSTATUS sock_read( HANDLE handle, int fd, HANDLE event, PIO_APC_ROUTINE apc,
 BOOL virtual_check_buffer_for_write( void *ptr, SIZE_T size )
 {
     abort();
+}
+
+NTSTATUS WINAPI NtOpenThread( HANDLE *handle, ACCESS_MASK access,
+                              const OBJECT_ATTRIBUTES *attr, const CLIENT_ID *id )
+{
+    unsigned int ret;
+
+    *handle = 0;
+
+    SERVER_START_REQ( open_thread )
+    {
+        req->tid        = HandleToULong(id->UniqueThread);
+        req->access     = access;
+        req->attributes = attr ? attr->Attributes : 0;
+        ret = wine_server_call( req );
+        *handle = wine_server_ptr_handle( reply->handle );
+    }
+    SERVER_END_REQ;
+    return ret;
 }

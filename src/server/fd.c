@@ -518,6 +518,8 @@ const char *get_timeout_str( timeout_t timeout )
 
 static struct fd **poll_users;              /* users array */
 static struct pollfd *pollfd;               /* poll fd array */
+static uint32_t next_unique_id = 0;
+static uint32_t* unique_ids;
 static int nb_users;                        /* count of array entries actually in use */
 static int active_users;                    /* current number of active users */
 static int allocated_users;                 /* count of allocated entries in the array */
@@ -534,7 +536,7 @@ static inline void fd_poll_event( struct fd *fd, int event )
 
 static int epoll_fd = -1;
 
-static inline void init_epoll(void)
+void init_epoll(void)
 {
     epoll_fd = epoll_create( 128 );
 }
@@ -564,10 +566,11 @@ static inline void set_fd_epoll_events( struct fd *fd, int user, int events )
 
     ev.events = events;
     memset(&ev.data, 0, sizeof(ev.data));
-    ev.data.u32 = user;
+    ev.data.u64 = (uint64_t) user | (uint64_t) (((uint64_t) unique_ids[user]) << 32);
 
     if (epoll_ctl( epoll_fd, ctl, fd->unix_fd, &ev ) == -1)
     {
+        abort();
         if (errno == ENOMEM)  /* not enough memory, give up on epoll */
         {
             close( epoll_fd );
@@ -588,6 +591,9 @@ static inline void remove_epoll_user( struct fd *fd, int user )
     }
 }
 
+extern void dows_server_lock();
+extern void dows_server_unlock();
+
 static inline void main_loop_epoll(void)
 {
     int i, ret, timeout;
@@ -604,12 +610,15 @@ static inline void main_loop_epoll(void)
 
     if (epoll_fd == -1) return;
 
+    dows_server_lock();
     while (active_users)
     {
         timeout = get_next_timeout( &ts );
 
         if (!active_users) break;  /* last user removed by a timeout */
         if (epoll_fd == -1) break;  /* an error occurred with epoll */
+        
+        dows_server_unlock();
 
 #ifdef HAVE_EPOLL_PWAIT2
         if (!failed_epoll_pwait2)
@@ -622,22 +631,30 @@ static inline void main_loop_epoll(void)
 #endif
             ret = epoll_wait( epoll_fd, events, ARRAY_SIZE( events ), timeout );
 
+        dows_server_lock();
+
         set_current_time();
 
         /* put the events into the pollfd array first, like poll does */
         for (i = 0; i < ret; i++)
         {
-            int user = events[i].data.u32;
-            pollfd[user].revents = events[i].events;
+            int user = (int) events[i].data.u64;
+            uint32_t unique_id = events[i].data.u64 >> 32;
+            if (unique_ids[user] == unique_id)
+                pollfd[user].revents = events[i].events;
         }
 
         /* read events from the pollfd array, as set_fd_events may modify them */
         for (i = 0; i < ret; i++)
         {
-            int user = events[i].data.u32;
-            if (pollfd[user].revents) fd_poll_event( poll_users[user], pollfd[user].revents );
+            int user = (int) events[i].data.u64;
+            uint32_t unique_id = events[i].data.u64 >> 32;
+            if (unique_ids[user] == unique_id && pollfd[user].revents)
+                fd_poll_event( poll_users[user], pollfd[user].revents );
         }
     }
+
+    abort();
 }
 
 #elif defined(HAVE_KQUEUE)
@@ -863,8 +880,10 @@ static int add_poll_user( struct fd *fd )
         {
             struct fd **newusers;
             struct pollfd *newpoll;
+            uint64_t* newids;
             int new_count = allocated_users ? (allocated_users + allocated_users / 2) : 16;
             if (!(newusers = realloc( poll_users, new_count * sizeof(*poll_users) ))) return -1;
+            if (!(newids = realloc( unique_ids, new_count * sizeof(*unique_ids) ))) abort();
             if (!(newpoll = realloc( pollfd, new_count * sizeof(*pollfd) )))
             {
                 if (allocated_users)
@@ -875,7 +894,7 @@ static int add_poll_user( struct fd *fd )
             }
             poll_users = newusers;
             pollfd = newpoll;
-            if (!allocated_users) init_epoll();
+            unique_ids = newids;
             allocated_users = new_count;
         }
         ret = nb_users++;
@@ -883,6 +902,7 @@ static int add_poll_user( struct fd *fd )
     pollfd[ret].fd = -1;
     pollfd[ret].events = 0;
     pollfd[ret].revents = 0;
+    unique_ids[ret] = 0;
     poll_users[ret] = fd;
     active_users++;
     return ret;
@@ -898,6 +918,7 @@ static void remove_poll_user( struct fd *fd, int user )
     pollfd[user].fd = -1;
     pollfd[user].events = 0;
     pollfd[user].revents = 0;
+    unique_ids[user] = 0;
     poll_users[user] = (struct fd *)freelist;
     freelist = &poll_users[user];
     active_users--;
@@ -981,6 +1002,7 @@ static int get_next_timeout( struct timespec *ts )
     return ret;
 }
 
+#if 0
 /* server main poll() loop */
 void main_loop(void)
 {
@@ -1014,49 +1036,15 @@ void main_loop(void)
         }
     }
 }
-
-
-void main_loop_or(int fd)
+#else
+void dows_server_drain()
 {
-    int i, ret, timeout;
-
     set_current_time();
     server_start_time = current_time;
 
     main_loop_epoll();
-    /* fall through to normal poll loop */
-
-    while (active_users)
-    {
-        timeout = get_next_timeout( NULL );
-
-        if (!active_users) break;  /* last user removed by a timeout */
-
-        struct pollfd rfd;
-        rfd.fd = fd;
-        rfd.events = POLL_IN;
-
-        ret = poll ( &rfd, 1, 0 );
-        if (ret > 0)
-            break;
-
-        ret = poll( pollfd, nb_users, timeout );
-        set_current_time();
-
-        if (ret > 0)
-        {
-            for (i = 0; i < nb_users; i++)
-            {
-                if (pollfd[i].revents)
-                {
-                    fd_poll_event( poll_users[i], pollfd[i].revents );
-                    if (!--ret) break;
-                }
-            }
-        }
-    }
 }
-
+#endif
 
 /****************************************************************/
 /* device functions */
@@ -1725,11 +1713,13 @@ void set_fd_events( struct fd *fd, int events )
         pollfd[user].fd = -1;
         pollfd[user].events = POLLERR;
         pollfd[user].revents = 0;
+        unique_ids[user] = 0;
     }
     else
     {
         pollfd[user].fd = fd->unix_fd;
         pollfd[user].events = events;
+        unique_ids[user] = ++next_unique_id;
     }
 }
 

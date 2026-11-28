@@ -66,6 +66,8 @@
 #define HAVE_UTIME_H 1
 // #define HAVE_VALGRIND_MEMCHECK_H 0
 #define MAJOR_IN_SYSMACROS 1
+#define HAVE_SYS_EPOLL_H 1
+#define HAVE_EPOLL_CREATE 1
 
 #define BINDIR "/usr/local/bin"
 #define DATADIR "/usr/local/share"

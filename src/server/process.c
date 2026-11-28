@@ -2128,3 +2128,8 @@ int get_process_id_ex(struct process *process)
 {
     return process->id;
 }
+
+int dows_server_get_thread_id(struct thread* thread)
+{
+    return thread->id;
+}

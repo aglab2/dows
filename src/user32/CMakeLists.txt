@@ -101,9 +101,3 @@ target_include_directories(user32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(user32 PRIVATE ${PNG_LIBRARIES})
 
 add_dependencies(user32 user32_res)
-
-install(TARGETS user32
-    RUNTIME DESTINATION bin
-    LIBRARY DESTINATION lib
-)
-install(FILES ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/user32.res DESTINATION lib)

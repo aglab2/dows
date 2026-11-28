@@ -220,8 +220,6 @@ NTSTATUS WINAPI NtQueryInformationAtom(RTL_ATOM atom, ATOM_INFORMATION_CLASS cla
 #define server_protocol_error(...) abort()
 #define server_protocol_perror(...) abort()
 
-extern void dows_server_drain();
-
 /***********************************************************************
  *              wait_select_reply
  *
@@ -234,7 +232,6 @@ static int wait_select_reply( int wait_fd[2], void *cookie )
 
     for (;;)
     {
-        dows_server_drain();
         int ret;
         ret = read( wait_fd[0], &reply, sizeof(reply) );
         if (ret == sizeof(reply))
