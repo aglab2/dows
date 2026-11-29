@@ -49,6 +49,31 @@ static std::string read_unicode_string(const uint8_t *p, size_t max_bytes) {
     return result;
 }
 
+static size_t read_res_identifier(const uint8_t *p, size_t available, ResIdent& ident) {
+    if (available < 2)
+        return 0;
+
+    uint16_t first = read_word(p);
+    if (first == 0xffff) {
+        if (available < 4)
+            return 0;
+        ident = (DWORD)read_word(p + 2);
+        return 4;
+    }
+
+    size_t i = 0;
+    while (i + 4 <= available) {
+        if (read_dword(p + i) == 0)
+            break;
+        i += 4;
+    }
+    if (i + 4 > available)
+        return 0;
+
+    ident = read_unicode_string(p, i + 4);
+    return i + 4;
+}
+
 void Resources::insert(const ResIdent& type, const ResIdent& name, DWORD lang, std::vector<uint8_t> data) {
     resources[{type, name}][lang] = {std::move(data)};
 }
@@ -110,33 +135,23 @@ static bool load_res(const std::string& path, Resources& resources) {
         }
 
         /* Parse entry */
-        uint16_t res_type = read_word(buf.data() + offset + 8);
-        uint16_t type_val = read_word(buf.data() + offset + 10);
-
-        /* Determine type identifier */
+        size_t entry_pos = offset + 8;
+        size_t entry_available = header_size - 8;
         ResIdent type_ident;
-        if (res_type == 0xffff) {
-            type_ident = (DWORD) MAKEINTRESOURCE(type_val);
-        } else {
-            abort();
+        size_t type_size = read_res_identifier(buf.data() + entry_pos, entry_available, type_ident);
+        if (!type_size) {
+            fprintf(stderr, "Entry at 0x%zx: invalid resource type\n", offset);
+            break;
         }
 
-        /* Parse name: first 2 bytes are the name identifier */
-        uint16_t name_word = read_word(buf.data() + offset + 12);
-        ResIdent name_ident;
+        entry_pos += type_size;
+        entry_available -= type_size;
 
-        if (name_word == 0xffff) {
-            /* Ordinal name: next 2 bytes are the ordinal */
-            uint16_t ord = read_word(buf.data() + offset + 14);
-            name_ident = (DWORD)ord;
-        } else {
-            /* String name: null-terminated UTF-32, starts at offset+12 */
-            size_t name_bytes = header_size > 12 ? header_size - 12 : 0;
-            if (name_bytes > 0) {
-                name_ident = read_unicode_string(buf.data() + offset + 12, name_bytes);
-            } else {
-                name_ident = (DWORD)0;
-            }
+        ResIdent name_ident;
+        size_t name_size = read_res_identifier(buf.data() + entry_pos, entry_available, name_ident);
+        if (!name_size) {
+            fprintf(stderr, "Entry at 0x%zx: invalid resource name\n", offset);
+            break;
         }
 
         /* Extract language from end of header */
