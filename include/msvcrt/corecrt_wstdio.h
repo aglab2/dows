@@ -9,6 +9,7 @@
 
 #include "corecrt.h"
 #include "corecrt_stdio_config.h"
+#include <wchar.h>
 
 #ifndef RC_INVOKED
 #include <stdarg.h>
@@ -105,6 +106,7 @@ static inline int __cdecl _vswprintf_l(wchar_t *buffer, size_t size, const wchar
     return ret < 0 ? -1 : ret;
 }
 
+#if 0
 static inline int __cdecl swprintf(wchar_t *buffer, size_t size, const wchar_t *format, ...)
 {
     int ret;
@@ -115,6 +117,7 @@ static inline int __cdecl swprintf(wchar_t *buffer, size_t size, const wchar_t *
     va_end(args);
     return ret;
 }
+#endif
 
 static inline int __cdecl _vswprintf(wchar_t *buffer, const wchar_t *format, va_list args)
 {
