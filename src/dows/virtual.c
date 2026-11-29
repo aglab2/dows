@@ -687,7 +687,13 @@ static BOOL set_vprot( struct file_view *view, void *base, size_t size, BYTE vpr
         else if (use_kernel_writewatch && view->protect & VPROT_WRITEWATCH) vprot &= ~VPROT_WRITEWATCH;
         set_page_vprot( base, size, vprot );
     }
+#if 0
     return !mprotect_range( base, size, 0, 0 );
+#else
+    size = ROUND_SIZE( base, size, host_page_mask );
+    base = ROUND_ADDR( base, host_page_mask );
+    return !mprotect_exec( base, size, get_unix_prot( vprot ));
+#endif
 }
 
 
