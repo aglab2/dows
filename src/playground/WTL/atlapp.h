@@ -31,8 +31,10 @@
 	#error WTL doesn't support _ATL_NO_WIN_SUPPORT
 #endif
 
+#if 0
 #if (_MSC_VER < 1400)
 	#error WTL10 requires C++ compiler version 14 (Visual C++ 2005) or higher
+#endif
 #endif
 
 #if (WINVER < 0x0501)

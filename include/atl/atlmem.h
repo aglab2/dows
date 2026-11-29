@@ -72,7 +72,7 @@ public:
 	}
 	size_t GetSize(_In_ void* p) throw() override
 	{
-		return( _msize( p ) );
+		return( malloc_usable_size( p ) );
 	}
 
 public:
