@@ -27,9 +27,9 @@
 #endif
 
 #include <urlmon.h>
-#include <MsHTML.h>
-#include <MsHtmHst.h>
-#include <ExDisp.h>
+// #include <MsHTML.h>
+// #include <MsHtmHst.h>
+// #include <ExDisp.h>
 
 #ifndef _ATL_AXHOST
 #define _ATL_AXHOST
@@ -110,14 +110,16 @@ static HRESULT CreateNormalizedObject(
 		(lpszTricsData[6] == OLECHAR(':')))
 	{
 		// It's HTML, so let's create mshtml
-		hr = CoCreateInstance(__uuidof(HTMLDocument), NULL, CLSCTX_INPROC_SERVER, riid, ppvObj);
+		// hr = CoCreateInstance(__uuidof(HTMLDocument), NULL, CLSCTX_INPROC_SERVER, riid, ppvObj);
+		abort();
 		bWasHTML = true;
 	}
 	// Is it a URL?
 	else if (CAtlModule::FindOneOf(COLE2CT(lpszTricsData), _T(":")))
 	{
 		// URL so let's create shdocvw
-		hr = CoCreateInstance(__uuidof(WebBrowser), NULL, CLSCTX_INPROC_SERVER, riid, ppvObj);
+		// hr = CoCreateInstance(__uuidof(WebBrowser), NULL, CLSCTX_INPROC_SERVER, riid, ppvObj);
+		abort();
 		bWasHTML = true;
 	}
 	// assume ProgID or CLSID

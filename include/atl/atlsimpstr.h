@@ -18,7 +18,11 @@
 #include <atlexcept.h>
 #include <atlmem.h>
 
+#if defined(_MSC_VER)
 #include <intrin.h>
+#else
+#include <winnt.h>
+#endif
 
 #include <__atlmfc_core.h>
 #pragma warning(push)
@@ -55,7 +59,7 @@ struct CStringData
 	IAtlStringMgr* pStringMgr;  // String manager for this CStringData
 	int nDataLength;  // Length of currently used data in XCHARs (not including terminating null)
 	int nAllocLength;  // Length of allocated data in XCHARs (not including terminating null)
-	long nRefs;     // Reference count: negative == locked
+	int nRefs;     // Reference count: negative == locked
 	// XCHAR data[nAllocLength+1]  // A CStringData is always followed in memory by the actual array of character data
 
 	void* data() throw()
