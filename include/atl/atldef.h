@@ -359,6 +359,7 @@ do { \
 #define ATL_NOINLINE __declspec( noinline )
 #endif
 
+#define _ATL_DISABLE_DEPRECATED
 #ifdef _ATL_DISABLE_DEPRECATED
 #define ATL_DEPRECATED(_Message)
 #else
@@ -591,6 +592,7 @@ this end
 #define ATLAXWIN_CLASS "AtlAxWin140"
 #define ATLAXWINLIC_CLASS "AtlAxWinLic140"
 
+#define _ATL_SECURE_NO_DEPRECATE
 #if defined(_ATL_SECURE_NO_DEPRECATE) && !defined(_ATL_SECURE_NO_WARNINGS)
 #define _ATL_SECURE_NO_WARNINGS
 #endif
