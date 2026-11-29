@@ -21,6 +21,8 @@
 #ifndef _MINWINDEF_
 #define _MINWINDEF_
 
+#include <stdarg.h>
+
 #ifndef NO_STRICT
 # ifndef STRICT
 #  define STRICT
@@ -87,7 +89,7 @@ extern "C" {
 
 #endif  /* _MSC_VER || __MINGW32__ */
 
-#if !defined(__ms_va_list) && !defined(WINE_UNIX_LIB)
+#if !defined(__ms_va_list)
 # define __ms_va_list va_list
 #endif
 

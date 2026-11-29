@@ -1,4 +1,5 @@
 add_executable(playground playground.cpp SdcardFsUI.cpp)
+target_compile_definitions(playground PRIVATE UNICODE _UNICODE)
 target_link_libraries(playground PRIVATE dows)
 target_link_libraries(playground PRIVATE user32)
 target_link_libraries(playground PRIVATE win32u)

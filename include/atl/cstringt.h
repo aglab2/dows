@@ -711,7 +711,7 @@ public:
 #pragma warning(suppress : 6386)
 #pragma warning(suppress : 28719)
 #if _MSC_VER < 1900
-		return vswprintf(pszBuffer, pszFormat, args);
+		return vswprintf(pszBuffer, INT_MAX, pszFormat, args);
 #else
 		// Explicitly request the legacy wide format specifiers mode from the CRT,
 		// for compatibility with previous versions.  While the CRT supports two

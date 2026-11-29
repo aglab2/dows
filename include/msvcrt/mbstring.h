@@ -5,10 +5,103 @@
  * Modified for Wine use by Jon Griffiths and Francois Gouget.
  * This file is in the public domain.
  */
-#ifndef __WINE_STDIO_H
-#define __WINE_STDIO_H
+#ifndef __WINE_MBSTRING_H
+#define __WINE_MBSTRING_H
 
 #include "corecrt_wstdio.h"
+#include <ctype.h>
+#include <string.h>
+#include <strings.h>
+#include <wchar.h>
+#include <wctype.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+static inline unsigned char* __cdecl _mbsinc(const unsigned char* str)
+{
+    return str ? (unsigned char*)(str + 1) : NULL;
+}
+
+static inline int __cdecl _ismbcdigit(unsigned int ch) { return isdigit((unsigned char)ch); }
+static inline int __cdecl _ismbcspace(unsigned int ch) { return isspace((unsigned char)ch); }
+static inline int __cdecl _mbscmp(const unsigned char* a, const unsigned char* b) { return strcmp((const char*)a, (const char*)b); }
+static inline int __cdecl _mbsicmp(const unsigned char* a, const unsigned char* b) { return strcasecmp((const char*)a, (const char*)b); }
+static inline int __cdecl _stricmp(const char* a, const char* b) { return strcasecmp(a, b); }
+static inline int __cdecl _mbscoll(const unsigned char* a, const unsigned char* b) { return strcoll((const char*)a, (const char*)b); }
+static inline int __cdecl _mbsicoll(const unsigned char* a, const unsigned char* b) { return strcasecmp((const char*)a, (const char*)b); }
+static inline unsigned char* __cdecl _mbsstr(const unsigned char* block, const unsigned char* match) { return (unsigned char*)strstr((const char*)block, (const char*)match); }
+static inline unsigned char* __cdecl _mbschr(const unsigned char* block, unsigned int ch) { return (unsigned char*)strchr((const char*)block, (int)ch); }
+static inline unsigned char* __cdecl _mbsrchr(const unsigned char* block, unsigned int ch) { return (unsigned char*)strrchr((const char*)block, (int)ch); }
+static inline unsigned char* __cdecl _mbspbrk(const unsigned char* block, const unsigned char* set) { return (unsigned char*)strpbrk((const char*)block, (const char*)set); }
+static inline size_t __cdecl _mbsspn(const unsigned char* block, const unsigned char* set) { return strspn((const char*)block, (const char*)set); }
+static inline size_t __cdecl _mbscspn(const unsigned char* block, const unsigned char* set) { return strcspn((const char*)block, (const char*)set); }
+static inline size_t __cdecl _mbclen(const unsigned char* str) { return str ? 1 : 0; }
+static inline unsigned char* __cdecl _mbsupr(unsigned char* str)
+{
+    for (unsigned char* p = str; p && *p; ++p) *p = (unsigned char)toupper(*p);
+    return str;
+}
+static inline unsigned char* __cdecl _mbslwr(unsigned char* str)
+{
+    for (unsigned char* p = str; p && *p; ++p) *p = (unsigned char)tolower(*p);
+    return str;
+}
+static inline unsigned char* __cdecl _mbsrev(unsigned char* str)
+{
+    if (!str) return NULL;
+    size_t len = strlen((const char*)str);
+    for (size_t i = 0; i < len / 2; ++i)
+    {
+        unsigned char ch = str[i];
+        str[i] = str[len - i - 1];
+        str[len - i - 1] = ch;
+    }
+    return str;
+}
+static inline errno_t __cdecl _mbsupr_s(unsigned char* str, size_t size)
+{
+    if (!str || size == 0) return EINVAL;
+    if (memchr(str, 0, size) == NULL) return ERANGE;
+    (void)_mbsupr(str);
+    return 0;
+}
+static inline errno_t __cdecl _mbslwr_s(unsigned char* str, size_t size)
+{
+    if (!str || size == 0) return EINVAL;
+    if (memchr(str, 0, size) == NULL) return ERANGE;
+    (void)_mbslwr(str);
+    return 0;
+}
+
+static inline int __cdecl _wcsicoll(const wchar_t* a, const wchar_t* b) { return wcscasecmp(a, b); }
+static inline wchar_t* __cdecl _wcsupr(wchar_t* str)
+{
+    for (wchar_t* p = str; p && *p; ++p) *p = (wchar_t)towupper(*p);
+    return str;
+}
+static inline wchar_t* __cdecl _wcslwr(wchar_t* str)
+{
+    for (wchar_t* p = str; p && *p; ++p) *p = (wchar_t)towlower(*p);
+    return str;
+}
+static inline wchar_t* __cdecl _wcsrev(wchar_t* str)
+{
+    if (!str) return NULL;
+    size_t len = wcslen(str);
+    for (size_t i = 0; i < len / 2; ++i)
+    {
+        wchar_t ch = str[i];
+        str[i] = str[len - i - 1];
+        str[len - i - 1] = ch;
+    }
+    return str;
+}
+
+#ifdef __cplusplus
+}
+#endif
 
 #define EOF       (-1)
 #define _MAX_PATH 260
@@ -292,4 +385,4 @@ _ACRTIMP errno_t       __cdecl _splitpath_s(const char*,char*,size_t,char*,size_
 _ACRTIMP errno_t       __cdecl _get_errno(int*);
 _ACRTIMP errno_t       __cdecl _set_errno(int);
 
-#endif /* __WINE_STDIO_H */
+#endif /* __WINE_MBSTRING_H */
