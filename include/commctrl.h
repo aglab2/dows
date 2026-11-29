@@ -603,6 +603,7 @@ WINCOMMCTRLAPI BOOL       WINAPI ImageList_SetOverlayImage(HIMAGELIST,INT,INT);
 
 struct IStream;
 WINCOMMCTRLAPI HIMAGELIST WINAPI ImageList_Read(struct IStream*);
+WINCOMMCTRLAPI HRESULT    WINAPI ImageList_ReadEx(DWORD dwFlags, struct IStream*, REFIID riid, PVOID* ppv);
 WINCOMMCTRLAPI BOOL       WINAPI ImageList_Write(HIMAGELIST,struct IStream*);
 WINCOMMCTRLAPI HRESULT    WINAPI ImageList_WriteEx(HIMAGELIST,DWORD,struct IStream*);
 

@@ -15,6 +15,9 @@
 #define _MAX_FNAME          256
 #define _TRUNCATE ((size_t)-1)
 
+#define __max(a,b) (((a) > (b)) ? (a) : (b))
+#define __min(a,b) (((a) < (b)) ? (a) : (b))
+
 #ifdef __cplusplus
 extern "C" {
 #endif

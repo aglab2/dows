@@ -398,13 +398,11 @@ DECL_PRSHT_TYPE_AW(LPCPROPSHEETPAGE, LATEST)
 #define PSH_RESIZABLE           0x04000000
 #define PSH_HEADERBITMAP        0x08000000
 #define PSH_NOMARGIN            0x10000000
-#ifndef __WINESRC__
 # if defined(_WIN32_IE) && (_WIN32_IE < 0x0500)
 #  define PSH_WIZARD97          PSH_WIZARD97_OLD
 # else
 #  define PSH_WIZARD97          PSH_WIZARD97_NEW
 # endif
-#endif
 
 #define PSCB_INITIALIZED  1
 #define PSCB_PRECREATE    2
@@ -437,6 +435,7 @@ typedef struct _PSHNOTIFY
 #define PSNRET_NOERROR              0
 #define PSNRET_INVALID              1
 #define PSNRET_INVALID_NOCHANGEPAGE 2
+#define PSNRET_MESSAGEHANDLED 3
 
 
 #define PSM_SETCURSEL           (WM_USER + 101)
@@ -476,6 +475,15 @@ typedef struct _PSHNOTIFY
 #define PSM_INDEXTOID           (WM_USER + 134)
 #define PSM_GETRESULT           (WM_USER + 135)
 #define PSM_RECALCPAGESIZES     (WM_USER + 136)
+
+#if (_WIN32_WINNT >= 0x0600)
+#define PSM_SETNEXTTEXTW  (WM_USER+137)
+#define PSM_SETNEXTTEXT  PSM_SETNEXTTEXTW
+#define PSM_SHOWWIZBUTTONS  (WM_USER+138)
+#define PSM_ENABLEWIZBUTTONS  (WM_USER+139)
+#define PSM_SETBUTTONTEXTW  (WM_USER+140)
+#define PSM_SETBUTTONTEXT  PSM_SETBUTTONTEXTW
+#endif /* _WIN32_WINNT >= 0x0600 */
 
 #define PSWIZB_BACK             0x00000001
 #define PSWIZB_NEXT             0x00000002
