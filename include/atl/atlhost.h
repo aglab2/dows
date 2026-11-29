@@ -51,6 +51,8 @@
 #pragma warning(push)
 #pragma warning(disable : _ATLMFC_DISABLED_WARNINGS)
 
+#define _malloca alloca
+
 #pragma pack(push,_ATL_PACKING)
 namespace ATL
 {
@@ -387,8 +389,8 @@ public:
 		m_iidSink = {0};
 		m_dwViewObjectType = 0;
 		m_dwAdviseSink = 0xCDCDCDCD;
-		m_dwDocHostFlags = DOCHOSTUIFLAG_NO3DBORDER;
-		m_dwDocHostDoubleClickFlags = DOCHOSTUIDBLCLK_DEFAULT;
+		m_dwDocHostFlags = 0; // DOCHOSTUIFLAG_NO3DBORDER;
+		m_dwDocHostDoubleClickFlags = 0; // DOCHOSTUIDBLCLK_DEFAULT;
 		m_bAllowContextMenu = TRUE;
 		m_bAllowShowUI = FALSE;
 		m_hDCScreen = NULL;
@@ -986,7 +988,8 @@ ATLPREFAST_SUPPRESS(6387)
 			{
 				if ((GetStyle() & (WS_VSCROLL | WS_HSCROLL)) == 0)
 				{
-					m_dwDocHostFlags |= DOCHOSTUIFLAG_SCROLL_NO;
+					abort();
+					// m_dwDocHostFlags |= DOCHOSTUIFLAG_SCROLL_NO;
 				}
 				else
 				{
@@ -1032,6 +1035,8 @@ ATLPREFAST_SUPPRESS(6387)
 				}
 				else
 				{
+					abort(); 
+#if 0
 					CComPtr<IWebBrowser2> spBrowser;
 					spUnk->QueryInterface(__uuidof(IWebBrowser2), (void**)&spBrowser);
 					if (spBrowser)
@@ -1041,6 +1046,7 @@ ATLPREFAST_SUPPRESS(6387)
 						spBrowser->put_Visible(ATL_VARIANT_TRUE);
 						spBrowser->Navigate2(&vurl, &ve, &ve, &ve, &ve);
 					}
+#endif
 				}
 
 			}

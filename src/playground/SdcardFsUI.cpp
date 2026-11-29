@@ -4,7 +4,7 @@
 #include "Common/StrKit.h"
 #include "Common/WinEscape.h"
 
-#include "dirent_compat.h"
+// #include "dirent.h"
 #include "ff.h"
 #include "diskio.h"
 

@@ -33,14 +33,14 @@
 #include <stddef.h>
 
 #ifndef _INC_NEW
-#include <new.h>
+#include <new>
 #endif
 
 #include <stdio.h>
 #include <wchar.h>
 #include <limits.h>
-#include <mbstring.h>
-#include <yvals_core.h>
+#include <msvcrt/mbstring.h>
+// #include <yvals_core.h>
 #ifdef __cpp_lib_three_way_comparison
 #include <compare>
 #endif // __cpp_lib_three_way_comparison

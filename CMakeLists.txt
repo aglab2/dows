@@ -40,7 +40,7 @@ include_directories(include idl)
 find_package(PNG REQUIRED)
 
 add_compile_definitions(__WINESRC__ WINE_UNICODE_NATIVE WINE_UNIX_LIB _M_X64 _WCHAR_T_DEFINED _WCTYPE_T_DEFINED _ATL_NO_DOCHOSTUIHANDLER)
-add_compile_definitions(WINVER=0x0600 _WIN32_WINNT=0x0600 _WIN32_IE=0x0600)
+add_compile_definitions(WINVER=0x0600 _WIN32_WINNT=0x0600 _WIN32_IE=0x0600 _RICHEDIT_VER=0x0300)
 
 # TODO: enable LTO for Release when ready.
 # add_compile_options($<$<CONFIG:Release>:-flto=thin>)

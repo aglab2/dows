@@ -15,9 +15,23 @@
 // #include <Project64-core/Plugin.h>
 // #include "Support.h"
 #include <windows.h>
+
+#define _ATL_DISABLE_NOTHROW_NEW
+#include <shellapi.h>
 #include <atlbase.h>
-#include <atlcom.h>
+
 #include "WTL/atlapp.h"
+#include "WTL/atldlgs.h"
+#include "WTL/atlframe.h"
+#include "WTL/atlctrls.h"
+
+#define _WTL_NO_CSTRING
+
+#include <atlwin.h>
+#include "WTL/atlmisc.h"
+#include "WTL/atlcrack.h"
+
+#include "resource.h"
 // #include <mmsystem.h>
 // #include <Aclapi.h>
 // 

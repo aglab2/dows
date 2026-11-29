@@ -753,8 +753,11 @@ public:
 
 	HICON DuplicateIcon()
 	{
+#if 0
 		ATLASSERT(m_hIcon != NULL);
 		return ::DuplicateIcon(NULL, m_hIcon);
+#endif
+		abort();
 	}
 
 	BOOL DrawIcon(HDC hDC, int x, int y)

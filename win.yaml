@@ -27,5 +27,8 @@ roots:
       - name: "Shlwapi.h"
         type: "file"
         external-contents: "include/shlwapi.h"
+      - name: "WinNls.h"
+        type: "file"
+        external-contents: "include/winnls.h"
 
 

@@ -12,6 +12,7 @@
 
 #define EOF       (-1)
 #define _MAX_PATH 260
+#define _MAX_FNAME          256
 #define _TRUNCATE ((size_t)-1)
 
 #ifdef __cplusplus
