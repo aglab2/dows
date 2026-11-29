@@ -73,7 +73,7 @@
 #include <sal.h>
 
 #ifndef _ATL_DISABLE_NOTHROW_NEW
-#include <new.h>
+#include <new>
 #define _ATL_NEW		new(std::nothrow)
 #else
 #define _ATL_NEW		new
@@ -580,7 +580,7 @@ this end
 // Warning: if you define the above symbol, you will have
 // to provide your own definition of the ATLASSERT(x) macro
 // in order to compile ATL
-	#include <crtdbg.h>
+	#include <msvcrt/crtdbg.h>
 #endif
 
 #endif // RC_INVOKED

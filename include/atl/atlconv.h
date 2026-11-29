@@ -27,7 +27,7 @@
 #include <atlalloc.h>
 
 #include <wtypes.h>
-#include <corecrt_wstring.h>
+#include <msvcrt/corecrt_wstring.h>
 
 #ifndef __wtypes_h__
 

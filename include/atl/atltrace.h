@@ -15,7 +15,7 @@
 
 #include <atldef.h>
 #include <atlconv.h>
-#include <crtdbg.h>
+#include <msvcrt/crtdbg.h>
 #include <stdio.h>
 #include <stdarg.h>
 #include <tchar.h>

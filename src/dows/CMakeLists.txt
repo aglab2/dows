@@ -41,5 +41,5 @@ set_target_properties(dows PROPERTIES
 )
 
 target_compile_definitions(dows PRIVATE
-    -D_ATL_ -D_UNICODE -DUNICODE -D_KERNEL32_ -D_ADVAPI32_ -D_OLE32_
+    -D_ATL_ -D_KERNEL32_ -D_ADVAPI32_ -D_OLE32_
 )

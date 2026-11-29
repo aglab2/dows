@@ -17,7 +17,7 @@
 #include <atlexcept.h>
 #include <malloc.h>
 #include <string.h>
-#include <mbstring.h>
+#include <msvcrt/mbstring.h>
 #include <wchar.h>
 #include <tchar.h>
 #include <stdlib.h>

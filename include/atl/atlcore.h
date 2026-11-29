@@ -29,7 +29,7 @@
 
 #include <limits.h>
 #include <tchar.h>
-#include <mbstring.h>
+#include <msvcrt/mbstring.h>
 
 #include <atlchecked.h>
 #include <atlsimpcoll.h>

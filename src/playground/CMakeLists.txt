@@ -10,7 +10,3 @@ target_link_libraries(playground PRIVATE ole32)
 target_link_libraries(playground PRIVATE oleaut32)
 target_link_libraries(playground PRIVATE combase)
 target_link_libraries(playground PRIVATE coml2)
-
-target_compile_definitions(playground PRIVATE
-    -D_UNICODE -DUNICODE
-)

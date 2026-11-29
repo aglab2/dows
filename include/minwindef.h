@@ -234,7 +234,7 @@ typedef unsigned int    DWORD,      *PDWORD,   *LPDWORD;
 /* Note that Winelib is purely Win32.                             */
 
 #ifdef __WINESRC__
-#define WINE_NO_UNICODE_MACROS 1
+// #define WINE_NO_UNICODE_MACROS 1
 #endif
 
 #if 0

@@ -11,7 +11,7 @@ set_target_properties(atl PROPERTIES
 )
 
 target_compile_definitions(atl PRIVATE
-    -D_ATL_ -D_UNICODE -DUNICODE
+    -D_ATL_
 )
 
-target_include_directories(atl PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/include/atl ${CMAKE_SOURCE_DIR}/include/msvcrt)
+target_include_directories(atl PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/include/atl)
