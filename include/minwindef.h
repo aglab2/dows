@@ -143,11 +143,29 @@ extern "C" {
 #endif
 
 #ifndef _MSC_VER
+#define __declspec_selectany __attribute__((weak))
+#define __declspec_address_safe
+#define __declspec_align(...)
+#define __declspec_allocate(...)
+#define __declspec_allocator
+#define __declspec_deprecated __attribute__((deprecated))
+#define __declspec_dllexport
+#define __declspec_dllimport
+#define __declspec_hybrid_patchable
+#define __declspec_naked
+#define __declspec_noalias
+#define __declspec_noinline
+#define __declspec_noreturn
+#define __declspec_nothrow
+#define __declspec_novtable
+#define __declspec_property(...)
+#define __declspec_uuid(...)
+
 # ifndef _declspec
-#  define _declspec(x)    __ONLY_IN_WINELIB(/* nothing */)
+#  define _declspec(x)    __declspec_##x
 # endif
 # ifndef __declspec
-#  define __declspec(x)   __ONLY_IN_WINELIB(/* nothing */)
+#  define __declspec(x)   __declspec_##x
 # endif
 #endif
 
