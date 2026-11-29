@@ -158,28 +158,33 @@ static bool load_res(const std::string& path, Resources& resources) {
     return true;
 }
 
-/* Get the directory containing the executable */
-static std::string get_exe_dir() {
+static std::string get_exe_path() {
     char buf[4096];
     ssize_t len = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
     if (len != -1) {
         buf[len] = '\0';
-        char* last_slash = strrchr(buf, '/');
-        if (last_slash) {
-            *last_slash = '\0';
-            return std::string(buf);
-        }
+        return std::string(buf);
     }
-    return ".";
+    return "";
+}
+
+/* Get the directory containing the executable */
+static std::string get_exe_dir() {
+    std::string path = get_exe_path();
+    size_t last_slash = path.find_last_of('/');
+    return (last_slash != std::string::npos) ? path.substr(0, last_slash) : ".";
 }
 
 struct Resources dows_load_resource(const std::string& dll_path) {
     /* Transform dllPath to .res path:
-     * e.g., /home/admin/Documents/dows/buildx/src/user32/libuser32.so
-     *   -> /home/admin/Documents/dows/buildx/src/user32/user32.res
+     * e.g., /home/admin/Documents/dows/build/src/user32/libuser32.so
+     *   -> /home/admin/Documents/dows/build/src/user32/user32.res
      * 
      * We resolve relative paths relative to the executable's directory,
      * since the current working directory may differ from where the DLL is located. */
+    if (dll_path.empty())
+        return {};
+
     std::string res_path;
     
     size_t dir_end = dll_path.find_last_of('/');
@@ -187,12 +192,12 @@ struct Resources dows_load_resource(const std::string& dll_path) {
     
     std::string basename = (dir_end != std::string::npos) ? dll_path.substr(dir_end + 1) : dll_path;
     
-    if (basename.substr(0, 3) == "lib") {
-        basename = basename.substr(3);
-    }
-    
     if (basename.size() >= 3 && basename.substr(basename.size() - 3) == ".so") {
+        if (basename.substr(0, 3) == "lib")
+            basename = basename.substr(3);
         basename = basename.substr(0, basename.size() - 3) + ".res";
+    } else {
+        basename += ".res";
     }
     
     res_path = dir + basename;
@@ -216,4 +221,8 @@ struct Resources dows_load_resource(const std::string& dll_path) {
     }
     
     return resources;
+}
+
+struct Resources dows_load_executable_resource() {
+    return dows_load_resource(get_exe_path());
 }

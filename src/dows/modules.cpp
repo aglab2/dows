@@ -53,6 +53,27 @@ using DllPtr = std::shared_ptr<Dll>;
 static std::map<int, DllPtr> g_dlls;
 static std::map<std::string, DllPtr> g_dlls_path;
 static std::map<std::string, DllPtr> g_dlls_name;
+static Resources g_executable_resources;
+static bool g_executable_resources_loaded = false;
+
+extern "C" const void* __ImageBase;
+
+static const Resources* get_module_resources(HMODULE hm)
+{
+    if (!hm || hm == (HMODULE)&__ImageBase)
+    {
+        if (!g_executable_resources_loaded)
+        {
+            g_executable_resources = dows_load_executable_resource();
+            g_executable_resources_loaded = true;
+        }
+        return &g_executable_resources;
+    }
+
+    int id = reinterpret_cast<int>(hm);
+    auto it = g_dlls.find(id);
+    return it != g_dlls.end() ? &it->second->rsrc : nullptr;
+}
 
 /* Extract DLL name from path: "C:\\Windows\\system32\\kernel32.dll" -> "kernel32"
  * Also handles "libimm32.so" -> "imm32" by stripping the lib prefix */
@@ -418,21 +439,19 @@ static ResourceHandle* create_resource_handle(const ResourceData* data, DWORD la
 HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR name, LPCWSTR type)
 {
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    if (!hm || (!name && !type))
+    if (!name && !type)
         return NULL;
 
-    int id = reinterpret_cast<int>(hm);
-    auto it = g_dlls.find(id);
-    if (it == g_dlls.end())
+    const Resources* rsrc = get_module_resources(hm);
+    if (!rsrc)
         return NULL;
 
-    const Resources& rsrc = it->second->rsrc;
     ResIdent type_ident = make_type_ident(hm, type);
     ResIdent name_ident = make_name_ident(name);
 
-    const ResourceData* data = rsrc.find(type_ident, name_ident, 0 /*lang*/);
+    const ResourceData* data = rsrc->find(type_ident, name_ident, 0 /*lang*/);
     if (!data)
-        data = rsrc.find(name_ident, type_ident, 0 /*lang*/);
+        data = rsrc->find(name_ident, type_ident, 0 /*lang*/);
 
     auto* handle = create_resource_handle(data, 0);
     return (HRSRC)handle;
@@ -441,19 +460,17 @@ HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR name, LPCWSTR type)
 HRSRC       WINAPI FindResourceA(HMODULE hm, LPCSTR name, LPCSTR type)
 {
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    if (!hm || (!name && !type))
+    if (!name && !type)
         return NULL;
 
-    int id = reinterpret_cast<int>(hm);
-    auto it = g_dlls.find(id);
-    if (it == g_dlls.end())
+    const Resources* rsrc = get_module_resources(hm);
+    if (!rsrc)
         return NULL;
 
-    const Resources& rsrc = it->second->rsrc;
     ResIdent type_ident = make_type_ident(hm, type);
     ResIdent name_ident = make_name_ident(name);
 
-    const ResourceData* data = rsrc.find(type_ident, name_ident, 0 /*lang*/);
+    const ResourceData* data = rsrc->find(type_ident, name_ident, 0 /*lang*/);
 
     auto* handle = create_resource_handle(data, 0);
     return (HRSRC)handle;
@@ -462,22 +479,20 @@ HRSRC       WINAPI FindResourceA(HMODULE hm, LPCSTR name, LPCSTR type)
 HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR name, LPCWSTR type, WORD lang)
 {
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    if (!hm || (!name && !type))
+    if (!name && !type)
         return NULL;
 
-    int id = reinterpret_cast<int>(hm);
-    auto it = g_dlls.find(id);
-    if (it == g_dlls.end())
+    const Resources* rsrc = get_module_resources(hm);
+    if (!rsrc)
         return NULL;
 
-    const Resources& rsrc = it->second->rsrc;
     ResIdent type_ident = make_type_ident(hm, type);
     ResIdent name_ident = make_name_ident(name);
     DWORD lang_dword = lang;
 
-    const ResourceData* data = rsrc.find(type_ident, name_ident, lang_dword);
+    const ResourceData* data = rsrc->find(type_ident, name_ident, lang_dword);
     if (!data)
-        data = rsrc.find(name_ident, type_ident, lang_dword);
+        data = rsrc->find(name_ident, type_ident, lang_dword);
 
     auto* handle = create_resource_handle(data, lang_dword);
     return (HRSRC)handle;
@@ -486,20 +501,18 @@ HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR name, LPCWSTR type, WORD 
 HRSRC       WINAPI FindResourceExA(HMODULE hm, LPCSTR name, LPCSTR type, WORD lang)
 {
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    if (!hm || (!name && !type))
+    if (!name && !type)
         return NULL;
 
-    int id = reinterpret_cast<int>(hm);
-    auto it = g_dlls.find(id);
-    if (it == g_dlls.end())
+    const Resources* rsrc = get_module_resources(hm);
+    if (!rsrc)
         return NULL;
 
-    const Resources& rsrc = it->second->rsrc;
     ResIdent type_ident = make_type_ident(hm, type);
     ResIdent name_ident = make_name_ident(name);
     DWORD lang_dword = lang;
 
-    const ResourceData* data = rsrc.find(type_ident, name_ident, lang_dword);
+    const ResourceData* data = rsrc->find(type_ident, name_ident, lang_dword);
 
     auto* handle = create_resource_handle(data, lang_dword);
     return (HRSRC)handle;
@@ -508,12 +521,10 @@ HRSRC       WINAPI FindResourceExA(HMODULE hm, LPCSTR name, LPCSTR type, WORD la
 HGLOBAL     WINAPI LoadResource(HMODULE hm, HRSRC rs)
 {
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    if (!hm || !rs)
+    if (!rs)
         return NULL;
 
-    int id = reinterpret_cast<int>(hm);
-    auto it = g_dlls.find(id);
-    if (it == g_dlls.end())
+    if (!get_module_resources(hm))
         return NULL;
 
     ResourceHandle* handle = reinterpret_cast<ResourceHandle*>(rs);
@@ -531,12 +542,11 @@ LPVOID      WINAPI LockResource(HGLOBAL hg)
 
 DWORD       WINAPI SizeofResource(HMODULE hm, HRSRC rs)
 {
-    if (!hm || !rs)
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
+    if (!rs)
         return 0;
 
-    int id = reinterpret_cast<int>(hm);
-    auto it = g_dlls.find(id);
-    if (it == g_dlls.end())
+    if (!get_module_resources(hm))
         return 0;
 
     ResourceHandle* handle = reinterpret_cast<ResourceHandle*>(rs);

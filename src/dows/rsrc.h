@@ -61,3 +61,4 @@ struct Resources {
 };
 
 struct Resources dows_load_resource(const std::string& dll_path);
+struct Resources dows_load_executable_resource();
