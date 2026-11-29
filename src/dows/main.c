@@ -19,6 +19,14 @@ typedef IStream *LPSTREAM;
 
 typedef wchar_t OLECHAR;
 typedef OLECHAR *LPOLESTR;
+typedef void *IBindCtx;
+
+typedef struct tagOPENFILENAMEA OPENFILENAMEA;
+typedef OPENFILENAMEA *LPOPENFILENAMEA;
+typedef struct tagOPENFILENAMEW OPENFILENAMEW;
+typedef OPENFILENAMEW *LPOPENFILENAMEW;
+
+typedef struct AtlThunkData_t AtlThunkData_t;
 
 #include <stdio.h>
 #include <errno.h>
@@ -1727,3 +1735,97 @@ NTSTATUS WINAPI NtOpenThread( HANDLE *handle, ACCESS_MASK access,
     SERVER_END_REQ;
     return ret;
 }
+
+void WINAPI DragAcceptFiles(HWND hwnd, BOOL accept)
+{
+    abort();
+}
+
+UINT WINAPI DragQueryFileW(HDROP drop, UINT index, LPWSTR filename, UINT length)
+{
+    abort();
+}
+
+void WINAPI DragFinish(HDROP drop)
+{
+    abort();
+}
+
+BOOL WINAPI MoveWindow(HWND hwnd, INT x, INT y, INT width, INT height, BOOL repaint)
+{
+    abort();
+}
+
+BOOL WINAPI CreateDirectoryW(LPCWSTR name, LPSECURITY_ATTRIBUTES attributes)
+{
+    abort();
+}
+
+BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable)
+{
+    abort();
+}
+
+HMENU WINAPI CreatePopupMenu(void)
+{
+    abort();
+}
+
+BOOL WINAPI DestroyMenu(HMENU menu)
+{
+    abort();
+}
+
+BOOL WINAPI HeapDestroy(HANDLE heap)
+{
+    abort();
+}
+
+AtlThunkData_t *WINAPI AtlThunk_AllocateData(void)
+{
+    abort();
+}
+
+void WINAPI AtlThunk_InitData(AtlThunkData_t *thunk, void *proc, size_t first_parameter)
+{
+    abort();
+}
+
+WNDPROC WINAPI AtlThunk_DataToCode(AtlThunkData_t *thunk)
+{
+    abort();
+}
+
+void WINAPI AtlThunk_FreeData(AtlThunkData_t *thunk)
+{
+    abort();
+}
+
+HRESULT WINAPI SHCreateItemFromParsingName(PCWSTR path, IBindCtx *bind_ctx, REFIID iid, void **object)
+{
+    abort();
+}
+
+HINSTANCE WINAPI ShellExecuteA(HWND hwnd, LPCSTR operation, LPCSTR file, LPCSTR parameters,
+                               LPCSTR directory, INT show_command)
+{
+    abort();
+}
+
+BOOL WINAPI GetOpenFileNameA(LPOPENFILENAMEA open_filename)
+{
+    abort();
+}
+
+BOOL WINAPI GetSaveFileNameA(LPOPENFILENAMEA save_filename)
+{
+    abort();
+}
+
+BOOL WINAPI GetSaveFileNameW(LPOPENFILENAMEW save_filename)
+{
+    abort();
+}
+
+DEFINE_GUID(CLSID_FileOpenDialog, 0xdc1c5a9c, 0xe88a, 0x4dde,
+            0xa5, 0xa1, 0x60, 0xf8, 0x2a, 0x20, 0xae, 0xf7);

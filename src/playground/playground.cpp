@@ -1,10 +1,13 @@
-#include <windows.h>
+#include "stdafx.h"
+
+#include "SdcardFsUI.h"
 
 extern "C" void dows_init();
 
 int main(void) {
     dows_init();
 
-    MessageBoxA(NULL, "This a test message that I am expecting to show up!", "Title", MB_YESNOCANCEL);
+    CSdcardFsUI().Display(NULL);
+
     return 0;
 }

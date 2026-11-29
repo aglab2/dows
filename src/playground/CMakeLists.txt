@@ -5,6 +5,7 @@ add_executable(playground
     Common/WinEscape.cpp
     ff.cpp
     diskio.cpp
+    ffunicode.cpp
 )
 target_compile_definitions(playground PRIVATE UNICODE _UNICODE)
 target_link_libraries(playground PRIVATE dows)
