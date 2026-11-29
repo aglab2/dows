@@ -14,4 +14,4 @@ target_compile_definitions(atl PRIVATE
     -D_ATL_
 )
 
-target_include_directories(atl PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/include/atl)
+target_include_directories(atl PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/include/atl)

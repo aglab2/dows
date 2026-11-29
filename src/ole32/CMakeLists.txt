@@ -48,4 +48,4 @@ target_compile_definitions(ole32 PRIVATE
     -D_OLE32_ -DENTRY_PREFIX=OLE32_ -DPROXY_CLSID=CLSID_PSFactoryBuffer -DWINE_REGISTER_DLL
 )
 
-target_include_directories(ole32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(ole32 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

@@ -38,4 +38,4 @@ target_compile_definitions(gdi32 PRIVATE
     -D_GDI32_
 )
 
-target_include_directories(gdi32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(gdi32 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

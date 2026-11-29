@@ -129,7 +129,7 @@ endforeach()
 target_compile_definitions(winex11 PRIVATE -DHAVE_LIBXSHAPE)
 target_compile_definitions(winex11 PRIVATE -DHAVE_LIBXXSHM)
 
-target_include_directories(winex11 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${X11_INCLUDE_DIR})
+target_include_directories(winex11 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${X11_INCLUDE_DIR})
 if(XKBCOMMON_INCLUDE_DIR)
     target_include_directories(winex11 PRIVATE ${XKBCOMMON_INCLUDE_DIR})
 endif()

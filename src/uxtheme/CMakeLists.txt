@@ -28,4 +28,4 @@ target_compile_definitions(uxtheme PRIVATE
     -D_UXTHEME_
 )
 
-target_include_directories(uxtheme PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(uxtheme PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

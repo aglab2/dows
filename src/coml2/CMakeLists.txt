@@ -13,4 +13,4 @@ set_target_properties(coml2 PROPERTIES
 )
 target_link_options(coml2 PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/coml2.sym")
 
-target_include_directories(coml2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(coml2 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

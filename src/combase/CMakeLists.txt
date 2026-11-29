@@ -22,4 +22,4 @@ set_target_properties(combase PROPERTIES
 )
 target_link_options(combase PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/combase.sym")
 
-target_include_directories(combase PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(combase PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

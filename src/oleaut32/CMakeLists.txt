@@ -36,4 +36,4 @@ target_compile_definitions(oleaut32 PRIVATE
     -D_OLEAUT32_ -DENTRY_PREFIX=OLEAUTPS_ -DPROXY_DELEGATION -DWINE_REGISTER_DLL -DPROXY_CLSID=CLSID_PSFactoryBuffer
 )
 
-target_include_directories(oleaut32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(oleaut32 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

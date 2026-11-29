@@ -97,7 +97,7 @@ target_compile_definitions(user32 PRIVATE
     -D_USER32_
 )
 
-target_include_directories(user32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(user32 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(user32 PRIVATE ${PNG_LIBRARIES})
 
 add_dependencies(user32 user32_res)
