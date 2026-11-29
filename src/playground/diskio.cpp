@@ -12,10 +12,7 @@ namespace FF
 		if (Disk)
 			return 0;
 
-		CPath isoPath(g_Settings->LoadStringVal(Cmd_AppdataDirectory).c_str(), "AUTO0.iso");
-		const char* isoStr = isoPath;
-
-		Disk = fopen(isoStr, "r+b");
+		Disk = fopen("AUTO0.iso", "r+b");
 		return Disk ? 0 : 1;
 	}
 

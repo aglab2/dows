@@ -614,7 +614,8 @@ void WINAPI memcpy_s(void *dst, size_t size, const void *src, size_t count)
 
 void *WINAPI _recalloc(void *ptr, size_t count, size_t size)
 {
-    abort();
+    if (count != 0 && size > (size_t)-1 / count) return NULL;
+    return realloc(ptr, count * size);
 }
 
 DWORD WINAPI WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds)

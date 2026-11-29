@@ -11,6 +11,10 @@
 #ifndef __ATLBASE_H__
 #define __ATLBASE_H__
 
+#ifndef _freea
+#define _freea(p) ((void)0)
+#endif
+
 #pragma once
 
 #ifdef _ATL_ALL_USER_WARNINGS

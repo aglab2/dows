@@ -1,4 +1,11 @@
-add_executable(playground playground.cpp SdcardFsUI.cpp)
+add_executable(playground
+    playground.cpp
+    SdcardFsUI.cpp
+    Common/StrKit.cpp
+    Common/WinEscape.cpp
+    ff.cpp
+    diskio.cpp
+)
 target_compile_definitions(playground PRIVATE UNICODE _UNICODE)
 target_link_libraries(playground PRIVATE dows)
 target_link_libraries(playground PRIVATE user32)

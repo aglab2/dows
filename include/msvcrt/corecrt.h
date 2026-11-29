@@ -21,6 +21,14 @@
 #ifndef __WINE_CORECRT_H
 #define __WINE_CORECRT_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+void *_recalloc(void *memblock, size_t num, size_t size);
+#ifdef __cplusplus
+}
+#endif
+
 #ifndef __WINE_USE_MSVCRT
 #define __WINE_USE_MSVCRT
 #endif

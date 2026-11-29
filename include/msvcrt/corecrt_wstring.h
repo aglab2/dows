@@ -59,6 +59,8 @@ _ACRTIMP errno_t       __cdecl wcstombs_s(size_t*,char*,size_t,const wchar_t*,si
 
 _ACRTIMP errno_t       __cdecl _wsplitpath_s(const wchar_t*,wchar_t*,size_t,wchar_t*,size_t, wchar_t*,size_t,wchar_t*,size_t);
 _ACRTIMP int           __cdecl _makepath_s(char*,size_t,const char*,const char*,const char*,const char*);
+_ACRTIMP errno_t __cdecl _wmakepath_s(wchar_t* path,size_t size,const wchar_t* drive,const wchar_t* dir,const wchar_t* fname,const wchar_t* ext);
+_ACRTIMP int __cdecl _wtoi(const wchar_t* str);
 
 _ACRTIMP extern int _putws (const wchar_t *__s);
 

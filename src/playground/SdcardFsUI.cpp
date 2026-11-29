@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cwctype>
+#include <dirent.h>
 
 namespace
 {
@@ -308,7 +309,7 @@ LRESULT CSdcardFsUI::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
     NavigateToPath("/");
     ResizeControlsToClient();
 
-    DragAcceptFiles(true);
+    DragAcceptFiles(m_hWnd, TRUE);
 
     return TRUE;
 }
@@ -708,7 +709,7 @@ void CSdcardFsUI::UploadSelected(const std::vector<std::wstring>& selectedHostPa
             {
                 if (failPrompts)
                 {
-                    auto resx = PromptForReplacement(m_hWnd, selectedHostPath, false);
+                    auto resx = PromptForReplacement(m_hWnd, selectedHostPath, L"could not be created", false);
                     if (resx == ReplaceDecision::Cancel)
                         break;
                     if (resx == ReplaceDecision::SkipAll)
@@ -717,12 +718,12 @@ void CSdcardFsUI::UploadSelected(const std::vector<std::wstring>& selectedHostPa
             }
             else
             {
-                DIR* dir = _wopendir(selectedHostPath.c_str());
+                DIR* dir = opendir(ToUtf8(selectedHostPath).c_str());
                 if (!dir)
                 {
                     if (failPrompts)
                     {
-                        auto resx = PromptForReplacement(m_hWnd, selectedHostPath, false);
+                        auto resx = PromptForReplacement(m_hWnd, selectedHostPath, L"could not be opened", false);
                         if (resx == ReplaceDecision::Cancel)
                             break;
                         if (resx == ReplaceDecision::SkipAll)
@@ -733,11 +734,12 @@ void CSdcardFsUI::UploadSelected(const std::vector<std::wstring>& selectedHostPa
 
                 while (auto entry = readdir(dir))
                 {
-                    if (wcscmp(entry->d_name, L".") == 0 || wcscmp(entry->d_name, L"..") == 0)
+                    std::wstring entryName = ToWide(entry->d_name);
+                    if (entryName == L"." || entryName == L"..")
                     {
                         continue;
                     }
-                    std::wstring childHostPath = selectedHostPath + L"\\" + entry->d_name;
+                    std::wstring childHostPath = selectedHostPath + L"\\" + entryName;
                     std::string childDestinationPath = destinationFile;
                     actions.push_back(Action{ std::move(childHostPath), std::move(childDestinationPath) });
                 }
@@ -880,7 +882,7 @@ void CSdcardFsUI::OnDownloadSelected()
             {
                 if (failPrompts)
                 {
-                    auto decision = PromptForReplacement(m_hWnd, destinationFile, false);
+                    auto decision = PromptForReplacement(m_hWnd, destinationFile, L"could not be created", false);
                     if (decision == ReplaceDecision::Cancel)
                         break;
                     if (decision == ReplaceDecision::SkipAll)
@@ -895,7 +897,7 @@ void CSdcardFsUI::OnDownloadSelected()
                 {
                     if (failPrompts)
                     {
-                        auto decision = PromptForReplacement(m_hWnd, destinationFile, false);
+                        auto decision = PromptForReplacement(m_hWnd, destinationFile, L"could not be opened", false);
                         if (decision == ReplaceDecision::Cancel)
                             break;
                         if (decision == ReplaceDecision::SkipAll)
@@ -1100,7 +1102,8 @@ FF::FRESULT CSdcardFsUI::FsUploadFile(const std::wstring& hostFilePath, const st
         return result;
     }
 
-    FILE* inputFile = _wfopen(hostFilePath.c_str(), L"rb");
+    std::string hostUtf8Path = ToUtf8(hostFilePath);
+    FILE* inputFile = fopen(hostUtf8Path.c_str(), "rb");
     if (!inputFile)
     {
         FF::f_close(&fil);
@@ -1139,7 +1142,8 @@ FF::FRESULT CSdcardFsUI::FsDownloadFile(const std::string& fsSourcePath, const s
         return result;
     }
 
-    FILE* outFile = _wfopen(hostDestinationPath.c_str(), canReplace ? L"wb" : L"wbx");
+    std::string hostUtf8Path = ToUtf8(hostDestinationPath);
+    FILE* outFile = fopen(hostUtf8Path.c_str(), canReplace ? "wb" : "wx");
     if (!outFile)
     {
         FF::f_close(&fil);

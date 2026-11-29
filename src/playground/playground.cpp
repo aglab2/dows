@@ -1,6 +1,6 @@
 #include <windows.h>
 
-extern void dows_init();
+extern "C" void dows_init();
 
 int main(void) {
     dows_init();
