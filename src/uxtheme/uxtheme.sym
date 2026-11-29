@@ -89,6 +89,10 @@ WINE_1.0 {
     ShouldSystemUseDarkMode;
     ThemeHooksInstall;
     ThemeHooksRemove;
+    CLSID_ImageList;
+    IID_IImageList;
+    IID_IImageList2;
+    LIBID_CommonControlObjects;
   local:
     *;
 };

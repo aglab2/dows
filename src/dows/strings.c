@@ -19,7 +19,7 @@
 INT WINAPI WideCharToMultiByte(UINT codepage, DWORD flags, LPCWSTR src, INT srclen,
                                LPSTR dst, INT dstlen, LPCSTR defchar, BOOL *used)
 {
-    if (codepage != CP_UTF8 && codepage != CP_ACP) abort();
+    if (codepage != CP_UTF8 && codepage != CP_ACP && codepage != 1252) abort();
 
     size_t r = wcsnrtombs(dst, &src, dst ? (size_t)dstlen : SIZE_MAX, srclen, NULL);
     if (r == (size_t)-1) return 0;
@@ -29,7 +29,7 @@ INT WINAPI WideCharToMultiByte(UINT codepage, DWORD flags, LPCWSTR src, INT srcl
 INT WINAPI MultiByteToWideChar(UINT codepage, DWORD flags, const char *src, INT srclen,
                                WCHAR *dst, INT dstlen)
 {
-    if (codepage != CP_UTF8 && codepage != CP_ACP) abort();
+    if (codepage != CP_UTF8 && codepage != CP_ACP && codepage != 1252) abort();
 
     size_t r = mbsnrtowcs(dst, &src, dst ? (size_t)dstlen : SIZE_MAX, srclen, NULL);
     if (r == (size_t)-1) return 0;

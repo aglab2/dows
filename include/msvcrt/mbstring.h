@@ -10,6 +10,7 @@
 
 #include "corecrt_wstdio.h"
 #include <ctype.h>
+#include <errno.h>
 #include <string.h>
 #include <strings.h>
 #include <wchar.h>
@@ -107,6 +108,7 @@ static inline wchar_t* __cdecl _wcsrev(wchar_t* str)
 #define _MAX_PATH 260
 #define _MAX_FNAME          256
 #define _TRUNCATE ((size_t)-1)
+#define USHRT_MAX   0xffff
 
 #define __max(a,b) (((a) > (b)) ? (a) : (b))
 #define __min(a,b) (((a) < (b)) ? (a) : (b))

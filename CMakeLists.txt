@@ -57,11 +57,12 @@ add_subdirectory(src/oleaut32)
 add_subdirectory(src/combase)
 add_subdirectory(src/coml2)
 add_subdirectory(src/imm32)
+add_subdirectory(src/uxtheme)
+add_subdirectory(src/comctl32)
 add_subdirectory(src/playground)
 add_subdirectory(src/server)
 add_subdirectory(src/winex11.drv)
 add_subdirectory(src/winewayland.drv)
-add_subdirectory(src/uxtheme)
 
 # Copy Fonts directory to build directory for runtime font access
 file(COPY Fonts DESTINATION .)

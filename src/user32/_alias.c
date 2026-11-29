@@ -513,10 +513,10 @@ void CopyAcceleratorTableW(LONG arg_0, void* arg_1, LONG arg_2)
 //     NtUserCreateMenu();
 // }
 
-// void CreatePopupMenu(void)
-// {
-//     NtUserCreatePopupMenu();
-// }
+void CreatePopupMenu(void)
+{
+    NtUserCreatePopupMenu();
+}
 
 // extern LRESULT DialogWndProcA(HWND,UINT,WPARAM,LPARAM);
 // void DefDlgProcA(LONG arg_0, LONG arg_1, LONG arg_2, LONG arg_3)
@@ -575,10 +575,10 @@ void CopyAcceleratorTableW(LONG arg_0, void* arg_1, LONG arg_2)
 //     NtUserDestroyCaret();
 // }
 
-// void DestroyMenu(LONG arg_0)
-// {
-//     NtUserDestroyMenu(arg_0);
-// }
+void DestroyMenu(LONG arg_0)
+{
+    NtUserDestroyMenu(arg_0);
+}
 
 void DestroyWindow(LONG arg_0)
 {
@@ -705,10 +705,10 @@ void EmptyClipboard(void)
 //     NtUserEnableTouchPad();
 // }
 
-// void EnableWindow(LONG arg_0, LONG arg_1)
-// {
-//     NtUserEnableWindow(arg_0, arg_1);
-// }
+void EnableWindow(LONG arg_0, LONG arg_1)
+{
+    NtUserEnableWindow(arg_0, arg_1);
+}
 
 // void EnableWindowGDIScaledDpiMessage(void)
 // {
@@ -1295,10 +1295,10 @@ void KillTimer(LONG arg_0, LONG arg_1)
 //     NtUserMessageBeep(arg_0);
 // }
 
-// void MoveWindow(LONG arg_0, LONG arg_1, LONG arg_2, LONG arg_3, LONG arg_4, LONG arg_5)
-// {
-//     NtUserMoveWindow(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5);
-// }
+void MoveWindow(LONG arg_0, LONG arg_1, LONG arg_2, LONG arg_3, LONG arg_4, LONG arg_5)
+{
+    NtUserMoveWindow(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5);
+}
 
 // void MsgWaitForMultipleObjectsEx(LONG arg_0, void* arg_1, LONG arg_2, LONG arg_3, LONG arg_4)
 // {
@@ -1310,10 +1310,10 @@ void KillTimer(LONG arg_0, LONG arg_1)
 //     NtUserNavigateFocus();
 // }
 
-// void NotifyWinEvent(LONG arg_0, LONG arg_1, LONG arg_2, LONG arg_3)
-// {
-//     NtUserNotifyWinEvent(arg_0, arg_1, arg_2, arg_3);
-// }
+void NotifyWinEvent(LONG arg_0, LONG arg_1, LONG arg_2, LONG arg_3)
+{
+    NtUserNotifyWinEvent(arg_0, arg_1, arg_2, arg_3);
+}
 
 // void OpenInputDesktop(LONG arg_0, LONG arg_1, LONG arg_2)
 // {
@@ -1455,10 +1455,10 @@ void ReleaseDC(LONG arg_0, LONG arg_1)
 //     NtUserScrollDC(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6);
 // }
 
-// void ScrollWindowEx(LONG arg_0, LONG arg_1, LONG arg_2, void* arg_3, void* arg_4, LONG arg_5, void* arg_6, LONG arg_7)
-// {
-//     NtUserScrollWindowEx(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, arg_7);
-// }
+void ScrollWindowEx(LONG arg_0, LONG arg_1, LONG arg_2, void* arg_3, void* arg_4, LONG arg_5, void* arg_6, LONG arg_7)
+{
+    NtUserScrollWindowEx(arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, arg_7);
+}
 
 // void SendEventMessage(void)
 // {
@@ -1705,10 +1705,10 @@ void SetFocus(LONG arg_0)
 //     NtUserSetProgmanWindow(arg_0);
 // }
 
-// void SetScrollInfo(LONG arg_0, LONG arg_1, void* arg_2, LONG arg_3)
-// {
-//     NtUserSetScrollInfo(arg_0, arg_1, arg_2, arg_3);
-// }
+void SetScrollInfo(LONG arg_0, LONG arg_1, void* arg_2, LONG arg_3)
+{
+    NtUserSetScrollInfo(arg_0, arg_1, arg_2, arg_3);
+}
 
 // void SetShellWindowEx(LONG arg_0, LONG arg_1)
 // {

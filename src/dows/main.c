@@ -9,6 +9,7 @@
 #include <wchar.h>
 #include <wctype.h>
 #include <ntstatus.h>
+#include <malloc.h>
 
 #include "../server/thread.h"
 #include "wine/server.h"
@@ -34,7 +35,7 @@ typedef struct AtlThunkData_t AtlThunkData_t;
 
 BOOL        WINAPI GlobalUnlock(HGLOBAL hMem)
 {
-    abort();
+    return 0;
 }
 
 HGLOBAL     WINAPI GlobalFree(HGLOBAL hMem)
@@ -182,29 +183,33 @@ HLOCAL      WINAPI LocalReAlloc(HLOCAL,SIZE_T,UINT)
     abort();
 }
 
-SIZE_T      WINAPI LocalSize(HLOCAL)
+SIZE_T      WINAPI LocalSize(HLOCAL ptr)
 {
-    abort();
+    return malloc_usable_size(ptr);
 }
 
 LPVOID      WINAPI LocalLock(HLOCAL hMem)
 {
-    abort();
+    return hMem;
 }
 
 BOOL        WINAPI LocalUnlock(HLOCAL)
 {
-    abort();
+    return 0;
 }
 
-HLOCAL      WINAPI LocalFree(HLOCAL)
+HLOCAL      WINAPI LocalFree(HLOCAL mem)
 {
-    abort();
+    free(mem);
 }
 
-HLOCAL      WINAPI LocalAlloc(UINT,SIZE_T)
+HLOCAL      WINAPI LocalAlloc(UINT flags, SIZE_T sz)
 {
-    abort();
+    void* ptr = malloc(sz);
+    if (flags & LMEM_ZEROINIT)
+        memset(ptr, 0, sz);
+
+    return ptr;
 }
 
 LPVOID      WINAPI HeapReAlloc(HANDLE,DWORD,LPVOID,SIZE_T)
@@ -1372,8 +1377,7 @@ PVOID WINAPI RtlImageDirectoryEntryToData(HMODULE Base, BOOL MappedAsImage, WORD
 
 NTSTATUS WINAPI RtlFindActivationContextSectionString(ULONG, const GUID*, ULONG, const UNICODE_STRING*, PVOID)
 {
-    printf("%s\n", __func__);
-    return -1;
+    return STATUS_SXS_KEY_NOT_FOUND;
 }
 
 PVOID WINAPI RtlImageRvaToVa(const IMAGE_NT_HEADERS*, HMODULE, DWORD, IMAGE_SECTION_HEADER**)
@@ -1733,7 +1737,7 @@ NTSTATUS WINAPI NtOpenThread( HANDLE *handle, ACCESS_MASK access,
 
 void WINAPI DragAcceptFiles(HWND hwnd, BOOL accept)
 {
-    abort();
+    printf("%s\n", __func__);
 }
 
 UINT WINAPI DragQueryFileW(HDROP drop, UINT index, LPWSTR filename, UINT length)
@@ -1746,27 +1750,7 @@ void WINAPI DragFinish(HDROP drop)
     abort();
 }
 
-BOOL WINAPI MoveWindow(HWND hwnd, INT x, INT y, INT width, INT height, BOOL repaint)
-{
-    abort();
-}
-
 BOOL WINAPI CreateDirectoryW(LPCWSTR name, LPSECURITY_ATTRIBUTES attributes)
-{
-    abort();
-}
-
-BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable)
-{
-    abort();
-}
-
-HMENU WINAPI CreatePopupMenu(void)
-{
-    abort();
-}
-
-BOOL WINAPI DestroyMenu(HMENU menu)
 {
     abort();
 }
