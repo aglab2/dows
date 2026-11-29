@@ -28,6 +28,7 @@
 #include <ctype.h>
 #include <limits.h>
 #include <sys/types.h>
+#include <locale.h>
 
 #include "../tools.h"
 #include "wrc.h"
@@ -385,6 +386,7 @@ static void option_callback( int optc, char *optarg )
 int main(int argc,char *argv[])
 {
 	int i;
+    setlocale(LC_CTYPE, "C.UTF-8");
 
         init_signals( exit_on_signal );
         bindir = get_bindir( argv[0] );

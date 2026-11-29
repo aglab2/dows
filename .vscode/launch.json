@@ -23,6 +23,26 @@
                 }
             ],
             "preLaunchTask": ""
+        },
+        {
+            "name": "gdb: wrc",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/buildx/wrc",
+            "args": [ "-I/home/admin/Documents/dows/include", "/home/admin/Documents/git/Luna-Project64/Source/Project64/UserInterface/UIResources.rc" ],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "gdb",
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                }
+            ],
+            "preLaunchTask": ""
         }
     ]
 }

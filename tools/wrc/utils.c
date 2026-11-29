@@ -26,6 +26,7 @@
 #include <stdarg.h>
 #include <string.h>
 #include <ctype.h>
+#include <wchar.h>
 
 #include "../tools.h"
 #include "wrc.h"
@@ -436,9 +437,13 @@ static WCHAR *codepage_to_unicode( int codepage, const char *src, int srclen, in
 {
     WCHAR *dst = xmalloc( (srclen + 2) * sizeof(WCHAR) );
     *dstlen = (srclen + 1) * sizeof(WCHAR);
-    size_t ret = mbstowcs(dst, src, (size_t)*dstlen);
-    ret++;
-    if (!ret) return NULL;
+    size_t ret = mbsnrtowcs(dst, &src, (size_t)*dstlen, srclen, NULL);
+    if (-1 == ret)
+    {
+        int err = errno;
+        printf("%d\n", err);
+        return NULL;
+    }
     dst[ret] = 0;
     *dstlen = ret;
     return dst;
