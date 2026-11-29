@@ -123,16 +123,4 @@ HINSTANCE CAtlBaseModule::GetHInstanceAt(_In_ int i) throw()
 
 CAtlBaseModule	_AtlBaseModule;
 
-BOOL _AtlInitializeCriticalSectionEx(_Out_ LPCRITICAL_SECTION lpCriticalSection, _In_ DWORD dwSpinCount, _In_ DWORD Flags)
-{
-#if (NTDDI_VERSION >= NTDDI_VISTA) && !defined(_USING_V110_SDK71_) && !defined(_ATL_XP_TARGETING)
-	// InitializeCriticalSectionEx is available in Vista or later, desktop or store apps
-	return ::InitializeCriticalSectionEx(lpCriticalSection, dwSpinCount, Flags);
-#else
-	UNREFERENCED_PARAMETER(Flags);
-
-	// ...otherwise fall back to using InitializeCriticalSectionAndSpinCount.
-	return ::InitializeCriticalSectionAndSpinCount(lpCriticalSection, dwSpinCount);
-#endif
-}
 };  // namespace ATL

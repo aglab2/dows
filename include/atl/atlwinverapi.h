@@ -22,8 +22,8 @@
 #pragma warning(disable: 4949) // pragmas 'managed' and 'unmanaged' are meaningful only when compiled with /clr
 
 #include <atldef.h>
-#include <windows.h>
-#include <ole2.h>
+#include <Windows.h>
+#include <Ole2.h>
 #include <sdkddkver.h>
 
 #include <__atlmfc_core.h>

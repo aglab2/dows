@@ -40,7 +40,7 @@
 #endif // __RPCNDR_H_VERSION__
 
 #ifndef COM_NO_WINDOWS_H
-#include "windows.h"
+#include "Windows.h"
 #include "ole2.h"
 #endif /*COM_NO_WINDOWS_H*/
 
@@ -116,8 +116,8 @@ typedef interface IAccessibleServer IAccessibleServer;
 
 
 /* header files for imported files */
-#include "oaidl.h"
-#include "ocidl.h"
+#include "OAIdl.h"
+#include "OCIdl.h"
 #include "oleacc.h"
 
 #ifdef __cplusplus

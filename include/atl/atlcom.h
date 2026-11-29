@@ -4374,7 +4374,7 @@ public:
 				if (_pAtlAutoThreadModule == NULL)
 					return E_FAIL;
 
-				hRes = _pAtlAutoThreadModule->CreateInstance(m_pfnCreateInstance, riid, ppvObj);
+				hRes = _pAtlAutoThreadModule->CreateInstance((void*) m_pfnCreateInstance, riid, ppvObj);
 			}
 		}
 		return hRes;
@@ -4394,7 +4394,6 @@ public:
 #endif // _ATL_STATIC_LIB_IMPL
 
 #endif // _ATL_USE_WINAPI_FAMILY_DESKTOP_APP
-
 
 #ifndef _ATL_STATIC_LIB_IMPL
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -4553,7 +4552,7 @@ public:
 
 #ifdef _ATL_USE_WINAPI_FAMILY_DESKTOP_APP
 
-#if 1
+#ifndef _ATL_STATIC_LIB_IMPL
 
 // ATL doesn't support multiple LCID's at the same time
 // Whatever LCID is queried for first is the one that is used.

@@ -13,8 +13,6 @@
 
 #pragma once
 
-#include <windows.h>
-
 #pragma warning(disable : 4619)	// there is no warning number
 
 // Check if building using WINAPI_FAMILY_APP
@@ -735,8 +733,8 @@ _Ret_z_ inline __declspec(noalias) T* SAL_Assume_notnull_for_opt_z_(_In_opt_z_ T
 #ifndef _WINSOCKAPI_
 #include <WinSock2.h>
 #endif
-#include <Windows.h>
 #endif
+#include <Windows.h>
 
 namespace ATL
 {

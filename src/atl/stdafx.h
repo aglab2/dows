@@ -8,7 +8,7 @@
 // See these sources for detailed information regarding the	
 // Active Template Library product.
 
-#define _ATL_STATIC_LIB_IMPL
+// #define _ATL_STATIC_LIB_IMPL
 // #define _ATL_DEBUG_INTERFACES
 
 #include <atlbase.h>

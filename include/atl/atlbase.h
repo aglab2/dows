@@ -68,7 +68,7 @@
 
 #include <atldef.h>
 #include <atlcore.h>
-#include <ole2.h>
+#include <Ole2.h>
 #ifdef _ATL_USE_WINAPI_FAMILY_PHONE_APP
 #include <OleAuto.h>
 #endif // _ATL_USE_WINAPI_FAMILY_PHONE_APP
@@ -84,7 +84,7 @@
 #include <limits.h>
 
 #ifndef _ATL_USE_WINAPI_FAMILY_PHONE_APP
-#include <olectl.h>
+#include <OleCtl.h>
 #else // _ATL_USE_WINAPI_FAMILY_PHONE_APP
 #include <OCIdl.h>
 #endif // _ATL_USE_WINAPI_FAMILY_PHONE_APP
@@ -100,7 +100,7 @@
 
 #include <atlconv.h>
 #ifndef _ATL_USE_WINAPI_FAMILY_PHONE_APP
-#include <shlwapi.h>
+#include <Shlwapi.h>
 #endif // _ATL_USE_WINAPI_FAMILY_PHONE_APP
 #include <atlsimpcoll.h>
 #include <atltrace.h>
@@ -2710,14 +2710,14 @@ public:
 	}
 };
 
-#ifdef _ATL_STATIC_LIB_IMPL
+#ifndef _ATL_STATIC_LIB_IMPL
 __declspec(selectany) CAtlComModule _AtlComModule;
 #endif
 
 #pragma managed(pop)
 
 
-#if defined(_ATL_DEBUG_INTERFACES) && defined(_ATL_STATIC_LIB_IMPL)
+#if defined(_ATL_DEBUG_INTERFACES) && !defined(_ATL_STATIC_LIB_IMPL)
 
 class CAtlDebugInterfacesModule
 {
@@ -2966,13 +2966,13 @@ public:
 	}
 };
 
-#ifdef _ATL_STATIC_LIB_IMPL
+#ifndef _ATL_STATIC_LIB_IMPL
 __declspec(selectany) CAtlWinModule _AtlWinModule;
 #endif
 
 #endif // _ATL_NO_WIN_SUPPORT
 
-#ifdef _ATL_STATIC_LIB_IMPL
+#ifndef _ATL_STATIC_LIB_IMPL
 class CAtlModule;
 __declspec(selectany) CAtlModule* _pAtlModule = NULL;
 #endif //  _ATL_STATIC_LIB_IMPL
@@ -3021,7 +3021,7 @@ __declspec (selectany) void *_pAtlReleaseManagedClassFactories = &_AtlReleaseMan
 
 #endif
 
-#ifdef _ATL_STATIC_LIB_IMPL
+#ifndef _ATL_STATIC_LIB_IMPL
 
 class ATL_NO_VTABLE CAtlModule :
 	public _ATL_MODULE
@@ -3376,7 +3376,7 @@ namespace __identifier("<AtlImplementationDetails>")
 
 #endif
 
-#ifdef _ATL_STATIC_LIB_IMPL
+#ifndef _ATL_STATIC_LIB_IMPL
 
 template <class T>
 class ATL_NO_VTABLE CAtlDllModuleT :
@@ -3497,7 +3497,7 @@ public :
 
 #pragma managed(push, off)
 
-#ifdef _ATL_STATIC_LIB_IMPL
+#ifndef _ATL_STATIC_LIB_IMPL
 
 template <class T>
 inline BOOL WINAPI CAtlDllModuleT<T>::DllMain(
@@ -3526,7 +3526,7 @@ inline BOOL WINAPI CAtlDllModuleT<T>::DllMain(
 
 #ifndef _AFX
 
-#ifdef _ATL_STATIC_LIB_IMPL
+#ifndef _ATL_STATIC_LIB_IMPL
 
 #ifdef _ATL_USE_WINAPI_FAMILY_DESKTOP_APP
 template <class T>
@@ -5451,7 +5451,7 @@ public:
 typedef Win32WaitTraits DefaultWaitTraits;
 #endif // _ATL_USE_WINAPI_FAMILY_DESKTOP_APP
 
-#ifdef _ATL_STATIC_LIB_IMPL
+#ifndef _ATL_STATIC_LIB_IMPL
 /////////////////////////////////////////////////////////////////////////////
 // GIT Pointer
 
@@ -6548,7 +6548,7 @@ inline HRESULT CComModule::UnregisterAppId(_In_z_ LPCTSTR pAppId)
 
 namespace ATL
 {
-#ifdef _ATL_STATIC_LIB_IMPL
+#ifndef _ATL_STATIC_LIB_IMPL
 
 #pragma warning(suppress: 6262) // Stack size of '2460' bytes is OK
 inline HRESULT WINAPI CAtlModule::UpdateRegistryFromResource(
@@ -7449,7 +7449,7 @@ ATLINLINE ATLAPIINL AtlRegisterTypeLib(
 	return hr;
 }
 
-#ifdef _ATL_STATIC_LIB_IMPL
+#ifndef _ATL_STATIC_LIB_IMPL
 
 inline ATL_DEPRECATED("AtlModuleRegisterTypeLib has been replaced by AtlRegisterTypeLib")
 HRESULT AtlModuleRegisterTypeLib(

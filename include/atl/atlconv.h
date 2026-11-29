@@ -70,20 +70,20 @@ typedef LPWSTR BSTR;// must (semantically) match typedef in oleauto.h
 
 extern "C"
 {
-__declspec(dllimport) _Ret_maybenull_z_ BSTR SysAllocString(_In_opt_z_ const OLECHAR *);
-__declspec(dllimport) _Ret_maybenull_z_ BSTR SysAllocStringLen(
+__declspec(dllimport) _Ret_maybenull_z_ BSTR __stdcall SysAllocString(_In_opt_z_ const OLECHAR *);
+__declspec(dllimport) _Ret_maybenull_z_ BSTR __stdcall SysAllocStringLen(
 	_In_reads_z_(nLen) const OLECHAR *,
 	_In_ UINT nLen);
-__declspec(dllimport) INT  SysReAllocStringLen(
+__declspec(dllimport) INT  __stdcall SysReAllocStringLen(
 	_Outptr_result_maybenull_z_ BSTR*,
 	_In_reads_opt_z_(nLen) const OLECHAR *,
 	_In_ UINT nLen);
-__declspec(dllimport) void SysFreeString(_In_opt_z_ BSTR);
+__declspec(dllimport) void __stdcall SysFreeString(_In_opt_z_ BSTR);
 }
 #endif
 
 // we use our own implementation of InterlockedExchangePointer because of problems with the one in system headers
-#if 0
+#ifdef _M_IX86
 #undef InterlockedExchangePointer
 inline void* WINAPI InterlockedExchangePointer(
 	_Inout_ void** pp,

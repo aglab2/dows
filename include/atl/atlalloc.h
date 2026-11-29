@@ -14,10 +14,8 @@
 #endif
 
 #include <atldef.h>
-#include <windows.h>
-#include <ole2.h>
-
-#include "wine/exception.h"
+#include <Windows.h>
+#include <Ole2.h>
 
 #include <__atlmfc_core.h>
 #pragma warning(push)

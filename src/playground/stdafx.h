@@ -7,8 +7,6 @@
 
 #define NOMINMAX
 
-#define _ATL_STATIC_LIB_IMPL
-
 // #include <Common/MemTest.h>
 // #include <Common/CriticalSection.h>
 // #include <Project64-core/Multilanguage.h>
