@@ -12,6 +12,8 @@
 
 #include <sys/mman.h>
 
+#include "kernel_private.h"
+
 static const UINT page_shift = 12;
 static const UINT_PTR host_page_size = 0x1000;
 static const UINT_PTR host_page_mask = 0xfff;
@@ -1448,4 +1450,130 @@ NTSTATUS WINAPI NtFreeVirtualMemory( HANDLE process, PVOID *addr_ptr, SIZE_T *si
     }
     server_leave_uninterrupted_section( &virtual_mutex, &sigset );
     return status;
+}
+
+/***********************************************************************
+ *             NtProtectVirtualMemory   (NTDLL.@)
+ *             ZwProtectVirtualMemory   (NTDLL.@)
+ */
+NTSTATUS WINAPI NtProtectVirtualMemory( HANDLE process, PVOID *addr_ptr, SIZE_T *size_ptr,
+                                        ULONG new_prot, ULONG *old_prot )
+{
+    struct file_view *view;
+    sigset_t sigset;
+    unsigned int status = STATUS_SUCCESS;
+    char *base;
+    BYTE vprot;
+    SIZE_T size = *size_ptr;
+    LPVOID addr = *addr_ptr;
+    DWORD old;
+
+    TRACE("%p %p %08lx %08x\n", process, addr, size, new_prot );
+
+    if (!old_prot)
+        return STATUS_ACCESS_VIOLATION;
+
+    if (process != NtCurrentProcess())
+    {
+        abort();
+    }
+
+    /* Fix the parameters */
+
+    size = ROUND_SIZE( addr, size, page_mask );
+    base = ROUND_ADDR( addr, page_mask );
+
+    server_enter_uninterrupted_section( &virtual_mutex, &sigset );
+
+    if ((view = find_view( base, size )))
+    {
+        /* Make sure all the pages are committed */
+        //if (get_committed_size( view, base, size, &vprot, VPROT_COMMITTED ) >= size && (vprot & VPROT_COMMITTED))
+        {
+            // old = get_win32_prot( vprot, view->protect );
+            status = set_protection( view, base, size, new_prot );
+        }
+        //else status = STATUS_NOT_COMMITTED;
+    }
+    else status = STATUS_INVALID_PARAMETER;
+
+    if (!status) VIRTUAL_DEBUG_DUMP_VIEW( view );
+
+    server_leave_uninterrupted_section( &virtual_mutex, &sigset );
+
+    if (status == STATUS_SUCCESS)
+    {
+        *addr_ptr = base;
+        *size_ptr = size;
+        *old_prot = old;
+    }
+    else *old_prot = PAGE_NOACCESS;
+    return status;
+}
+
+/***********************************************************************
+ *             VirtualAlloc   (kernelbase.@)
+ */
+LPVOID WINAPI DECLSPEC_HOTPATCH VirtualAlloc( void *addr, SIZE_T size, DWORD type, DWORD protect )
+{
+    return VirtualAllocEx( GetCurrentProcess(), addr, size, type, protect );
+}
+
+
+/***********************************************************************
+ *             VirtualAllocEx   (kernelbase.@)
+ */
+LPVOID WINAPI DECLSPEC_HOTPATCH VirtualAllocEx( HANDLE process, void *addr, SIZE_T size,
+                                                DWORD type, DWORD protect )
+{
+    LPVOID ret = addr;
+
+    if (!set_ntstatus( NtAllocateVirtualMemory( process, &ret, 0, &size, type, protect ))) return NULL;
+    return ret;
+}
+
+
+/***********************************************************************
+ *             VirtualFree   (kernelbase.@)
+ */
+BOOL WINAPI DECLSPEC_HOTPATCH VirtualFree( void *addr, SIZE_T size, DWORD type )
+{
+    return VirtualFreeEx( GetCurrentProcess(), addr, size, type );
+}
+
+
+/***********************************************************************
+ *             VirtualFreeEx   (kernelbase.@)
+ */
+BOOL WINAPI DECLSPEC_HOTPATCH VirtualFreeEx( HANDLE process, void *addr, SIZE_T size, DWORD type )
+{
+    if (type == MEM_RELEASE && size)
+    {
+        WARN( "Trying to release memory with specified size.\n" );
+        SetLastError( ERROR_INVALID_PARAMETER );
+        return FALSE;
+    }
+    return set_ntstatus( NtFreeVirtualMemory( process, &addr, &size, type ));
+}
+
+/***********************************************************************
+ *             VirtualProtect   (kernelbase.@)
+ */
+BOOL WINAPI DECLSPEC_HOTPATCH VirtualProtect( void *addr, SIZE_T size, DWORD new_prot, DWORD *old_prot )
+{
+    return VirtualProtectEx( GetCurrentProcess(), addr, size, new_prot, old_prot );
+}
+
+
+/***********************************************************************
+ *             VirtualProtectEx   (kernelbase.@)
+ */
+BOOL WINAPI DECLSPEC_HOTPATCH VirtualProtectEx( HANDLE process, void *addr, SIZE_T size,
+                                                DWORD new_prot, DWORD *old_prot )
+{
+    DWORD prot;
+
+    /* Win9x allows passing NULL as old_prot while this fails on NT */
+    if (!old_prot && (GetVersion() & 0x80000000)) old_prot = &prot;
+    return set_ntstatus( NtProtectVirtualMemory( process, &addr, &size, new_prot, old_prot ));
 }

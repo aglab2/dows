@@ -303,11 +303,6 @@ BOOL  WINAPI VerQueryValueW(LPCVOID,LPCWSTR,LPVOID*,PUINT)
     abort();
 }
 
-BOOL        WINAPI VirtualProtect(LPVOID,SIZE_T,DWORD,LPDWORD)
-{
-    abort();
-}
-
 LPVOID WINAPI CoTaskMemAlloc(SIZE_T size)
 {
     abort();
@@ -1777,26 +1772,6 @@ BOOL WINAPI DestroyMenu(HMENU menu)
 }
 
 BOOL WINAPI HeapDestroy(HANDLE heap)
-{
-    abort();
-}
-
-AtlThunkData_t *WINAPI AtlThunk_AllocateData(void)
-{
-    abort();
-}
-
-void WINAPI AtlThunk_InitData(AtlThunkData_t *thunk, void *proc, size_t first_parameter)
-{
-    abort();
-}
-
-WNDPROC WINAPI AtlThunk_DataToCode(AtlThunkData_t *thunk)
-{
-    abort();
-}
-
-void WINAPI AtlThunk_FreeData(AtlThunkData_t *thunk)
 {
     abort();
 }

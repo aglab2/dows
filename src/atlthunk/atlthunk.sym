@@ -1,0 +1,9 @@
+WINE_1.0 {
+  global:
+    AtlThunk_AllocateData;
+    AtlThunk_DataToCode;
+    AtlThunk_FreeData;
+    AtlThunk_InitData;
+  local:
+    *;
+};
