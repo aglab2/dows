@@ -1,0 +1,11 @@
+version: 0
+case-sensitive: false
+overlay-relative: true
+root-relative: overlay-dir
+roots:
+  - name: "/dows"
+    type: "directory"
+    contents:
+      - name: "CommCtrl.h"
+        type: "file"
+        external-contents: "include/commctrl.h"

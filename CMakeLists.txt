@@ -29,6 +29,8 @@ add_compile_options(
     -fms-extensions
     -Wno-incompatible-pointer-types
     -ggdb
+    -ivfsoverlay ${CMAKE_SOURCE_DIR}/win.yaml
+    -I/dows
 #    -fsanitize=address
 )
 #add_link_options(-fsanitize=address)
