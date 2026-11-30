@@ -395,12 +395,12 @@ static void dialog2res(name_id_t *name, dialog_t *dlg)
 		if(dlg->menu)
 			put_name_id(dlg->menu, FALSE, dlg->lvc.language);
 		else
-			put_word(0);
+			put_dword(0);
 		align_wchar_output();
 		if(dlg->dlgclass)
 			put_name_id(dlg->dlgclass, FALSE, dlg->lvc.language);
 		else
-			put_word(0);
+			put_dword(0);
 		align_wchar_output();
 		if(dlg->title)
 			put_string(dlg->title, TRUE, dlg->lvc.language);
@@ -453,7 +453,7 @@ static void dialog2res(name_id_t *name, dialog_t *dlg)
 			if(ctrl->title)
 				put_name_id(ctrl->title, FALSE, dlg->lvc.language);
 			else
-				put_word(0);
+				put_dword(0);
 			if(ctrl->extra)
 			{
 				put_word(ctrl->extra->size);
