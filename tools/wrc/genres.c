@@ -195,7 +195,7 @@ static void put_string(const string_t *str, int isterm, language_t lang)
             }
             str = newstr;
         }
-        if (!isterm) put_word(str->size);
+        if (!isterm) put_dword(str->size);
         for(cnt = 0; cnt < str->size; cnt++)
         {
             WCHAR c = str->str.wstr[cnt];
@@ -926,10 +926,12 @@ static void stringtable2res(stringtable_t *stt)
 			}
 			else
 			{
-				if (win32)
+				if (win32) {
 					put_dword(0);
-				else
+					put_dword(0);
+				} else {
 					put_byte(0);
+				}
 			}
 		}
                 set_res_size(restag);
