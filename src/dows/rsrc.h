@@ -20,7 +20,12 @@ template<class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 using ResIdent = std::variant<DWORD, std::string>;
 
 struct ResourceData {
-    std::vector<uint8_t> data;
+    std::vector<uint32_t> storage;
+    size_t data_size = 0;
+
+    void assign(std::vector<uint8_t> bytes);
+    const uint8_t *data() const;
+    size_t size() const;
 };
 
 struct ResourceKey {

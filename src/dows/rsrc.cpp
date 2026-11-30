@@ -74,8 +74,24 @@ static size_t read_res_identifier(const uint8_t *p, size_t available, ResIdent& 
     return i + 4;
 }
 
+void ResourceData::assign(std::vector<uint8_t> bytes) {
+    data_size = bytes.size();
+    storage.assign((data_size + 3) / 4, 0);
+    if (data_size) memcpy(storage.data(), bytes.data(), data_size);
+}
+
+const uint8_t *ResourceData::data() const {
+    return reinterpret_cast<const uint8_t *>(storage.data());
+}
+
+size_t ResourceData::size() const {
+    return data_size;
+}
+
 void Resources::insert(const ResIdent& type, const ResIdent& name, DWORD lang, std::vector<uint8_t> data) {
-    resources[{type, name}][lang] = {std::move(data)};
+    ResourceData resource_data;
+    resource_data.assign(std::move(data));
+    resources[{type, name}][lang] = std::move(resource_data);
 }
 
 const ResourceData* Resources::find(const ResIdent& type, const ResIdent& name, DWORD lang) const {

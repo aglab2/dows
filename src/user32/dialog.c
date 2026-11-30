@@ -77,6 +77,11 @@ typedef struct
     UINT checkID;
 } RADIOGROUP;
 
+static const WORD *align_wchar_ptr( const WORD *p )
+{
+    return (const WORD *)(((UINT_PTR)p + sizeof(WCHAR) - 1) & ~(sizeof(WCHAR) - 1));
+}
+
 
 /***********************************************************************
  *           DIALOG_GetControl32
@@ -116,6 +121,7 @@ static const WORD *DIALOG_GetControl32( const WORD *p, DLG_CONTROL_INFO *info,
         p++;
     }
 
+    p = align_wchar_ptr( p );
     if (GET_WORD(p) == 0xffff)
     {
         static const WCHAR *class_names[6] =
@@ -145,6 +151,7 @@ static const WORD *DIALOG_GetControl32( const WORD *p, DLG_CONTROL_INFO *info,
         p += 2 * (lstrlenW( info->className ) + 1);
     }
 
+    p = align_wchar_ptr( p );
     if (GET_WORD(p) == 0xffff)  /* Is it an integer id? */
     {
         info->windowName = MAKEINTRESOURCEW(GET_WORD(p + 1));
@@ -343,6 +350,7 @@ static LPCSTR DIALOG_ParseTemplate32( LPCSTR template, DLG_TEMPLATE * result )
 
     /* Get the menu name */
 
+    p = align_wchar_ptr( p );
     switch(GET_WORD(p))
     {
     case 0x0000:
@@ -363,6 +371,7 @@ static LPCSTR DIALOG_ParseTemplate32( LPCSTR template, DLG_TEMPLATE * result )
 
     /* Get the class name */
 
+    p = align_wchar_ptr( p );
     switch(GET_WORD(p))
     {
     case 0x0000:
@@ -383,6 +392,7 @@ static LPCSTR DIALOG_ParseTemplate32( LPCSTR template, DLG_TEMPLATE * result )
 
     /* Get the window caption */
 
+    p = align_wchar_ptr( p );
     result->caption = p;
     p += 2 * (lstrlenW( result->caption ) + 1);
     TRACE(" CAPTION %s\n", debugstr_w( result->caption ) );
@@ -418,6 +428,7 @@ static LPCSTR DIALOG_ParseTemplate32( LPCSTR template, DLG_TEMPLATE * result )
                 result->weight = GET_WORD(p); p++;
                 result->italic = LOBYTE(GET_WORD(p)); p++;
             }
+            p = align_wchar_ptr( p );
             result->faceName = p;
             p += 2 * (lstrlenW( result->faceName ) + 1);
 

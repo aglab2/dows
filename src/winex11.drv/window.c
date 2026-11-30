@@ -680,14 +680,20 @@ static void sync_window_opacity( Display *display, Window win, BYTE alpha, DWORD
 static void sync_window_text( Display *display, Window win, const WCHAR *text )
 {
     DWORD count, len;
+    size_t mblen;
     char *buffer, *utf8_buffer;
     XTextProperty prop;
 
     /* allocate new buffer for window text */
     len = lstrlenW( text );
-    count = len * 3 + 1;
-    if (!(buffer = malloc( count ))) return;
-    ntdll_wcstoumbs( text, len + 1, buffer, count, FALSE );
+    mblen = wcstombs( NULL, text, 0 );
+    if (mblen == (size_t)-1) return;
+    if (!(buffer = malloc( mblen + 1 ))) return;
+    if (wcstombs( buffer, text, mblen + 1 ) == (size_t)-1)
+    {
+        free( buffer );
+        return;
+    }
 
     RtlUnicodeToUTF8N( NULL, 0, &count, text, len * sizeof(WCHAR) );
     if (!(utf8_buffer = malloc( count )))

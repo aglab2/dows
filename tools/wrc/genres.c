@@ -218,6 +218,11 @@ static void put_string(const string_t *str, int isterm, language_t lang)
     }
 }
 
+static inline void align_wchar_output(void)
+{
+    if (win32) align_output( sizeof(WCHAR) );
+}
+
 /*
  *****************************************************************************
  * Function	: put_name_id
@@ -386,14 +391,17 @@ static void dialog2res(name_id_t *name, dialog_t *dlg)
 		put_word(dlg->y);
 		put_word(dlg->width);
 		put_word(dlg->height);
+		align_wchar_output();
 		if(dlg->menu)
 			put_name_id(dlg->menu, FALSE, dlg->lvc.language);
 		else
 			put_word(0);
+		align_wchar_output();
 		if(dlg->dlgclass)
 			put_name_id(dlg->dlgclass, FALSE, dlg->lvc.language);
 		else
 			put_word(0);
+		align_wchar_output();
 		if(dlg->title)
 			put_string(dlg->title, TRUE, dlg->lvc.language);
 		else
@@ -410,6 +418,7 @@ static void dialog2res(name_id_t *name, dialog_t *dlg)
 				 */
 				put_word(dlg->font->italic ? 0x0101 : 0);
 			}
+			align_wchar_output();
 			put_string(dlg->font->name, TRUE, dlg->lvc.language);
 		}
                 else if (dlg->style->or_mask & DS_SETFONT) put_word( 0x7fff );
@@ -438,7 +447,9 @@ static void dialog2res(name_id_t *name, dialog_t *dlg)
 				put_dword(ctrl->id);
 			else
 				put_word(ctrl->id);
+			align_wchar_output();
 			put_name_id(ctrl->ctlclass, FALSE, dlg->lvc.language);
+			align_wchar_output();
 			if(ctrl->title)
 				put_name_id(ctrl->title, FALSE, dlg->lvc.language);
 			else

@@ -533,7 +533,7 @@ HGLOBAL     WINAPI LoadResource(HMODULE hm, HRSRC rs)
         return NULL;
 
     /* Return pointer to existing resource data - no copy needed */
-    return (HGLOBAL)handle->data->data.data();
+    return (HGLOBAL)handle->data->data();
 }
 
 LPVOID      WINAPI LockResource(HGLOBAL hg)
@@ -554,7 +554,7 @@ DWORD       WINAPI SizeofResource(HMODULE hm, HRSRC rs)
     if (!handle || !handle->data)
         return 0;
 
-    return handle->data->data.size();
+    return handle->data->size();
 }
 
 BOOL        WINAPI FreeResource(HGLOBAL hg)
