@@ -170,17 +170,33 @@ UINT        WINAPI GetCurrentDirectoryW(UINT,LPWSTR)
 
 DWORD       WINAPI GetProcessVersion(DWORD dwProcessId)
 {
-    abort();
+    return 0x000A0000;
 }
 
 BOOL        WINAPI GetVersionExW(OSVERSIONINFOW* lpVersionInformation)
 {
-    abort();
+    lpVersionInformation->dwBuildNumber = 19045;
+    lpVersionInformation->dwMajorVersion = 10;
+    lpVersionInformation->dwMinorVersion = 0;
+    lpVersionInformation->dwPlatformId = VER_PLATFORM_WIN32_NT;
+    *lpVersionInformation->szCSDVersion = 0;
+    return true;
 }
 
-HLOCAL      WINAPI LocalReAlloc(HLOCAL,SIZE_T,UINT)
+HLOCAL WINAPI LocalReAlloc(HLOCAL ptr, SIZE_T size, UINT flags)
 {
-    abort();
+    if (!(flags & LMEM_ZEROINIT))
+        return realloc(ptr, size);
+
+    const size_t usize = malloc_usable_size(ptr);
+    char* newptr = (char*) realloc(ptr, size);
+    if (newptr == ptr)
+        return ptr;
+
+    size_t newusize = malloc_usable_size(newptr);
+    memset(newptr + usize, 0, newusize - usize);
+
+    return newptr;
 }
 
 SIZE_T      WINAPI LocalSize(HLOCAL ptr)
@@ -207,7 +223,7 @@ HLOCAL      WINAPI LocalAlloc(UINT flags, SIZE_T sz)
 {
     void* ptr = malloc(sz);
     if (flags & LMEM_ZEROINIT)
-        memset(ptr, 0, sz);
+        memset(ptr, 0, malloc_usable_size(ptr));
 
     return ptr;
 }
