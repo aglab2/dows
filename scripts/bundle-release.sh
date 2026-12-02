@@ -30,25 +30,33 @@ build_config() {
     local asan_cxxflags="${4:-}"
     local asan_ldflags="${5:-}"
 
-    log_info "Configuring $config_name build..."
-    cmake -S "$PROJECT_DIR" -B "$build_dir" \
-        -DCMAKE_BUILD_TYPE="Release" \
-        -DCMAKE_C_FLAGS="$asan_cflags" \
-        -DCMAKE_CXX_FLAGS="$asan_cxxflags" \
-        -DCMAKE_EXE_LINKER_FLAGS="$asan_ldflags" \
-        -DCMAKE_SHARED_LINKER_FLAGS="$asan_ldflags"
+    # Configure if needed (incremental: only reconfigure when necessary)
+    if [ ! -f "$build_dir/CMakeCache.txt" ]; then
+        log_info "Configuring $config_name build..."
+        cmake -S "$PROJECT_DIR" -B "$build_dir" \
+            -DCMAKE_BUILD_TYPE="Release" \
+            -DCMAKE_C_FLAGS="$asan_cflags" \
+            -DCMAKE_CXX_FLAGS="$asan_cxxflags" \
+            -DCMAKE_EXE_LINKER_FLAGS="$asan_ldflags" \
+            -DCMAKE_SHARED_LINKER_FLAGS="$asan_ldflags"
+    else
+        log_info "Reusing existing $config_name build configuration (incremental)..."
+    fi
 
+    # Build (cmake --build is already incremental)
     log_info "Building $config_name with make -j$(nproc)..."
+    local start_time=$(date +%s)
     if ! cmake --build "$build_dir" -j$(nproc) 2>&1; then
         log_error "$config_name build FAILED. Check errors above."
         exit 1
     fi
-    log_info "$config_name build complete."
+    local end_time=$(date +%s)
+    local build_time=$((end_time - start_time))
+    log_info "$config_name build complete. (took ${build_time}s)"
 }
 
-# Step 1: Prepare build directories
+# Step 1: Prepare build directories (keep existing builds unless --clean)
 log_section "Preparing build directories"
-rm -rf "$BUILD_DIR/release" "$BUILD_DIR/asan"
 mkdir -p "$BUILD_DIR"
 
 # Step 2: Build Release configuration
@@ -155,12 +163,12 @@ fi
 # Step 9: Copy include headers
 log_info "Copying include headers..."
 cd "$PROJECT_DIR/include"
-find . -name "*.h" -type f | while read -r header; do
+find . \( -name "*.h" -o -name "*.rh" \) -type f | while read -r header; do
     dest_dir="$BUNDLE_DIR/include/$(dirname "$header")"
     mkdir -p "$dest_dir"
     cp "$header" "$BUNDLE_DIR/include/$header"
 done
-include_count=$(find "$BUNDLE_DIR/include" -name "*.h" | wc -l)
+include_count=$(find "$BUNDLE_DIR/include" \( -name "*.h" -o -name "*.rh" \) | wc -l)
 log_info "  Copied $include_count header files"
 
 # Step 10: Copy IDL headers (excluding wine/ and rpcrt4/ subdirs)
@@ -202,3 +210,9 @@ done
 if [ "$asan_res_count" -gt 0 ]; then
     log_info "  Copied $asan_res_count .res files"
 fi
+
+log_section "Bundle complete!"
+echo "  Location: $BUNDLE_DIR"
+echo "  Libraries: $lib_count .so files + $asan_count ASAN .so files"
+echo "  Headers: $include_count include + $idl_count IDL"
+echo "  Executables: $exe_count (playground, wrc)"
