@@ -1919,15 +1919,69 @@ void init_registry(void)
                                                'M','a','c','h','i','n','e','\\',
                                                'S','y','s','t','e','m','\\',
                                                'C','o','n','t','r','o','l','S','e','t','0','0','1'};
+    static const WCHAR themes_personalize[] = {'S','o','f','t','w','a','r','e','\\',
+                                               'M','i','c','r','o','s','o','f','t','\\',
+                                               'W','i','n','d','o','w','s','\\',
+                                               'C','u','r','r','e','n','t','V','e','r','s','i','o','n','\\',
+                                               'T','h','e','m','e','s','\\',
+                                               'P','e','r','s','o','n','a','l','i','z','e'};
+    static const WCHAR control_panel_colors[] = {'C','o','n','t','r','o','l',' ','P','a','n','e','l','\\',
+                                                 'C','o','l','o','r','s'};
+    static const WCHAR dows_settings[] = {'S','o','f','t','w','a','r','e','\\','d','o','w','s'};
+    static const WCHAR apps_use_light_theme[] = {'A','p','p','s','U','s','e','L','i','g','h','t','T','h','e','m','e'};
+    static const WCHAR system_use_light_theme[] = {'S','y','s','t','e','m','U','s','e','s','L','i','g','h','t','T','h','e','m','e'};
+    static const WCHAR modern_dark_defaults_applied[] = {'M','o','d','e','r','n','D','a','r','k','D','e','f','a','u','l','t','s','A','p','p','l','i','e','d'};
+    static const WCHAR color_window[] = {'W','i','n','d','o','w'};
+    static const WCHAR color_window_text[] = {'W','i','n','d','o','w','T','e','x','t'};
+    static const WCHAR color_button_face[] = {'B','u','t','t','o','n','F','a','c','e'};
+    static const WCHAR color_button_text[] = {'B','u','t','t','o','n','T','e','x','t'};
+    static const WCHAR color_menu[] = {'M','e','n','u'};
+    static const WCHAR color_menu_text[] = {'M','e','n','u','T','e','x','t'};
+    static const WCHAR color_window_frame[] = {'W','i','n','d','o','w','F','r','a','m','e'};
+    static const WCHAR color_active_title[] = {'A','c','t','i','v','e','T','i','t','l','e'};
+    static const WCHAR color_inactive_title[] = {'I','n','a','c','t','i','v','e','T','i','t','l','e'};
+    static const WCHAR color_title_text[] = {'T','i','t','l','e','T','e','x','t'};
+    static const WCHAR color_inactive_title_text[] = {'I','n','a','c','t','i','v','e','T','i','t','l','e','T','e','x','t'};
+    static const WCHAR color_hilight[] = {'H','i','l','i','g','h','t'};
+    static const WCHAR color_hilight_text[] = {'H','i','l','i','g','h','t','T','e','x','t'};
+    static const WCHAR value_30_30_30[] = {'3','0',' ','3','0',' ','3','0',0};
+    static const WCHAR value_235_235_235[] = {'2','3','5',' ','2','3','5',' ','2','3','5',0};
+    static const WCHAR value_45_45_48[] = {'4','5',' ','4','5',' ','4','8',0};
+    static const WCHAR value_80_80_80[] = {'8','0',' ','8','0',' ','8','0',0};
+    static const WCHAR value_32_32_32[] = {'3','2',' ','3','2',' ','3','2',0};
+    static const WCHAR value_58_58_58[] = {'5','8',' ','5','8',' ','5','8',0};
+    static const WCHAR value_255_255_255[] = {'2','5','5',' ','2','5','5',' ','2','5','5',0};
+    static const WCHAR value_200_200_200[] = {'2','0','0',' ','2','0','0',' ','2','0','0',0};
+    static const WCHAR value_0_120_215[] = {'0',' ','1','2','0',' ','2','1','5',0};
     static const struct unicode_str root_name = { REGISTRY, sizeof(REGISTRY) };
     static const struct unicode_str HKLM_name = { HKLM, sizeof(HKLM) };
     static const struct unicode_str HKU_name = { HKU_default, sizeof(HKU_default) };
     static const struct unicode_str perflib_name = { perflib, sizeof(perflib) };
     static const struct unicode_str controlset_name = { controlset, sizeof(controlset) };
+    static const struct unicode_str themes_personalize_name = { themes_personalize, sizeof(themes_personalize) };
+    static const struct unicode_str control_panel_colors_name = { control_panel_colors, sizeof(control_panel_colors) };
+    static const struct unicode_str dows_settings_name = { dows_settings, sizeof(dows_settings) };
+    static const struct unicode_str apps_use_light_theme_name = { apps_use_light_theme, sizeof(apps_use_light_theme) };
+    static const struct unicode_str system_use_light_theme_name = { system_use_light_theme, sizeof(system_use_light_theme) };
+    static const struct unicode_str modern_dark_defaults_applied_name = { modern_dark_defaults_applied, sizeof(modern_dark_defaults_applied) };
+    static const struct unicode_str color_window_name = { color_window, sizeof(color_window) };
+    static const struct unicode_str color_window_text_name = { color_window_text, sizeof(color_window_text) };
+    static const struct unicode_str color_button_face_name = { color_button_face, sizeof(color_button_face) };
+    static const struct unicode_str color_button_text_name = { color_button_text, sizeof(color_button_text) };
+    static const struct unicode_str color_menu_name = { color_menu, sizeof(color_menu) };
+    static const struct unicode_str color_menu_text_name = { color_menu_text, sizeof(color_menu_text) };
+    static const struct unicode_str color_window_frame_name = { color_window_frame, sizeof(color_window_frame) };
+    static const struct unicode_str color_active_title_name = { color_active_title, sizeof(color_active_title) };
+    static const struct unicode_str color_inactive_title_name = { color_inactive_title, sizeof(color_inactive_title) };
+    static const struct unicode_str color_title_text_name = { color_title_text, sizeof(color_title_text) };
+    static const struct unicode_str color_inactive_title_text_name = { color_inactive_title_text, sizeof(color_inactive_title_text) };
+    static const struct unicode_str color_hilight_name = { color_hilight, sizeof(color_hilight) };
+    static const struct unicode_str color_hilight_text_name = { color_hilight_text, sizeof(color_hilight_text) };
 
     WCHAR *current_user_path;
     struct unicode_str current_user_str;
     struct key *key, *hklm, *hkcu;
+    int apply_modern_dark_defaults = 1;
     unsigned int i;
     char *p;
 
@@ -1981,6 +2035,48 @@ void init_registry(void)
         fatal_error( "could not create HKEY_CURRENT_USER registry key\n" );
     free( current_user_path );
     load_init_registry_from_file( "user.reg", hkcu );
+
+    if ((key = create_key_recursive( hkcu, &dows_settings_name, current_time )))
+    {
+        int index;
+        const struct key_value *value = find_value( key, &modern_dark_defaults_applied_name, &index );
+        if (value && value->type == REG_DWORD && value->len == sizeof(DWORD) && *(const DWORD *)value->data)
+            apply_modern_dark_defaults = 0;
+        release_object( key );
+    }
+
+    if (apply_modern_dark_defaults && (key = create_key_recursive( hkcu, &themes_personalize_name, current_time )))
+    {
+        static const DWORD dark_theme = 0;
+        set_value( key, &apps_use_light_theme_name, REG_DWORD, &dark_theme, sizeof(dark_theme) );
+        set_value( key, &system_use_light_theme_name, REG_DWORD, &dark_theme, sizeof(dark_theme) );
+        release_object( key );
+    }
+
+    if (apply_modern_dark_defaults && (key = create_key_recursive( hkcu, &control_panel_colors_name, current_time )))
+    {
+        set_value( key, &color_window_name, REG_SZ, value_30_30_30, sizeof(value_30_30_30) );
+        set_value( key, &color_window_text_name, REG_SZ, value_235_235_235, sizeof(value_235_235_235) );
+        set_value( key, &color_button_face_name, REG_SZ, value_45_45_48, sizeof(value_45_45_48) );
+        set_value( key, &color_button_text_name, REG_SZ, value_235_235_235, sizeof(value_235_235_235) );
+        set_value( key, &color_menu_name, REG_SZ, value_45_45_48, sizeof(value_45_45_48) );
+        set_value( key, &color_menu_text_name, REG_SZ, value_235_235_235, sizeof(value_235_235_235) );
+        set_value( key, &color_window_frame_name, REG_SZ, value_80_80_80, sizeof(value_80_80_80) );
+        set_value( key, &color_active_title_name, REG_SZ, value_32_32_32, sizeof(value_32_32_32) );
+        set_value( key, &color_inactive_title_name, REG_SZ, value_58_58_58, sizeof(value_58_58_58) );
+        set_value( key, &color_title_text_name, REG_SZ, value_255_255_255, sizeof(value_255_255_255) );
+        set_value( key, &color_inactive_title_text_name, REG_SZ, value_200_200_200, sizeof(value_200_200_200) );
+        set_value( key, &color_hilight_name, REG_SZ, value_0_120_215, sizeof(value_0_120_215) );
+        set_value( key, &color_hilight_text_name, REG_SZ, value_255_255_255, sizeof(value_255_255_255) );
+        release_object( key );
+    }
+
+    if (apply_modern_dark_defaults && (key = create_key_recursive( hkcu, &dows_settings_name, current_time )))
+    {
+        static const DWORD dark_defaults_applied = 1;
+        set_value( key, &modern_dark_defaults_applied_name, REG_DWORD, &dark_defaults_applied, sizeof(dark_defaults_applied) );
+        release_object( key );
+    }
 
     /* set the shared flag on Software\Classes\Wow6432Node for all platforms */
     for (i = 1; i < supported_machines_count; i++)
