@@ -228,9 +228,20 @@ HLOCAL      WINAPI LocalAlloc(UINT flags, SIZE_T sz)
     return ptr;
 }
 
-LPVOID      WINAPI HeapReAlloc(HANDLE,DWORD,LPVOID,SIZE_T)
+LPVOID      WINAPI HeapReAlloc(HANDLE, DWORD flags, LPVOID ptr, SIZE_T size)
 {
-    abort();
+    if (!(flags & LMEM_ZEROINIT))
+        return realloc(ptr, size);
+
+    const size_t usize = malloc_usable_size(ptr);
+    char* newptr = (char*) realloc(ptr, size);
+    if (newptr == ptr)
+        return ptr;
+
+    size_t newusize = malloc_usable_size(newptr);
+    memset(newptr + usize, 0, newusize - usize);
+
+    return newptr;
 }
 
 BOOL        WINAPI GetModuleHandleExW(DWORD,LPCWSTR,HMODULE*)

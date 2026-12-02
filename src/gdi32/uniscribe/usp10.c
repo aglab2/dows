@@ -853,7 +853,7 @@ static HRESULT init_script_cache(const HDC hdc, SCRIPT_CACHE *psc)
 
 static WCHAR mirror_char( WCHAR ch )
 {
-    extern const WCHAR wine_mirror_map[];
+    extern const unsigned short wine_mirror_map[];
     WCHAR mirror = get_table_entry_16( wine_mirror_map, ch );
     return mirror ? mirror : ch;
 }
@@ -3541,6 +3541,38 @@ HRESULT WINAPI ScriptGetCMap(HDC hdc, SCRIPT_CACHE *psc, const WCHAR *pwcInChars
     return hr;
 }
 
+static DWORD decode_surrogate_pair16(const WORD *str, unsigned int index, unsigned int end)
+{
+    if (index < end-1 && IS_SURROGATE_PAIR(str[index],str[index+1]))
+    {
+        DWORD ch = 0x10000 + ((str[index] - 0xd800) << 10) + (str[index+1] - 0xdc00);
+        TRACE("Surrogate Pair %x %x => %lx\n",str[index], str[index+1], ch);
+        return ch;
+    }
+    return 0;
+}
+
+static BOOL ExtTextOutW16( HDC hdc, INT x, INT y, UINT flags, const RECT *rect, const WORD *str, UINT count, const INT *dx )
+{
+    WCHAR* wstr = malloc(sizeof(WCHAR) * count);
+    size_t out = 0;
+
+    for (int index = 0; index < count; index++)
+    {
+        WCHAR ch = decode_surrogate_pair16(str, index, count);
+        if (ch)
+            index++;
+        else
+            ch = str[index];
+        
+        wstr[out++] = ch;
+    }
+
+    BOOL r = ExtTextOutW(hdc, x, y, flags, rect, wstr, out, dx);
+    free(wstr);
+    return r;
+}
+
 /***********************************************************************
  *      ScriptTextOut (USP10.@)
  *
@@ -3608,7 +3640,7 @@ HRESULT WINAPI ScriptTextOut(const HDC hdc, SCRIPT_CACHE *psc, int x, int y, UIN
         }
     }
 
-    if (!ExtTextOutW(hdc, x, y, fuOptions, lprc, reordered_glyphs, cGlyphs, lpDx))
+    if (!ExtTextOutW16(hdc, x, y, fuOptions, lprc, reordered_glyphs, cGlyphs, lpDx))
         hr = S_FALSE;
 
     if (reordered_glyphs != pwGlyphs) free( reordered_glyphs );
