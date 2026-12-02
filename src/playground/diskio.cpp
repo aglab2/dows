@@ -12,7 +12,7 @@ namespace FF
 		if (Disk)
 			return 0;
 
-		Disk = fopen("AUTO0.iso", "r+b");
+		Disk = fopen("/home/admin/.wine/drive_c/users/admin/AppData/Roaming/Luna-Project64/AUTO0.iso", "r+b");
 		return Disk ? 0 : 1;
 	}
 
