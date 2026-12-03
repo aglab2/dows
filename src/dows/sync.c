@@ -36,6 +36,8 @@
 #include "wine/exception.h"
 #include "ntdll_misc.h"
 #include "unix_private.h"
+#include <ddk/wdm.h>
+#include "kernel_private.h"
 
 WINE_DEFAULT_DEBUG_CHANNEL(sync);
 WINE_DECLARE_DEBUG_CHANNEL(relay);
@@ -200,6 +202,13 @@ NTSTATUS WINAPI RtlInitializeCriticalSection( RTL_CRITICAL_SECTION *crit )
     return RtlInitializeCriticalSectionEx( crit, 0, crit_sect_default_flags() );
 }
 
+/******************************************************************************
+ *      RtlInitializeCriticalSection   (NTDLL.@)
+ */
+void WINAPI InitializeCriticalSection( RTL_CRITICAL_SECTION *crit )
+{
+    return (void) RtlInitializeCriticalSectionEx( crit, 0, crit_sect_default_flags() );
+}
 
 /******************************************************************************
  *      RtlInitializeCriticalSectionAndSpinCount   (NTDLL.@)
@@ -1874,4 +1883,90 @@ NTSTATUS WINAPI NtFindAtom( const WCHAR *name, ULONG length, RTL_ATOM *atom )
     }
     TRACE( "%s -> %x\n", debugstr_wn(name, length/sizeof(WCHAR)), status == STATUS_SUCCESS ? *atom : 0 );
     return status;
+}
+
+/***********************************************************************
+ *              BaseGetNamedObjectDirectory  (kernelbase.@)
+ */
+NTSTATUS WINAPI BaseGetNamedObjectDirectory( HANDLE *dir )
+{
+    static HANDLE handle;
+    WCHAR buffer[64];
+    UNICODE_STRING str;
+    OBJECT_ATTRIBUTES attr;
+    NTSTATUS status = STATUS_SUCCESS;
+
+    if (!handle)
+    {
+        HANDLE dir;
+
+        swprintf( buffer, ARRAY_SIZE(buffer), L"\\Sessions\\%u\\BaseNamedObjects",
+                  NtCurrentTeb()->Peb->SessionId );
+        RtlInitUnicodeString( &str, buffer );
+        InitializeObjectAttributes(&attr, &str, 0, 0, NULL);
+        status = NtOpenDirectoryObject( &dir, DIRECTORY_CREATE_OBJECT|DIRECTORY_TRAVERSE, &attr );
+        if (!status && InterlockedCompareExchangePointer( &handle, dir, 0 ) != 0)
+        {
+            /* someone beat us here... */
+            CloseHandle( dir );
+        }
+    }
+    *dir = handle;
+    return status;
+}
+
+static void get_create_object_attributes( OBJECT_ATTRIBUTES *attr, UNICODE_STRING *nameW,
+                                          SECURITY_ATTRIBUTES *sa, const WCHAR *name )
+{
+    attr->Length                   = sizeof(*attr);
+    attr->RootDirectory            = 0;
+    attr->ObjectName               = NULL;
+    attr->Attributes               = OBJ_OPENIF | ((sa && sa->bInheritHandle) ? OBJ_INHERIT : 0);
+    attr->SecurityDescriptor       = sa ? sa->lpSecurityDescriptor : NULL;
+    attr->SecurityQualityOfService = NULL;
+    if (name)
+    {
+        RtlInitUnicodeString( nameW, name );
+        attr->ObjectName = nameW;
+        BaseGetNamedObjectDirectory( &attr->RootDirectory );
+    }
+}
+
+/***********************************************************************
+ *           CreateSemaphoreW   (kernelbase.@)
+ */
+HANDLE WINAPI DECLSPEC_HOTPATCH CreateSemaphoreW( SECURITY_ATTRIBUTES *sa, LONG initial,
+                                                  LONG max, LPCWSTR name )
+{
+    return CreateSemaphoreExW( sa, initial, max, name, 0, SEMAPHORE_ALL_ACCESS );
+}
+
+
+/***********************************************************************
+ *           CreateSemaphoreExW   (kernelbase.@)
+ */
+HANDLE WINAPI DECLSPEC_HOTPATCH CreateSemaphoreExW( SECURITY_ATTRIBUTES *sa, LONG initial, LONG max,
+                                                    LPCWSTR name, DWORD flags, DWORD access )
+{
+    HANDLE ret = 0;
+    UNICODE_STRING nameW;
+    OBJECT_ATTRIBUTES attr;
+    NTSTATUS status;
+
+    get_create_object_attributes( &attr, &nameW, sa, name );
+
+    status = NtCreateSemaphore( &ret, access, &attr, initial, max );
+    if (status == STATUS_OBJECT_NAME_EXISTS)
+        SetLastError( ERROR_ALREADY_EXISTS );
+    else
+        SetLastError( RtlNtStatusToDosError(status) );
+    return ret;
+}
+
+/***********************************************************************
+ *           ReleaseSemaphore   (kernelbase.@)
+ */
+BOOL WINAPI DECLSPEC_HOTPATCH ReleaseSemaphore( HANDLE handle, LONG count, LONG *previous )
+{
+    return set_ntstatus( NtReleaseSemaphore( handle, count, (PULONG)previous ));
 }
