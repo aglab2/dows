@@ -108,6 +108,13 @@ static inline wchar_t* __cdecl _wcsrev(wchar_t* str)
 #define _MAX_PATH 260
 #define _MAX_FNAME          256
 #define _TRUNCATE ((size_t)-1)
+
+#define _MAX_DRIVE          3
+#define _MAX_DIR            _MAX_FNAME
+#define _MAX_EXT            _MAX_FNAME
+#define _MAX_PATH           260
+#define _MAX_ENV            32767
+
 #define USHRT_MAX   0xffff
 
 #define __max(a,b) (((a) > (b)) ? (a) : (b))
