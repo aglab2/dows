@@ -36,3 +36,6 @@ roots:
       - name: "Windows.h"
         type: "file"
         external-contents: "include/windows.h"
+      - name: "Shlobj.h"
+        type: "file"
+        external-contents: "include/shlobj.h"
