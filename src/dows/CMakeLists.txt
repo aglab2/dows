@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.24)
 project(dows LANGUAGES CXX)
 
 set(COMMON_SOURCES
+    _alias.c
 	main.c
     critical_section.c
     directory.c

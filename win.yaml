@@ -33,5 +33,6 @@ roots:
       - name: "WinNls.h"
         type: "file"
         external-contents: "include/winnls.h"
-
-
+      - name: "Windows.h"
+        type: "file"
+        external-contents: "include/windows.h"

@@ -1813,5 +1813,58 @@ BOOL WINAPI GetSaveFileNameW(LPOPENFILENAMEW save_filename)
     abort();
 }
 
+BOOL WINAPI MoveFileExW( const WCHAR *source, const WCHAR *dest, DWORD flag )
+{
+    abort();
+}
+
+BOOL WINAPI RemoveDirectoryW(LPCWSTR str)
+{
+    abort();
+}
+
+WINBASEAPI BOOL        WINAPI GetFileTime(HANDLE,LPFILETIME,LPFILETIME,LPFILETIME)
+{
+    abort();
+}
+
+WINBASEAPI BOOL        WINAPI SetFileTime(HANDLE,const FILETIME*,const FILETIME*,const FILETIME*)
+{
+    abort();
+}
+
+WINBASEAPI BOOL        WINAPI SetFileAttributesW(LPCWSTR,DWORD)
+{
+    abort();
+}
+
+WINBASEAPI BOOL        WINAPI DeviceIoControl(HANDLE,DWORD,LPVOID,DWORD,LPVOID,DWORD,LPDWORD,LPOVERLAPPED)
+{
+    abort();
+}
+
+WINBASEAPI BOOL        WINAPI SystemTimeToFileTime(const SYSTEMTIME*,LPFILETIME)
+{
+    abort();
+}
+
+UINT WINAPI DECLSPEC_HOTPATCH GetErrorMode(void)
+{
+    UINT mode;
+
+    NtQueryInformationProcess( GetCurrentProcess(), ProcessDefaultHardErrorMode,
+                               &mode, sizeof(mode), NULL );
+    return mode;
+}
+
+UINT WINAPI DECLSPEC_HOTPATCH SetErrorMode( UINT mode )
+{
+    UINT old = GetErrorMode();
+
+    NtSetInformationProcess( GetCurrentProcess(), ProcessDefaultHardErrorMode,
+                             &mode, sizeof(mode) );
+    return old;
+}
+
 DEFINE_GUID(CLSID_FileOpenDialog, 0xdc1c5a9c, 0xe88a, 0x4dde,
             0xa5, 0xa1, 0x60, 0xf8, 0x2a, 0x20, 0xae, 0xf7);
