@@ -10,6 +10,7 @@
 #include <wctype.h>
 #include <ntstatus.h>
 #include <malloc.h>
+#include <mmsystem.h>
 
 #include "../server/thread.h"
 #include "wine/server.h"
@@ -1874,6 +1875,33 @@ int WINAPI StrCmpW(LPCWSTR left, LPCWSTR right)
     return wcscmp(left ?: L"", right ?: L"");
 }
 
+int WINAPI StrCmpIW(LPCWSTR left, LPCWSTR right)
+{
+    return wcscasecmp(left ?: L"", right ?: L"");
+}
+
+int WINAPI StrCmpNIW(LPCWSTR left, LPCWSTR right, int count)
+{
+    if (count <= 0) return 0;
+    return wcsncasecmp(left ?: L"", right ?: L"", count);
+}
+
+INT WINAPI CompareStringA(LCID locale, DWORD flags, LPCSTR str1, int len1, LPCSTR str2, int len2)
+{
+    int cmp;
+
+    if (!str1) str1 = "";
+    if (!str2) str2 = "";
+    if (len1 < 0) len1 = strlen(str1);
+    if (len2 < 0) len2 = strlen(str2);
+
+    cmp = strncmp(str1, str2, min(len1, len2));
+    if (!cmp && len1 != len2) cmp = (len1 < len2) ? -1 : 1;
+    if (cmp < 0) return CSTR_LESS_THAN;
+    if (cmp > 0) return CSTR_GREATER_THAN;
+    return CSTR_EQUAL;
+}
+
 LPWSTR WINAPI CharNextW(LPCWSTR str)
 {
     return (LPWSTR)(str + (!str[0] ? 0 : 1));
@@ -2017,4 +2045,92 @@ BOOL WINAPI PathAppendA(LPSTR path, LPCSTR more)
 void WINAPI OutputDebugStringA(LPCSTR output)
 {
     if (output) fputs(output, stderr);
+}
+
+WINBASEAPI INT WINAPI CompareFileTime(const FILETIME* f1,const FILETIME* f2)
+{
+    abort();
+}
+
+WINBASEAPI VOID        WINAPI GetLocalTime(LPSYSTEMTIME a)
+{
+    abort();
+}
+
+WINBASEAPI BOOL        WINAPI IsBadStringPtrA(LPCSTR str, UINT_PTR ptr)
+{
+    return false;
+}
+
+WINBASEAPI BOOL WINAPI IsBadStringPtrW(LPCWSTR str, UINT_PTR ptr)
+{
+    return false;
+}
+
+WINBASEAPI BOOL WINAPI IsBadWritePtr(LPVOID ptr, UINT_PTR size)
+{
+    return false;
+}
+
+HRESULT WINAPI LresultFromObject(REFIID riid, WPARAM wParam, void* punk)
+{
+    abort();
+}
+
+INT WINAPI GetDateFormatW(LCID locale, DWORD flags, const SYSTEMTIME *date,
+                          LPCWSTR format, LPWSTR output, int output_len)
+{
+    if (!output || output_len <= 0) return 0;
+    output[0] = 0;
+    return 0;
+}
+
+HMMIO WINAPI mmioOpenW(LPWSTR filename, LPMMIOINFO info, DWORD open_flags)
+{
+    abort();
+}
+
+MMRESULT WINAPI mmioClose(HMMIO hmmio, UINT flags)
+{
+    abort();
+}
+
+LONG WINAPI mmioSeek(HMMIO hmmio, LONG offset, int origin)
+{
+    abort();
+}
+
+LONG WINAPI mmioRead(HMMIO hmmio, HPSTR buffer, LONG bytes)
+{
+    abort();
+}
+
+MMRESULT WINAPI mmioDescend(HMMIO hmmio, LPMMCKINFO mmckinfo, const MMCKINFO *mmckinfo_parent, UINT flags)
+{
+    abort();
+}
+
+MMRESULT WINAPI mmioAscend(HMMIO hmmio, LPMMCKINFO mmckinfo, UINT flags)
+{
+    abort();
+}
+
+BOOL WINAPI TransparentBlt(HDC hdc_dst, int x_dst, int y_dst, int width_dst, int height_dst,
+                           HDC hdc_src, int x_src, int y_src, int width_src, int height_src,
+                           UINT color_key)
+{
+    abort();
+}
+
+BOOL WINAPI AlphaBlend(HDC hdc_dst, int x_dst, int y_dst, int width_dst, int height_dst,
+                       HDC hdc_src, int x_src, int y_src, int width_src, int height_src,
+                       BLENDFUNCTION blend)
+{
+    abort();
+}
+
+BOOL WINAPI GradientFill(HDC hdc, PTRIVERTEX vertices, ULONG vertex_count,
+                         PVOID mesh, ULONG mesh_count, ULONG mode)
+{
+    abort();
 }

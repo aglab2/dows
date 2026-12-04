@@ -36,6 +36,7 @@ target_link_libraries(playground PRIVATE ole32)
 target_link_libraries(playground PRIVATE oleaut32)
 target_link_libraries(playground PRIVATE combase)
 target_link_libraries(playground PRIVATE coml2)
+target_link_libraries(playground PRIVATE comctl32)
 
 target_include_directories(playground PRIVATE ${CMAKE_SOURCE_DIR}/include/atl)
 
