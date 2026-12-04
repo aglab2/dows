@@ -175,6 +175,8 @@ void dows_init()
     auto dlls = drain_dlls();
 
     start_dll(g_dlls_name["win32u"]);
+    start_dll(g_dlls_name["gdi32"]);
+    start_dll(g_dlls_name["user32"]);
 
     start_dlls(std::move(dlls));
 
