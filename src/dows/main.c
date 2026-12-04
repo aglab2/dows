@@ -670,21 +670,6 @@ BOOL WINAPI PostThreadMessageW(DWORD idThread, UINT Msg, WPARAM wParam, LPARAM l
     abort();
 }
 
-HANDLE WINAPI CreateEventW(LPSECURITY_ATTRIBUTES lpEventAttributes, BOOL bManualReset, BOOL bInitialState, LPCWSTR lpName)
-{
-    abort();
-}
-
-BOOL WINAPI SetEvent(HANDLE hEvent)
-{
-    abort();
-}
-
-BOOL WINAPI ResetEvent(HANDLE hEvent)
-{
-    abort();
-}
-
 NTSYSAPI NTSTATUS  WINAPI NtDelayExecution(BOOLEAN,const LARGE_INTEGER*)
 {
     abort();
@@ -701,11 +686,6 @@ static timeout_t monotonic_counter(void)
 NTSYSAPI ULONG     WINAPI NtGetTickCount(VOID)
 {
     return monotonic_counter();
-}
-
-NTSYSAPI NTSTATUS  WINAPI NtSetEvent(HANDLE,LONG*)
-{
-    abort();
 }
 
 NTSTATUS WINAPI NtGetContextThread(HANDLE ThreadHandle, PCONTEXT ThreadContext)
@@ -1552,12 +1532,6 @@ NTSYSAPI NTSTATUS  WINAPI RtlDosPathNameToNtPathName_U_WithStatus(PCWSTR,PUNICOD
     abort();
 }
 
-NTSTATUS WINAPI NtCreateEvent( HANDLE *handle, ACCESS_MASK access, const OBJECT_ATTRIBUTES *attr,
-                               EVENT_TYPE type, BOOLEAN state )
-{
-    abort();
-}
-
 BOOL WINAPI RevertToSelf(void)
 {
     abort();
@@ -1654,11 +1628,6 @@ NTSTATUS WINAPI NtQueueApcThread( HANDLE handle, PNTAPCFUNC func, ULONG_PTR arg1
 
 NTSTATUS sock_ioctl( HANDLE handle, HANDLE event, PIO_APC_ROUTINE apc, void *apc_user, IO_STATUS_BLOCK *io,
                      UINT code, void *in_buffer, UINT in_size, void *out_buffer, UINT out_size )
-{
-    abort();
-}
-
-NTSTATUS WINAPI NtResetEvent( HANDLE handle, LONG *prev_state )
 {
     abort();
 }

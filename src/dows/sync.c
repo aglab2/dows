@@ -1979,3 +1979,150 @@ BOOL WINAPI DECLSPEC_HOTPATCH InitOnceExecuteOnce( INIT_ONCE *once, PINIT_ONCE_F
 {
     return !RtlRunOnceExecuteOnce( once, (PRTL_RUN_ONCE_INIT_FN)func, param, context );
 }
+
+/**************************************************************************
+ *              NtCreateEvent (NTDLL.@)
+ */
+NTSTATUS WINAPI NtCreateEvent( HANDLE *handle, ACCESS_MASK access, const OBJECT_ATTRIBUTES *attr,
+                               EVENT_TYPE type, BOOLEAN state )
+{
+    unsigned int ret;
+    data_size_t len;
+    struct object_attributes *objattr;
+
+    TRACE( "access %#x, name %s, type %u, state %u\n", access,
+           attr ? debugstr_us(attr->ObjectName) : "(null)", type, state );
+
+    *handle = 0;
+    if (type != NotificationEvent && type != SynchronizationEvent) return STATUS_INVALID_PARAMETER;
+    if ((ret = alloc_object_attributes( attr, &objattr, &len ))) return ret;
+
+    SERVER_START_REQ( create_event )
+    {
+        req->access = access;
+        req->manual_reset = (type == NotificationEvent);
+        req->initial_state = state;
+        wine_server_add_data( req, objattr, len );
+        ret = wine_server_call( req );
+        *handle = wine_server_ptr_handle( reply->handle );
+    }
+    SERVER_END_REQ;
+
+    free( objattr );
+    return ret;
+}
+
+/***********************************************************************
+ *           CreateEventExW    (kernelbase.@)
+ */
+HANDLE WINAPI DECLSPEC_HOTPATCH CreateEventExW( SECURITY_ATTRIBUTES *sa, LPCWSTR name,
+                                                DWORD flags, DWORD access )
+{
+    HANDLE ret = 0;
+    UNICODE_STRING nameW;
+    OBJECT_ATTRIBUTES attr;
+    NTSTATUS status;
+
+    /* one buggy program needs this
+     * ("Van Dale Groot woordenboek der Nederlandse taal")
+     */
+    __TRY
+    {
+        get_create_object_attributes( &attr, &nameW, sa, name );
+    }
+    __EXCEPT_PAGE_FAULT
+    {
+        SetLastError( ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+    __ENDTRY
+
+    status = NtCreateEvent( &ret, access, &attr,
+                            (flags & CREATE_EVENT_MANUAL_RESET) ? NotificationEvent : SynchronizationEvent,
+                            (flags & CREATE_EVENT_INITIAL_SET) != 0 );
+    if (status == STATUS_OBJECT_NAME_EXISTS)
+        SetLastError( ERROR_ALREADY_EXISTS );
+    else
+        SetLastError( RtlNtStatusToDosError(status) );
+    return ret;
+}
+
+/***********************************************************************
+ *           CreateEventW    (kernelbase.@)
+ */
+HANDLE WINAPI DECLSPEC_HOTPATCH CreateEventW( SECURITY_ATTRIBUTES *sa, BOOL manual_reset,
+                                              BOOL initial_state, LPCWSTR name )
+{
+    DWORD flags = 0;
+
+    if (manual_reset) flags |= CREATE_EVENT_MANUAL_RESET;
+    if (initial_state) flags |= CREATE_EVENT_INITIAL_SET;
+    return CreateEventExW( sa, name, flags, EVENT_ALL_ACCESS );
+}
+
+#define inproc_set_event(...) STATUS_NOT_IMPLEMENTED
+#define inproc_reset_event(...) STATUS_NOT_IMPLEMENTED
+
+/******************************************************************************
+ *              NtSetEvent (NTDLL.@)
+ */
+NTSTATUS WINAPI NtSetEvent( HANDLE handle, LONG *prev_state )
+{
+    unsigned int ret;
+
+    TRACE( "handle %p, prev_state %p\n", handle, prev_state );
+
+    if ((ret = inproc_set_event( handle, prev_state )) != STATUS_NOT_IMPLEMENTED)
+        return ret;
+
+    SERVER_START_REQ( event_op )
+    {
+        req->handle = wine_server_obj_handle( handle );
+        req->op     = SET_EVENT;
+        ret = wine_server_call( req );
+        if (!ret && prev_state) *prev_state = reply->state;
+    }
+    SERVER_END_REQ;
+    return ret;
+}
+
+
+/******************************************************************************
+ *              NtResetEvent (NTDLL.@)
+ */
+NTSTATUS WINAPI NtResetEvent( HANDLE handle, LONG *prev_state )
+{
+    unsigned int ret;
+
+    TRACE( "handle %p, prev_state %p\n", handle, prev_state );
+
+    if ((ret = inproc_reset_event( handle, prev_state )) != STATUS_NOT_IMPLEMENTED)
+        return ret;
+
+    SERVER_START_REQ( event_op )
+    {
+        req->handle = wine_server_obj_handle( handle );
+        req->op     = RESET_EVENT;
+        ret = wine_server_call( req );
+        if (!ret && prev_state) *prev_state = reply->state;
+    }
+    SERVER_END_REQ;
+    return ret;
+}
+
+
+/***********************************************************************
+ *           SetEvent    (kernelbase.@)
+ */
+BOOL WINAPI DECLSPEC_HOTPATCH SetEvent( HANDLE handle )
+{
+    return set_ntstatus( NtSetEvent( handle, NULL ));
+}
+
+/***********************************************************************
+ *           ResetEvent    (kernelbase.@)
+ */
+BOOL WINAPI DECLSPEC_HOTPATCH ResetEvent( HANDLE handle )
+{
+    return set_ntstatus( NtResetEvent( handle, NULL ));
+}
