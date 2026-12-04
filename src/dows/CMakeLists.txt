@@ -35,6 +35,7 @@ set(COMMON_SOURCES
     handletable.c
     thread.cpp
     mbstring.c
+    file_kb.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

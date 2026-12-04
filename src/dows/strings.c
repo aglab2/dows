@@ -312,12 +312,6 @@ DWORD WINAPI ExpandEnvironmentStringsW(LPCWSTR s, LPWSTR d, DWORD n)
 DWORD WINAPI ExpandEnvironmentStringsA(LPCSTR s, LPSTR d, DWORD n)
 { (void)s; (void)d; (void)n; abort(); }
 
-DWORD WINAPI GetFullPathNameW(LPCWSTR f, DWORD bufsize, LPWSTR buf, LPWSTR *part)
-{ (void)f; (void)bufsize; (void)buf; (void)part; abort(); }
-
-DWORD WINAPI GetFinalPathNameByHandleW(HANDLE h, LPWSTR p, DWORD n, DWORD f)
-{ (void)h; (void)p; (void)n; (void)f; abort(); }
-
 BOOLEAN WINAPI RtlDosPathNameToNtPathName_U(PCWSTR d, PUNICODE_STRING n, PWSTR *p, CURDIR *c)
 { (void)d; (void)n; (void)p; (void)c; abort(); }
 

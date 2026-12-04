@@ -2126,3 +2126,58 @@ BOOL WINAPI DECLSPEC_HOTPATCH ResetEvent( HANDLE handle )
 {
     return set_ntstatus( NtResetEvent( handle, NULL ));
 }
+
+/***********************************************************************
+ *           WaitForMultipleObjects   (kernelbase.@)
+ */
+DWORD WINAPI DECLSPEC_HOTPATCH WaitForMultipleObjects( DWORD count, const HANDLE *handles,
+                                                       BOOL wait_all, DWORD timeout )
+{
+    return WaitForMultipleObjectsEx( count, handles, wait_all, timeout, FALSE );
+}
+
+static HANDLE normalize_std_handle( HANDLE handle )
+{
+    if ((handle == (HANDLE)STD_INPUT_HANDLE) ||
+        (handle == (HANDLE)STD_OUTPUT_HANDLE) ||
+        (handle == (HANDLE)STD_ERROR_HANDLE))
+        return GetStdHandle( HandleToULong(handle) );
+
+    return handle;
+}
+
+/* helper for kernel32->ntdll timeout format conversion */
+static inline LARGE_INTEGER *get_nt_timeout( LARGE_INTEGER *time, DWORD timeout )
+{
+    if (timeout == INFINITE) return NULL;
+    time->QuadPart = (ULONGLONG)timeout * -10000;
+    return time;
+}
+
+/***********************************************************************
+ *           WaitForMultipleObjectsEx   (kernelbase.@)
+ */
+DWORD WINAPI DECLSPEC_HOTPATCH WaitForMultipleObjectsEx( DWORD count, const HANDLE *handles,
+                                                         BOOL wait_all, DWORD timeout, BOOL alertable )
+{
+    NTSTATUS status;
+    HANDLE hloc[MAXIMUM_WAIT_OBJECTS];
+    LARGE_INTEGER time;
+    unsigned int i;
+
+    if (count > MAXIMUM_WAIT_OBJECTS)
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return WAIT_FAILED;
+    }
+    for (i = 0; i < count; i++) hloc[i] = normalize_std_handle( handles[i] );
+
+    status = NtWaitForMultipleObjects( count, hloc, wait_all ? WaitAll : WaitAny, alertable,
+                                       get_nt_timeout( &time, timeout ) );
+    if (NT_ERROR(status))
+    {
+        SetLastError( RtlNtStatusToDosError(status) );
+        status = WAIT_FAILED;
+    }
+    return status;
+}

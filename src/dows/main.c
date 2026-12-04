@@ -107,32 +107,12 @@ DWORD       WINAPI GetVersion(void)
     return 0x80000000;
 }
 
-DWORD       WINAPI SearchPathW(LPCWSTR,LPCWSTR,LPCWSTR,DWORD,LPWSTR,LPWSTR*)
-{
-    abort();
-}
-
-HANDLE      WINAPI CreateFileW(LPCWSTR,DWORD,DWORD,LPSECURITY_ATTRIBUTES,DWORD,DWORD,HANDLE)
-{
-    abort();
-}
-
 HANDLE      WINAPI CreateFileMappingW(HANDLE,LPSECURITY_ATTRIBUTES,DWORD,DWORD,DWORD,LPCWSTR)
 {
     abort();
 }
 
 UINT        WINAPI GetProfileIntA(LPCSTR,LPCSTR,INT)
-{
-    abort();
-}
-
-UINT        WINAPI GetWindowsDirectoryW(LPWSTR,UINT)
-{
-    abort();
-}
-
-DWORD       WINAPI GetFileSize(HANDLE,LPDWORD)
 {
     abort();
 }
@@ -159,16 +139,6 @@ INT WINAPI MulDiv( INT nMultiplicand, INT nMultiplier, INT nDivisor)
 
     if ((ret > 2147483647) || (ret < -2147483647)) return -1;
     return ret;
-}
-
-BOOL        WINAPI SetCurrentDirectoryW(LPCWSTR lpPathName)
-{
-    abort();
-}
-
-UINT        WINAPI GetCurrentDirectoryW(UINT,LPWSTR)
-{
-    abort();
 }
 
 DWORD       WINAPI GetProcessVersion(DWORD dwProcessId)
@@ -252,21 +222,6 @@ BOOL        WINAPI GetModuleHandleExW(DWORD,LPCWSTR,HMODULE*)
     abort();
 }
 
-HANDLE      WINAPI FindFirstFileW(LPCWSTR,LPWIN32_FIND_DATAW)
-{
-    abort();
-}
-
-BOOL        WINAPI FindNextFileW(HANDLE,LPWIN32_FIND_DATAW)
-{
-    abort();
-}
-
-BOOL        WINAPI FindClose(HANDLE)
-{
-    abort();
-}
-
 UINT        WINAPI GetDriveTypeW(LPCWSTR)
 {
     abort();
@@ -298,22 +253,7 @@ void        WINAPI RegisterWaitForInputIdle(void*)
 {
 }
 
-UINT        WINAPI GetSystemDirectoryW(LPWSTR,UINT)
-{
-    abort();
-}
-
-BOOL        WINAPI Wow64DisableWow64FsRedirection(PVOID*)
-{
-    abort();
-}
-
 BOOL        WINAPI CreateProcessW(LPCWSTR,LPWSTR,LPSECURITY_ATTRIBUTES,LPSECURITY_ATTRIBUTES,BOOL,DWORD,LPVOID,LPCWSTR,LPSTARTUPINFOW,LPPROCESS_INFORMATION)
-{
-    abort();
-}
-
-BOOL        WINAPI Wow64RevertWow64FsRedirection(PVOID)
 {
     abort();
 }
@@ -383,30 +323,6 @@ int __cdecl __stdio_common_vswscanf(unsigned __int64 opts, const wchar_t *str, s
     abort();
 }
 
-HANDLE WINAPI CreateFileA(LPCSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
-                          LPSECURITY_ATTRIBUTES lpSecurityAttributes, DWORD dwCreationDisposition,
-                          DWORD dwFlagsAndAttributes, HANDLE hTemplateFile)
-{
-    abort();
-}
-
-BOOL WINAPI ReadFile(HANDLE hFile, LPVOID lpBuffer, DWORD nNumberOfBytesToRead,
-                     LPDWORD lpNumberOfBytesRead, LPOVERLAPPED lpOverlapped)
-{
-    abort();
-}
-
-BOOL WINAPI WriteFile(HANDLE hFile, LPCVOID lpBuffer, DWORD nNumberOfBytesToWrite,
-                      LPDWORD lpNumberOfBytesWritten, LPOVERLAPPED lpOverlapped)
-{
-    abort();
-}
-
-BOOL WINAPI GetFileSizeEx(HANDLE hFile, PLARGE_INTEGER lpFileSize)
-{
-    abort();
-}
-
 HANDLE WINAPI CreateFileMappingA(HANDLE hFile, LPSECURITY_ATTRIBUTES lpAttributes,
                                   DWORD flProtect, DWORD dwMaximumSizeHigh, DWORD dwMaximumSizeLow,
                                   LPCSTR lpName)
@@ -414,63 +330,9 @@ HANDLE WINAPI CreateFileMappingA(HANDLE hFile, LPSECURITY_ATTRIBUTES lpAttribute
     abort();
 }
 
-BOOL WINAPI DeleteFileW(LPCWSTR lpFileName)
-{
-    abort();
-}
-
-UINT WINAPI GetTempFileNameW(LPCWSTR lpPathName, LPCWSTR lpPrefixString,
-                              UINT uUnique, LPWSTR lpTempFileName)
-{
-    abort();
-}
-
-UINT WINAPI GetTempPathW(UINT nBufferLength, LPWSTR lpBuffer)
-{
-    abort();
-}
-
-DWORD WINAPI GetFileAttributesW(LPCWSTR lpFileName)
-{
-    abort();
-}
-
-BOOL WINAPI GetFileAttributesExW(LPCWSTR lpFileName, GET_FILEEX_INFO_LEVELS fInfoLevelId,
-                                  LPVOID lpFileInformation)
-{
-    abort();
-}
-
-BOOL WINAPI SetEndOfFile(HANDLE hFile)
-{
-    abort();
-}
-
-BOOL WINAPI LockFileEx(HANDLE hFile, DWORD dwFlags, DWORD dwReserved, DWORD nNumberOfBytesLow,
-                        DWORD nNumberOfBytesHigh, LPOVERLAPPED lpOverlapped)
-{
-    abort();
-}
-
-BOOL WINAPI UnlockFileEx(HANDLE hFile, DWORD dwReserved, DWORD nNumberOfBytesLow,
-                          DWORD nNumberOfBytesHigh, LPOVERLAPPED lpOverlapped)
-{
-    abort();
-}
-
 VOID WINAPI Sleep(DWORD dwMilliseconds)
 {
     sleep(dwMilliseconds / 1000);
-}
-
-VOID WINAPI GetSystemTime(LPSYSTEMTIME lpSystemTime)
-{
-    abort();
-}
-
-VOID WINAPI GetSystemTimeAsFileTime(LPFILETIME lpSystemTimeAsFileTime)
-{
-    NtQuerySystemTime( (LARGE_INTEGER *)lpSystemTimeAsFileTime );
 }
 
 DWORD WINAPI GetEnvironmentVariableW(LPCWSTR lpName, LPWSTR lpBuffer, DWORD nSize)
@@ -622,11 +484,6 @@ VOID WINAPI ReleaseActCtx(HANDLE ulCookie)
     abort();
 }
 
-WINBASEAPI BOOL        WINAPI SetFilePointerEx(HANDLE,LARGE_INTEGER,LARGE_INTEGER*,DWORD)
-{
-    abort();
-}
-
 #include "rpc.h"
 
 void WINAPI memmove_s(void *dst, size_t size, const void *src, size_t count)
@@ -650,12 +507,7 @@ DWORD WINAPI WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds)
     abort();
 }
 
-DWORD WINAPI WaitForMultipleObjects(DWORD nCount, const HANDLE *pHandles, BOOL bWaitAll, DWORD dwMilliseconds)
-{
-    abort();
-}
-
-DWORD WINAPI WaitForMultipleObjectsEx(DWORD nCount, const HANDLE *pHandles, BOOL bWaitAll, DWORD dwMilliseconds, BOOL fAlertable)
+WINBASEAPI DWORD       WINAPI WaitForSingleObjectEx(HANDLE,DWORD,BOOL)
 {
     abort();
 }
@@ -1343,11 +1195,6 @@ DWORD WINAPI GlobalFlags(HGLOBAL hMem)
     abort();
 }
 
-WINBASEAPI UINT        WINAPI GetSystemWow64DirectoryW(LPWSTR,UINT)
-{
-    abort();
-}
-
 RPCRTAPI RPC_STATUS RPC_ENTRY UuidCreateNil( UUID* Uuid )
 {
     abort();
@@ -1728,11 +1575,6 @@ void WINAPI DragFinish(HDROP drop)
     abort();
 }
 
-BOOL WINAPI CreateDirectoryW(LPCWSTR name, LPSECURITY_ATTRIBUTES attributes)
-{
-    abort();
-}
-
 BOOL WINAPI HeapDestroy(HANDLE heap)
 {
     abort();
@@ -1760,41 +1602,6 @@ BOOL WINAPI GetSaveFileNameA(LPOPENFILENAMEA save_filename)
 }
 
 BOOL WINAPI GetSaveFileNameW(LPOPENFILENAMEW save_filename)
-{
-    abort();
-}
-
-BOOL WINAPI MoveFileExW( const WCHAR *source, const WCHAR *dest, DWORD flag )
-{
-    abort();
-}
-
-BOOL WINAPI RemoveDirectoryW(LPCWSTR str)
-{
-    abort();
-}
-
-WINBASEAPI BOOL        WINAPI GetFileTime(HANDLE,LPFILETIME,LPFILETIME,LPFILETIME)
-{
-    abort();
-}
-
-WINBASEAPI BOOL        WINAPI SetFileTime(HANDLE,const FILETIME*,const FILETIME*,const FILETIME*)
-{
-    abort();
-}
-
-WINBASEAPI BOOL        WINAPI SetFileAttributesW(LPCWSTR,DWORD)
-{
-    abort();
-}
-
-WINBASEAPI BOOL        WINAPI DeviceIoControl(HANDLE,DWORD,LPVOID,DWORD,LPVOID,DWORD,LPDWORD,LPOVERLAPPED)
-{
-    abort();
-}
-
-WINBASEAPI BOOL        WINAPI SystemTimeToFileTime(const SYSTEMTIME*,LPFILETIME)
 {
     abort();
 }
@@ -1863,11 +1670,6 @@ void DECLSPEC_NORETURN WINAPI ExitThread(DWORD exit_code)
     abort();
 }
 
-BOOL WINAPI SetCurrentDirectoryA(LPCSTR path)
-{
-    return 0 == chdir(path);
-}
-
 HANDLE WINAPI CreateIoCompletionPort(HANDLE file, HANDLE existing,
                                      ULONG_PTR completion_key, DWORD threads)
 {
@@ -1881,58 +1683,12 @@ BOOL WINAPI GetQueuedCompletionStatus(HANDLE port, LPDWORD transferred,
     abort();
 }
 
-BOOL WINAPI CancelIo(HANDLE file)
-{
-    abort();
-}
-
 DWORD WINAPI QueueUserAPC(PAPCFUNC function, HANDLE thread, ULONG_PTR data)
 {
     abort();
 }
 
-BOOL WINAPI CreateDirectoryA(LPCSTR path, LPSECURITY_ATTRIBUTES attrs)
-{
-    abort();
-}
-
-BOOL WINAPI RemoveDirectoryA(LPCSTR path)
-{
-    abort();
-}
-
-HANDLE WINAPI FindFirstFileA(LPCSTR pattern, LPWIN32_FIND_DATAA data)
-{
-    abort();
-}
-
-BOOL WINAPI FindNextFileA(HANDLE handle, LPWIN32_FIND_DATAA data)
-{
-    abort();
-}
-
-HANDLE WINAPI FindFirstChangeNotificationA(LPCSTR path, BOOL watch_subtree,
-                                           DWORD filter)
-{
-    abort();
-}
-
-BOOL WINAPI FindNextChangeNotification(HANDLE handle)
-{
-    abort();
-}
-
-BOOL WINAPI FindCloseChangeNotification(HANDLE handle)
-{
-    abort();
-}
-
 UINT WINAPI DragQueryFileA(HDROP drop, UINT index, LPSTR buffer, UINT length)
-{
-    abort();
-}
-
-BOOL WINAPI FileTimeToSystemTime(const FILETIME *file_time, LPSYSTEMTIME system_time)
 {
     abort();
 }
@@ -1993,16 +1749,6 @@ BOOL WINAPI PathAppendA(LPSTR path, LPCSTR more)
 void WINAPI OutputDebugStringA(LPCSTR output)
 {
     if (output) fputs(output, stderr);
-}
-
-WINBASEAPI INT WINAPI CompareFileTime(const FILETIME* f1,const FILETIME* f2)
-{
-    abort();
-}
-
-WINBASEAPI VOID        WINAPI GetLocalTime(LPSYSTEMTIME a)
-{
-    abort();
 }
 
 WINBASEAPI BOOL        WINAPI IsBadStringPtrA(LPCSTR str, UINT_PTR ptr)
@@ -2097,4 +1843,159 @@ BOOL WINAPI DECLSPEC_HOTPATCH QueryPerformanceFrequency( LARGE_INTEGER *frequenc
 {
     frequency->QuadPart = TICKSPERSEC;
     return TRUE;
+}
+
+NTSYSAPI ULONG     WINAPI RtlDosSearchPath_U(LPCWSTR, LPCWSTR, LPCWSTR, ULONG, LPWSTR, LPWSTR*)
+{
+    abort();
+}
+
+NTSYSAPI void      WINAPI RtlReleaseActivationContext(struct _ACTIVATION_CONTEXT *)
+{
+    abort();
+}
+
+NTSYSAPI ULONG     WINAPI RtlIsDosDeviceName_U(PCWSTR)
+{
+    abort();
+}
+
+NTSYSAPI RTL_PATH_TYPE WINAPI RtlDetermineDosPathNameType_U(PCWSTR)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlQueryInformationActivationContext(ULONG,struct _ACTIVATION_CONTEXT *,PVOID,ULONG,PVOID,SIZE_T,SIZE_T*)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlUnicodeStringToOemString(POEM_STRING,PCUNICODE_STRING,BOOLEAN)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlUnicodeToOemN(LPSTR,DWORD,LPDWORD,LPCWSTR,DWORD)
+{
+    abort();
+}
+
+NTSYSAPI void      WINAPI RtlTimeToTimeFields(const LARGE_INTEGER*,PTIME_FIELDS)
+{
+    abort();
+}
+
+NTSYSAPI BOOLEAN   WINAPI RtlTimeFieldsToTime(PTIME_FIELDS,PLARGE_INTEGER)
+{
+    abort();
+}
+
+NTSYSAPI void      WINAPI RtlReleasePath(PWSTR)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlWow64EnableFsRedirection(BOOLEAN)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlOemStringToUnicodeString(UNICODE_STRING*,const STRING*,BOOLEAN)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlSetCurrentDirectory_U(const UNICODE_STRING*)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtSetSystemInformation(SYSTEM_INFORMATION_CLASS,PVOID,ULONG)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlUnicodeStringToAnsiString(PANSI_STRING,PCUNICODE_STRING,BOOLEAN)
+{
+    abort();
+}
+
+NTSYSAPI ULONG     WINAPI RtlGetFullPathName_U(PCWSTR,ULONG,PWSTR,PWSTR*)
+{
+    abort();
+}
+
+NTSYSAPI ULONG     WINAPI RtlGetCurrentDirectory_U(ULONG, LPWSTR)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlWow64EnableFsRedirectionEx(ULONG,ULONG*)
+{
+    abort();
+}
+
+WINBASEAPI HANDLE      WINAPI GetStdHandle(DWORD)
+{
+    abort();
+}
+
+NTSYSAPI LONGLONG  WINAPI RtlGetSystemTimePrecise(void)
+{
+    abort();
+}
+
+WINBASEAPI DWORD       WINAPI QueryDosDeviceW(LPCWSTR,LPWSTR,DWORD)
+{
+    abort();
+}
+
+WINSHLWAPI LPWSTR WINAPI PathFindFileNameW(LPCWSTR)
+{
+    abort();
+}
+
+NTSYSAPI BOOLEAN   WINAPI RtlDoesFileExists_U(LPCWSTR)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlSystemTimeToLocalTime(const LARGE_INTEGER*,PLARGE_INTEGER)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI NtSetSystemTime(const LARGE_INTEGER*,LARGE_INTEGER*)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlLocalTimeToSystemTime(const LARGE_INTEGER*,PLARGE_INTEGER)
+{
+    abort();
+}
+
+NTSYSAPI BOOLEAN   WINAPI RtlIsNameLegalDOS8Dot3(const UNICODE_STRING*,POEM_STRING,PBOOLEAN)
+{
+    abort();
+}
+
+NTSYSAPI NTSTATUS  WINAPI RtlGetSearchPath(PWSTR*)
+{
+    abort();
+}
+
+WINBASEAPI BOOL        WINAPI GetVolumeNameForVolumeMountPointW(LPCWSTR,LPWSTR,DWORD)
+{
+    abort();
+}
+
+NTSYSAPI DWORD     WINAPI RtlUnicodeStringToAnsiSize(const UNICODE_STRING*)
+{
+    abort();
+}
+
+NTSYSAPI DWORD     WINAPI RtlUnicodeStringToOemSize(const UNICODE_STRING*)
+{
+    abort();
 }
