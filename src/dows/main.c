@@ -470,7 +470,7 @@ VOID WINAPI GetSystemTime(LPSYSTEMTIME lpSystemTime)
 
 VOID WINAPI GetSystemTimeAsFileTime(LPFILETIME lpSystemTimeAsFileTime)
 {
-    abort();
+    NtQuerySystemTime( (LARGE_INTEGER *)lpSystemTimeAsFileTime );
 }
 
 DWORD WINAPI GetEnvironmentVariableW(LPCWSTR lpName, LPWSTR lpBuffer, DWORD nSize)
