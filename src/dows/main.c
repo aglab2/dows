@@ -962,16 +962,6 @@ HRESULT WINAPI OLEAUTPS_DllMain(HINSTANCE hInst, ULONG ulReason, LPVOID lpvReser
     abort();
 }
 
-HRESULT WINAPI CreatePropertySheetPageW(void *ppsp)
-{
-    abort();
-}
-
-HRESULT WINAPI PropertySheetW(void **ppsps, HWND hwndParent, LPCWSTR caption)
-{
-    abort();
-}
-
 HRESULT WINAPI CreateStubFromTypeInfo(void *ptinfo, REFIID riid, LPVOID *ppv)
 {
     abort();
@@ -1969,11 +1959,6 @@ BOOL WINAPI FindCloseChangeNotification(HANDLE handle)
 }
 
 UINT WINAPI DragQueryFileA(HDROP drop, UINT index, LPSTR buffer, UINT length)
-{
-    abort();
-}
-
-HWND WINAPI CreateStatusWindowW(LONG style, LPCWSTR text, HWND parent, UINT id)
 {
     abort();
 }
