@@ -2134,3 +2134,19 @@ BOOL WINAPI GradientFill(HDC hdc, PTRIVERTEX vertices, ULONG vertex_count,
 {
     abort();
 }
+
+int CDECL wcsncpy_s( wchar_t *dst, size_t elem, const wchar_t *src, size_t count )
+{
+    abort();
+}
+
+int CDECL wcscpy_s( wchar_t *dst, size_t len, const wchar_t *src )
+{
+    abort();
+}
+
+BOOL WINAPI DECLSPEC_HOTPATCH QueryPerformanceFrequency( LARGE_INTEGER *frequency )
+{
+    frequency->QuadPart = TICKSPERSEC;
+    return TRUE;
+}
