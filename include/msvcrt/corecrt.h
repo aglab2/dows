@@ -37,9 +37,9 @@ void *_recalloc(void *memblock, size_t num, size_t size);
 # error You cannot use config.h with msvcrt
 #endif
 
-#ifndef _WIN32
-# define _WIN32
-#endif
+// #ifndef _WIN32
+// # define _WIN32
+// #endif
 
 #ifndef WIN32
 # define WIN32
