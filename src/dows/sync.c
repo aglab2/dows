@@ -2181,3 +2181,31 @@ DWORD WINAPI DECLSPEC_HOTPATCH WaitForMultipleObjectsEx( DWORD count, const HAND
     }
     return status;
 }
+
+/***********************************************************************
+ *           WaitForSingleObject   (kernelbase.@)
+ */
+DWORD WINAPI DECLSPEC_HOTPATCH WaitForSingleObject( HANDLE handle, DWORD timeout )
+{
+    return WaitForSingleObjectEx( handle, timeout, FALSE );
+}
+
+
+/***********************************************************************
+ *           WaitForSingleObjectEx   (kernelbase.@)
+ */
+DWORD WINAPI DECLSPEC_HOTPATCH WaitForSingleObjectEx( HANDLE handle, DWORD timeout, BOOL alertable )
+{
+    NTSTATUS status;
+    LARGE_INTEGER time;
+
+    status = NtWaitForSingleObject( normalize_std_handle( handle ), alertable,
+                                    get_nt_timeout( &time, timeout ) );
+
+    if (NT_ERROR(status))
+    {
+        SetLastError( RtlNtStatusToDosError(status) );
+        status = WAIT_FAILED;
+    }
+    return status;
+}

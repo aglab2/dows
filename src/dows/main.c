@@ -502,16 +502,6 @@ void *WINAPI _recalloc(void *ptr, size_t count, size_t size)
     return realloc(ptr, count * size);
 }
 
-DWORD WINAPI WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds)
-{
-    abort();
-}
-
-WINBASEAPI DWORD       WINAPI WaitForSingleObjectEx(HANDLE,DWORD,BOOL)
-{
-    abort();
-}
-
 DWORD WINAPI MsgWaitForMultipleObjectsEx(DWORD nCount, const HANDLE *pHandles, DWORD dwMilliseconds, DWORD wakeMask, DWORD flags)
 {
     abort();
