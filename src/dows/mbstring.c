@@ -1,3 +1,6 @@
+#include <windows.h>
+#include <msvcrt/mbstring.h>
+#include <stdio.h>
 
 #if 0
 static inline unsigned char* __cdecl _mbsinc(const unsigned char* str)
@@ -315,3 +318,75 @@ static inline int __cdecl _snprintf_l(char *buffer, size_t size, const char *for
     return ret;
 }
 #endif
+
+int __cdecl _vscprintf(const char *format, va_list args)
+{
+    return vsnprintf(NULL, 0, format, args);
+}
+
+int __cdecl _snprintf(char *buffer, size_t size, const char *format, ...)
+{
+    va_list args;
+    int ret;
+
+    va_start(args, format);
+    ret = vsnprintf(buffer, size, format, args);
+    va_end(args);
+    return ret;
+}
+
+char *__cdecl strtok_s(char *str, const char *delimiters, char **context)
+{
+    if (!context) return NULL;
+    return strtok_r(str, delimiters, context);
+}
+
+int __cdecl _wtoi(const wchar_t *str)
+{
+    return str ? (int)wcstol(str, NULL, 10) : 0;
+}
+
+void __cdecl _splitpath(const char *path, char *drive, char *dir,
+                        char *fname, char *ext)
+{
+    const char *base;
+    const char *dot;
+
+    if (drive) drive[0] = '\0';
+    if (dir) dir[0] = '\0';
+    if (fname) fname[0] = '\0';
+    if (ext) ext[0] = '\0';
+    if (!path) return;
+
+    base = strrchr(path, '/');
+    if (!base) base = strrchr(path, '\\');
+    base = base ? base + 1 : path;
+
+    dot = strrchr(base, '.');
+    if (!dot) dot = base + strlen(base);
+
+    if (dir)
+    {
+        size_t len = (size_t)(base - path);
+        memcpy(dir, path, len);
+        dir[len] = '\0';
+    }
+    if (fname)
+    {
+        size_t len = (size_t)(dot - base);
+        memcpy(fname, base, len);
+        fname[len] = '\0';
+    }
+    if (ext) strcpy(ext, dot);
+}
+
+void __cdecl _makepath(char *path, const char *drive, const char *dir,
+                       const char *fname, const char *ext)
+{
+    if (path) path[0] = '\0';
+    if (!path) return;
+    if (drive) strcat(path, drive);
+    if (dir) strcat(path, dir);
+    if (fname) strcat(path, fname);
+    if (ext) strcat(path, ext);
+}

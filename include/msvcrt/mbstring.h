@@ -94,6 +94,8 @@ double _wtof(const wchar_t *str);
 void _makepath(char *path, const char *drive, const char *dir, const char *fname, const char *ext);
 void _splitpath(const char *path, char *drive, char *dir, char *fname, char *ext);
 
+int __cdecl _vsnwprintf(wchar_t *buffer, size_t size, const wchar_t *format, va_list args);
+
 #ifdef __cplusplus
 }
 #endif

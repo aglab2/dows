@@ -34,6 +34,7 @@ set(COMMON_SOURCES
     atom_nt.c
     handletable.c
     thread.cpp
+    mbstring.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

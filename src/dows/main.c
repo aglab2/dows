@@ -1868,3 +1868,153 @@ UINT WINAPI DECLSPEC_HOTPATCH SetErrorMode( UINT mode )
 
 DEFINE_GUID(CLSID_FileOpenDialog, 0xdc1c5a9c, 0xe88a, 0x4dde,
             0xa5, 0xa1, 0x60, 0xf8, 0x2a, 0x20, 0xae, 0xf7);
+
+int WINAPI StrCmpW(LPCWSTR left, LPCWSTR right)
+{
+    return wcscmp(left ?: L"", right ?: L"");
+}
+
+LPWSTR WINAPI CharNextW(LPCWSTR str)
+{
+    return (LPWSTR)(str + (!str[0] ? 0 : 1));
+}
+
+BOOL WINAPI TerminateThread(HANDLE thread, DWORD exit_code)
+{
+    abort();
+}
+
+void DECLSPEC_NORETURN WINAPI ExitThread(DWORD exit_code)
+{
+    abort();
+}
+
+BOOL WINAPI SetCurrentDirectoryA(LPCSTR path)
+{
+    abort();
+}
+
+HANDLE WINAPI CreateIoCompletionPort(HANDLE file, HANDLE existing,
+                                     ULONG_PTR completion_key, DWORD threads)
+{
+    abort();
+}
+
+BOOL WINAPI GetQueuedCompletionStatus(HANDLE port, LPDWORD transferred,
+                                      PULONG_PTR key, LPOVERLAPPED *overlap,
+                                      DWORD timeout)
+{
+    abort();
+}
+
+BOOL WINAPI CancelIo(HANDLE file)
+{
+    abort();
+}
+
+DWORD WINAPI QueueUserAPC(PAPCFUNC function, HANDLE thread, ULONG_PTR data)
+{
+    abort();
+}
+
+BOOL WINAPI CreateDirectoryA(LPCSTR path, LPSECURITY_ATTRIBUTES attrs)
+{
+    abort();
+}
+
+BOOL WINAPI RemoveDirectoryA(LPCSTR path)
+{
+    abort();
+}
+
+HANDLE WINAPI FindFirstFileA(LPCSTR pattern, LPWIN32_FIND_DATAA data)
+{
+    abort();
+}
+
+BOOL WINAPI FindNextFileA(HANDLE handle, LPWIN32_FIND_DATAA data)
+{
+    abort();
+}
+
+HANDLE WINAPI FindFirstChangeNotificationA(LPCSTR path, BOOL watch_subtree,
+                                           DWORD filter)
+{
+    abort();
+}
+
+BOOL WINAPI FindNextChangeNotification(HANDLE handle)
+{
+    abort();
+}
+
+BOOL WINAPI FindCloseChangeNotification(HANDLE handle)
+{
+    abort();
+}
+
+UINT WINAPI DragQueryFileA(HDROP drop, UINT index, LPSTR buffer, UINT length)
+{
+    abort();
+}
+
+HWND WINAPI CreateStatusWindowW(LONG style, LPCWSTR text, HWND parent, UINT id)
+{
+    abort();
+}
+
+BOOL WINAPI FileTimeToSystemTime(const FILETIME *file_time, LPSYSTEMTIME system_time)
+{
+    abort();
+}
+
+BOOL WINAPI SystemTimeToTzSpecificLocalTime(const TIME_ZONE_INFORMATION *timezone,
+                                            const SYSTEMTIME *universal,
+                                            LPSYSTEMTIME local)
+{
+    abort();
+}
+
+BOOL WINAPI GetVolumePathNameW(LPCWSTR path, LPWSTR volume, DWORD length)
+{
+    abort();
+}
+
+BOOL WINAPI GetVolumeInformationW(LPCWSTR root, LPWSTR name, DWORD name_size,
+                                  LPDWORD serial, LPDWORD name_length,
+                                  LPDWORD flags, LPWSTR fs_name,
+                                  DWORD fs_name_size)
+{
+    abort();
+}
+
+BOOL WINAPI GetExitCodeThread(HANDLE thread, LPDWORD exit_code)
+{
+    abort();
+}
+
+HRESULT WINAPI SetWindowTheme(HWND window, LPCWSTR sub_app, LPCWSTR sub_id)
+{
+    abort();
+}
+
+HRESULT WINAPI SHGetFolderPathA(HWND owner, int folder, HANDLE token,
+                                DWORD flags, LPSTR path)
+{
+    abort();
+}
+
+BOOL WINAPI PathAppendA(LPSTR path, LPCSTR more)
+{
+    if (!path || !more) return FALSE;
+    size_t len = strlen(path);
+    if (len && path[len - 1] != '\\' && path[len - 1] != '/')
+        strcat(path, "/");
+    strcat(path, more);
+    return TRUE;
+}
+
+void WINAPI OutputDebugStringA(LPCSTR output)
+{
+    if (output) fputs(output, stderr);
+}
