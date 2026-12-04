@@ -12,6 +12,8 @@
 #include <malloc.h>
 #include <mmsystem.h>
 
+#define CSIDL_APPDATA		0x001a
+
 #include "../server/thread.h"
 #include "wine/server.h"
 #include "unix_private.h"
@@ -316,11 +318,6 @@ BOOL        WINAPI Wow64RevertWow64FsRedirection(PVOID)
     abort();
 }
 
-DWORD       WINAPI GetModuleFileNameA(HMODULE,LPSTR,DWORD)
-{
-    abort();
-}
-
 DWORD WINAPI GetFileVersionInfoSizeW(LPCWSTR,LPDWORD)
 {
     return 0;
@@ -522,12 +519,6 @@ VOID WINAPI DebugBreak(void)
 BOOL WINAPI FindActCtxSectionStringW(ULONG Flags, CONST GUID *pControllingDllModule,
                                       ULONG ulSectionId, PCWSTR pStringToFind,
                                       ACTCTX_SECTION_KEYED_DATA *pActCtxSectionData)
-{
-    abort();
-}
-
-BOOL WINAPI InitOnceExecuteOnce(PINIT_ONCE InitOnce, PINIT_ONCE_FN InitFn,
-                                 PVOID Parameter, PVOID *Context)
 {
     abort();
 }
@@ -1860,11 +1851,7 @@ UINT WINAPI DECLSPEC_HOTPATCH GetErrorMode(void)
 
 UINT WINAPI DECLSPEC_HOTPATCH SetErrorMode( UINT mode )
 {
-    UINT old = GetErrorMode();
-
-    NtSetInformationProcess( GetCurrentProcess(), ProcessDefaultHardErrorMode,
-                             &mode, sizeof(mode) );
-    return old;
+    return 0;
 }
 
 DEFINE_GUID(CLSID_FileOpenDialog, 0xdc1c5a9c, 0xe88a, 0x4dde,
@@ -1919,7 +1906,7 @@ void DECLSPEC_NORETURN WINAPI ExitThread(DWORD exit_code)
 
 BOOL WINAPI SetCurrentDirectoryA(LPCSTR path)
 {
-    abort();
+    return 0 == chdir(path);
 }
 
 HANDLE WINAPI CreateIoCompletionPort(HANDLE file, HANDLE existing,
@@ -2026,10 +2013,17 @@ HRESULT WINAPI SetWindowTheme(HWND window, LPCWSTR sub_app, LPCWSTR sub_id)
     abort();
 }
 
+extern const char *config_dir;
 HRESULT WINAPI SHGetFolderPathA(HWND owner, int folder, HANDLE token,
                                 DWORD flags, LPSTR path)
 {
-    abort();
+    if (folder != CSIDL_APPDATA)
+    {
+        abort();
+    }
+
+    strncpy(path, config_dir, MAX_PATH);
+    return 0;
 }
 
 BOOL WINAPI PathAppendA(LPSTR path, LPCSTR more)

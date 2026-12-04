@@ -1970,3 +1970,12 @@ BOOL WINAPI DECLSPEC_HOTPATCH ReleaseSemaphore( HANDLE handle, LONG count, LONG 
 {
     return set_ntstatus( NtReleaseSemaphore( handle, count, (PULONG)previous ));
 }
+
+/***********************************************************************
+ *           InitOnceExecuteOnce    (kernelbase.@)
+ */
+BOOL WINAPI DECLSPEC_HOTPATCH InitOnceExecuteOnce( INIT_ONCE *once, PINIT_ONCE_FN func,
+                                                   void *param, void **context )
+{
+    return !RtlRunOnceExecuteOnce( once, (PRTL_RUN_ONCE_INIT_FN)func, param, context );
+}

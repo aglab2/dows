@@ -319,9 +319,14 @@ static inline int __cdecl _snprintf_l(char *buffer, size_t size, const char *for
 }
 #endif
 
-int __cdecl _vscprintf(const char *format, va_list args)
+int __cdecl _vscprintf(const char *format, va_list pargs)
 {
-    return vsnprintf(NULL, 0, format, args);
+    int retval;
+    va_list argcopy;
+    va_copy(argcopy, pargs);
+    retval = vsnprintf(NULL, 0, format, argcopy);
+    va_end(argcopy);
+    return retval;
 }
 
 int __cdecl _snprintf(char *buffer, size_t size, const char *format, ...)

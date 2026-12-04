@@ -276,7 +276,6 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
 
     if (!dll)
     {
-        size_t sz = strlen(lpLibFileName);
         std::string unixPath;
         void* hndl;
         if (0 == strncmp(lpLibFileName, "wine", 4))
@@ -307,6 +306,17 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
 
             unixPath = get_dll_dir(g_dlls_name["user32"]->path) + "/lib" + std::string{ lpLibFileName, loc } + ".so";
 
+            std::lock_guard<std::recursive_mutex> lck(g_mutex);
+            hndl = dlopen(unixPath.c_str(), RTLD_LAZY);
+            if (!hndl)
+            {
+                printf("%s\n", dlerror());
+                return NULL;
+            }
+        }
+        else if (*lpLibFileName == '\\' || *lpLibFileName == '/')
+        {
+            unixPath = path;
             std::lock_guard<std::recursive_mutex> lck(g_mutex);
             hndl = dlopen(unixPath.c_str(), RTLD_LAZY);
             if (!hndl)
@@ -644,9 +654,36 @@ DWORD       WINAPI GetModuleFileNameW(HMODULE hm, LPWSTR str, DWORD sz)
         abort();
 
     auto dll = it->second;
-    mbstowcs((wchar_t*) str, dll->path.c_str(), sz);
+    return mbstowcs((wchar_t*) str, dll->path.c_str(), sz);
+}
 
-    return 0;
+DWORD       WINAPI GetModuleFileNameA(HMODULE hm, LPSTR str, DWORD sz)
+{
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
+    if (!hm)
+    {
+        void *ret_addr = __builtin_return_address(0);
+        Dl_info info;
+        if (!dladdr((void *)ret_addr, &info))
+            abort();
+
+        auto it = g_dlls_path.find(info.dli_fname);
+        if (it == g_dlls_path.end())
+            abort();
+
+        hm = (HMODULE) it->second->id;
+    }
+
+    int id = reinterpret_cast<int>(hm);
+    auto it = g_dlls.find(id);
+    if (it == g_dlls.end())
+        abort();
+
+    auto dll = it->second;
+    size_t szx = min(sz, 1 + dll->path.size());
+    memcpy(str, dll->path.c_str(), szx);
+
+    return szx;
 }
 
 }
