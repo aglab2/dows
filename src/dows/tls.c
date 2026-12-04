@@ -25,6 +25,10 @@ PEB *WINAPI RtlGetCurrentPeb(void)
 
 _Thread_local struct _TEB gTeb = {
     .Peb = &gPeb,
+    .StaticUnicodeString = {
+        .Length = sizeof(gTeb.StaticUnicodeBuffer),
+        .MaximumLength = sizeof(gTeb.StaticUnicodeBuffer),
+    },
 };
 
 struct _TEB * WINAPI NtCurrentTeb(void)

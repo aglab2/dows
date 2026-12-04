@@ -435,7 +435,15 @@ WCHAR *file_name_AtoW( LPCSTR name, BOOL alloc )
     NTSTATUS status;
 
     RtlInitAnsiString( &str, name );
-    pstrW = alloc ? &strW : &NtCurrentTeb()->StaticUnicodeString;
+
+    struct _TEB* teb = NtCurrentTeb();
+    if (!alloc)
+    {
+        if (!teb->StaticUnicodeString.Buffer)
+            teb->StaticUnicodeString.Buffer = teb->StaticUnicodeBuffer;
+    }
+
+    pstrW = alloc ? &strW : &teb->StaticUnicodeString;
     if (oem_file_apis)
         status = RtlOemStringToUnicodeString( pstrW, &str, alloc );
     else

@@ -313,7 +313,14 @@ DWORD WINAPI ExpandEnvironmentStringsA(LPCSTR s, LPSTR d, DWORD n)
 { (void)s; (void)d; (void)n; abort(); }
 
 BOOLEAN WINAPI RtlDosPathNameToNtPathName_U(PCWSTR d, PUNICODE_STRING n, PWSTR *p, CURDIR *c)
-{ (void)d; (void)n; (void)p; (void)c; abort(); }
+{
+    if (p) abort(); if (c) abort();
+
+    size_t len = wcslen(d);
+    n->Buffer = wcsdup(d);
+    n->Length = len;
+    n->MaximumLength = len + 1;
+}
 
 HRESULT WINAPI PathCchFindExtension(PWSTR p, ULONG c, PWSTR *e, PWSTR *x)
 { (void)p; (void)c; (void)e; (void)x; abort(); }

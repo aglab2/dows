@@ -1905,9 +1905,18 @@ NTSYSAPI NTSTATUS  WINAPI RtlOemStringToUnicodeString(UNICODE_STRING*,const STRI
     abort();
 }
 
-NTSYSAPI NTSTATUS  WINAPI RtlSetCurrentDirectory_U(const UNICODE_STRING*)
+NTSYSAPI int ntdll_wcstoumbs( const WCHAR *src, DWORD srclen, char *dst, DWORD dstlen, BOOL strict );
+NTSYSAPI NTSTATUS  WINAPI RtlSetCurrentDirectory_U(const UNICODE_STRING* us)
 {
-    abort();
+    char *str = malloc(us->Length * 5 + 1);
+    size_t len = ntdll_wcstoumbs( us->Buffer, us->Length, str, us->Length * 5 + 1, 0 );
+    str[len] = 0;
+
+    chdir(str);
+
+    free(str);
+
+    return 0;
 }
 
 NTSYSAPI NTSTATUS  WINAPI NtSetSystemInformation(SYSTEM_INFORMATION_CLASS,PVOID,ULONG)
