@@ -3,6 +3,7 @@
 
 #include "wine/server.h"
 #include "ntstatus.h"
+#include "unix_private.h"
 
 #include <fcntl.h>
 #include <unistd.h>
@@ -45,7 +46,7 @@ NTSTATUS create_server_thread( HANDLE *handle, int* request_pipe, DWORD* ptid,
     DWORD tid = 0;
     NTSTATUS status;
 
-    // if ((status = alloc_object_attributes( attr, &objattr, &len ))) return status;
+    if ((status = alloc_object_attributes( attr, &objattr, &len ))) return status;
 
     if (server_pipe( request_pipe ) == -1)
     {
