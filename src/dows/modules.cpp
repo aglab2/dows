@@ -15,6 +15,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <future>
@@ -37,6 +38,7 @@ static std::recursive_mutex g_mutex;
 struct Dll
 {
     HMODULE id;
+    HMODULE virtual_id;
     std::string path;
     std::string name;
     DllMainFn dllMain;
@@ -44,8 +46,8 @@ struct Dll
     Resources rsrc;
     void* hndl = NULL;
 
-    Dll(HMODULE i, std::string p, std::string n, DllMainFn fn)
-        : id(i), path(std::move(p)), name(std::move(n)), dllMain(fn) {}
+    Dll(HMODULE i, HMODULE vi, std::string p, std::string n, DllMainFn fn)
+        : id(i), virtual_id(vi), path(std::move(p)), name(std::move(n)), dllMain(fn) {}
 };
 
 using DllPtr = std::shared_ptr<Dll>;
@@ -53,6 +55,8 @@ using DllPtr = std::shared_ptr<Dll>;
 static std::map<HMODULE, DllPtr> g_dlls;
 static std::map<std::string, DllPtr> g_dlls_path;
 static std::map<std::string, DllPtr> g_dlls_name;
+static std::set<int> g_free_dll_ids;
+static int g_next_dll_virtual_id = 0;
 
 // Important to have it as a define because it must be placed very early on
 #define HM_RESOLVE(hm) do{ \
@@ -132,11 +136,33 @@ static std::vector<DllPtr> drain_dlls()
         deferred_dll* v = g_deferred_dll;
         g_deferred_dll = v->next;
 
-        auto dll = std::make_shared<Dll>(v->id, v->path, v->name, v->dllMain);
+        std::shared_ptr<Dll> dll;
+        {
+            auto it = g_dlls_path.find(v->path); 
+            if (it != g_dlls_path.end())
+            {
+                dll = it->second;
+            }
+        }
 
-        g_dlls     [v->id] = dll;
-        g_dlls_path[v->path] = dll;
-        g_dlls_name[v->name] = dll;
+        if (!dll)
+        {
+            dll = std::make_shared<Dll>(v->id, v->id, v->path, v->name, v->dllMain);
+            g_dlls     [v->id] = dll;
+            g_dlls_path[v->path] = dll;
+            g_dlls_name[v->name] = dll;
+        }
+        else
+        {
+            // continuation from LoadLibrary
+            if (dll->id)
+                abort();
+            
+            dll->id = v->id;
+            dll->dllMain = v->dllMain;
+
+            g_dlls[v->id] = dll;
+        }
 
         delete v;
         dlls_to_init.push_back(std::move(dll));
@@ -199,7 +225,7 @@ void dows_init(HMODULE hm)
         size_t dir_end = exe.find_last_of('/');
         std::string name = (dir_end != std::string::npos) ? exe.substr(dir_end + 1) : exe;
 
-        auto dll = std::make_shared<Dll>(hm, std::move(exe), std::move(name), (DllMainFn) NULL);
+        auto dll = std::make_shared<Dll>(hm, hm, std::move(exe), std::move(name), (DllMainFn) NULL);
 
         g_dlls     [dll->id]   = dll;
         g_dlls_path[dll->path] = dll;
@@ -305,16 +331,18 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
         abort();
 
     std::string path = lpLibFileName;
+    std::string name = get_dll_name(path);
 
     auto dll = find_dll_by_path(path);
     if (!dll)
     {
-        std::string name = get_dll_name(path);
         dll = find_dll_by_name(name);
     }
 
     if (!dll)
     {
+        // Fun fact - during 'dlopen' library can already start self-inferring like asking GetModuleHandle
+        // We need to have something to return for queries before __ImageBase is even available.
         std::string unixPath;
         void* hndl;
         if (0 == strncmp(lpLibFileName, "wine", 4))
@@ -326,14 +354,6 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
             }
 
             unixPath = get_dll_dir(g_dlls_name["user32"]->path) + "/lib" + std::string{ lpLibFileName, loc } + ".so";
-
-            std::lock_guard<std::recursive_mutex> lck(g_mutex);
-            hndl = dlopen(unixPath.c_str(), RTLD_LAZY);
-            if (!hndl)
-            {
-                fprintf(stderr, "%s\n", dlerror());
-                return NULL;
-            }
         }
         else if (*lpLibFileName != '\\' && *lpLibFileName != '/')
         {
@@ -344,36 +364,50 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
             }
 
             unixPath = get_dll_dir(g_dlls_name["user32"]->path) + "/lib" + std::string{ lpLibFileName, loc } + ".so";
-
-            std::lock_guard<std::recursive_mutex> lck(g_mutex);
-            hndl = dlopen(unixPath.c_str(), RTLD_LAZY);
-            if (!hndl)
-            {
-                printf("%s\n", dlerror());
-                return NULL;
-            }
         }
         else if (*lpLibFileName == '\\' || *lpLibFileName == '/')
         {
             unixPath = path;
-            std::lock_guard<std::recursive_mutex> lck(g_mutex);
-            hndl = dlopen(unixPath.c_str(), RTLD_LAZY);
-            if (!hndl)
-            {
-                printf("%s\n", dlerror());
-                return NULL;
-            }
         }
         else
         {
             abort();
         }
 
-        start_dlls(drain_dlls());
-        dll = find_dll_by_path(unixPath);
-        if (!dll)
-            abort();
+        {
+            std::lock_guard<std::recursive_mutex> lck(g_mutex);
 
+            int id;
+            if (g_free_dll_ids.empty())
+            {
+                id = ++g_next_dll_virtual_id;
+            }
+            else
+            {
+                auto it = g_free_dll_ids.begin();
+                id = *it;
+                g_free_dll_ids.erase(it);
+            }
+
+            dll = std::make_shared<Dll>(nullptr, (HMODULE) id, unixPath, name, nullptr);
+            g_dlls[dll->virtual_id] = dll;
+            g_dlls_path[unixPath] = dll;
+            g_dlls_name[name] = dll;
+            hndl = dlopen(unixPath.c_str(), RTLD_LAZY);
+            if (!hndl)
+            {
+                printf("%s\n", dlerror());
+
+                g_dlls.erase(dll->id);
+                g_dlls.erase(dll->virtual_id);
+                g_dlls_path.erase(unixPath);
+                g_dlls_name.erase(name);
+
+                return NULL;
+            }
+        }
+
+        start_dlls(drain_dlls());
         dll->hndl = hndl;
     }
 
@@ -407,6 +441,12 @@ WINBASEAPI BOOL       WINAPI FreeLibrary(HMODULE hModule)
     g_dlls.erase(it);
     g_dlls_name.erase(dll->name);
     g_dlls_path.erase(dll->path);
+
+    if (dll->virtual_id != dll->id)
+    {
+        g_dlls.erase(dll->virtual_id);
+        g_free_dll_ids.insert((int) dll->virtual_id);
+    }
 
     return TRUE;
 }
