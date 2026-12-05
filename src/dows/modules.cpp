@@ -43,6 +43,7 @@ struct Dll
     std::string name;
     DllMainFn dllMain;
     bool active = false;
+    int ref_count = 1;
     Resources rsrc;
     void* hndl = NULL;
 
@@ -225,7 +226,7 @@ void dows_init(HMODULE hm)
         size_t dir_end = exe.find_last_of('/');
         std::string name = (dir_end != std::string::npos) ? exe.substr(dir_end + 1) : exe;
 
-        auto dll = std::make_shared<Dll>(hm, hm, std::move(exe), std::move(name), (DllMainFn) NULL);
+        auto dll = std::make_shared<Dll>(hm, hm, std::move(exe), std::move(name), nullptr);
 
         g_dlls     [dll->id]   = dll;
         g_dlls_path[dll->path] = dll;
@@ -339,7 +340,12 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
         dll = find_dll_by_name(name);
     }
 
-    if (!dll)
+    if (dll)
+    {
+        std::lock_guard<std::recursive_mutex> lck(g_mutex);
+        dll->ref_count++;
+    }
+    else
     {
         // Fun fact - during 'dlopen' library can already start self-inferring like asking GetModuleHandle
         // We need to have something to return for queries before __ImageBase is even available.
@@ -389,7 +395,7 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
                 g_free_dll_ids.erase(it);
             }
 
-            dll = std::make_shared<Dll>(nullptr, (HMODULE) id, unixPath, name, nullptr);
+            dll = std::make_shared<Dll>(nullptr, (HMODULE) id, unixPath, name, [](HINSTANCE hinst, DWORD reason, LPVOID reserved){ return true; });
             g_dlls[dll->virtual_id] = dll;
             g_dlls_path[unixPath] = dll;
             g_dlls_name[name] = dll;
@@ -436,6 +442,10 @@ WINBASEAPI BOOL       WINAPI FreeLibrary(HMODULE hModule)
         return FALSE;
 
     auto dll = it->second;
+
+    if (--dll->ref_count > 0)
+        return TRUE;
+
     dll->dllMain((HINSTANCE) dll->id, DLL_PROCESS_DETACH, NULL);
 
     g_dlls.erase(it);
