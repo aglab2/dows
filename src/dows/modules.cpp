@@ -415,6 +415,9 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
 
         start_dlls(drain_dlls());
         dll->hndl = hndl;
+        // Some libraries do not include __ImageBase because they do not need to use it for UI. Just use virtual_id then.
+        if (!dll->id)
+            dll->id = dll->virtual_id;
     }
 
     start_dll(dll);
