@@ -95,11 +95,8 @@ struct thread* dows_server_get_thread()
     return thr;
 }
 
-extern "C" void dows_server_donate_thread(DWORD tid, int* pipe)
+extern "C" void dows_server_donate_thread(DWORD tid)
 {
-    dows_server_get_wait_fds()[0] = pipe[0];
-    dows_server_get_wait_fds()[1] = pipe[1];
-
     dows_server_lock();
     struct thread* thr = get_thread_from_id( tid );
     if (!thr)
@@ -108,4 +105,6 @@ extern "C" void dows_server_donate_thread(DWORD tid, int* pipe)
     g_thread.init(thr);
     release_object(thr);
     dows_server_unlock();
+
+    server_init_thread();
 }

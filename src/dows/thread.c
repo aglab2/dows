@@ -9,34 +9,9 @@
 #include <unistd.h>
 
 /***********************************************************************
- *           server_pipe
- *
- * Create a pipe for communicating with the server.
- */
-static int server_pipe( int fd[2] )
-{
-    int ret;
-#ifdef HAVE_PIPE2
-    static BOOL have_pipe2 = TRUE;
-
-    if (have_pipe2)
-    {
-        if (!(ret = pipe2( fd, O_CLOEXEC ))) return ret;
-        if (errno == ENOSYS || errno == EINVAL) have_pipe2 = FALSE;  /* don't try again */
-    }
-#endif
-    if (!(ret = pipe( fd )))
-    {
-        fcntl( fd[0], F_SETFD, FD_CLOEXEC );
-        fcntl( fd[1], F_SETFD, FD_CLOEXEC );
-    }
-    return ret;
-}
-
-/***********************************************************************
  *           create_server_thread
  */
-NTSTATUS create_server_thread( HANDLE *handle, int* request_pipe, DWORD* ptid,
+NTSTATUS create_server_thread( HANDLE *handle, DWORD* ptid,
                                ACCESS_MASK access, OBJECT_ATTRIBUTES *attr,
                                ULONG flags, BOOL is_system )
 {
@@ -48,20 +23,13 @@ NTSTATUS create_server_thread( HANDLE *handle, int* request_pipe, DWORD* ptid,
 
     if ((status = alloc_object_attributes( attr, &objattr, &len ))) return status;
 
-    if (server_pipe( request_pipe ) == -1)
-    {
-        free( objattr );
-        return STATUS_TOO_MANY_OPENED_FILES;
-    }
-    wine_server_send_fd( request_pipe[0] );
-
     SERVER_START_REQ( new_thread )
     {
         req->process    = wine_server_obj_handle( NtCurrentProcess() );
         req->access     = access;
         req->flags      = flags;
         req->is_system  = !!is_system;
-        req->request_fd = request_pipe[0];
+        req->request_fd = -1;
         wine_server_add_data( req, objattr, len );
         if (!(status = wine_server_call( req )))
         {
