@@ -13,8 +13,13 @@ extern struct process *create_process( int fd, struct process *parent, unsigned 
                                 unsigned int handle_count, struct token *token );
 extern int get_process_id_ex(struct process *process);
 
+int* dows_server_get_wait_fds();
 void dows_server_lock();
 void dows_server_unlock();
+
+struct thread *get_thread_from_id( int id );
+void release_object( void *ptr );
+void abort();
 }
 
 static struct process* g_process = NULL;
@@ -30,6 +35,7 @@ public:
     Thread(const Thread&) = delete;
 
     void init(struct process* process);
+    void init(struct thread* thr);
 
     struct thread* get() const { return inner; }
     explicit operator bool() const { return !!inner; }
@@ -49,12 +55,15 @@ void Thread::init(struct process* process)
     add_process_thread( process, inner );
 }
 
+void Thread::init(struct thread* thr)
+{
+    inner = thr;
+}
+
 Thread::~Thread()
 {
-    if (inner)
-    {
-        kill_thread(inner, 0 /*violent*/);
-    }
+    // this will HUP the other end of the pipe causing inner thread to be automatically destroyed
+    close(*dows_server_get_wait_fds());
 }
 
 extern "C" void server_init_thread();
@@ -84,4 +93,19 @@ struct thread* dows_server_get_thread()
     server_init_thread();
 
     return thr;
+}
+
+extern "C" void dows_server_donate_thread(DWORD tid, int* pipe)
+{
+    dows_server_get_wait_fds()[0] = pipe[0];
+    dows_server_get_wait_fds()[1] = pipe[1];
+
+    dows_server_lock();
+    struct thread* thr = get_thread_from_id( tid );
+    if (!thr)
+        abort();
+
+    g_thread.init(thr);
+    release_object(thr);
+    dows_server_unlock();
 }

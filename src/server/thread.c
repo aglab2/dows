@@ -2436,3 +2436,8 @@ DECL_HANDLER(get_inproc_alert_fd)
         send_client_fd( current->process, fd, reply->handle );
     }
 }
+
+struct thread *dows_thread_from_handle( obj_handle_t handle )
+{
+    return get_thread_from_handle(handle, 0);
+}

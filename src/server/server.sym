@@ -10,6 +10,7 @@ WINE_1.0 {
     dows_server_process_create;
     dows_server_get_wait_fds;
     dows_server_get_thread_id;
+    dows_server_donate_thread;
   local:
     *;
 };

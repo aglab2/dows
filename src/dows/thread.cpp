@@ -8,14 +8,18 @@
 
 #include <future>
 
-extern "C" struct thread* dows_server_get_thread();
-extern "C" int dows_server_get_thread_id(struct thread*);
+extern "C" NTSTATUS create_server_thread( HANDLE *handle, int* request_pipe, DWORD* ptid,
+                                          ACCESS_MASK access, OBJECT_ATTRIBUTES *attr,
+                                          ULONG flags, BOOL is_system );
+extern "C" void dows_server_donate_thread(DWORD tid, int* pipe);
 
 struct Context
 {
     LPTHREAD_START_ROUTINE start;
     LPVOID param;
-    std::promise<struct thread*> promise;
+    int pipe[2];
+    DWORD tid;
+    std::promise<void> promise;
 };
 
 static void* thr_fn(void* _ctx)
@@ -24,7 +28,9 @@ static void* thr_fn(void* _ctx)
     LPTHREAD_START_ROUTINE start = ctx->start;
     LPVOID param = ctx->param;
 
-    ctx->promise.set_value(dows_server_get_thread());
+    dows_server_donate_thread(ctx->tid, ctx->pipe);
+
+    ctx->promise.set_value();
 
     return (void*) start(param);
 }
@@ -40,20 +46,25 @@ HANDLE WINAPI DECLSPEC_HOTPATCH CreateThread( SECURITY_ATTRIBUTES *sa, SIZE_T st
     if (stack) abort();
     if (flags) abort();
     (void) _id;
+    OBJECT_ATTRIBUTES attr;
+
+    InitializeObjectAttributes( &attr, NULL, 0, NULL, sa ? sa->lpSecurityDescriptor : NULL );
+    if (sa && sa->bInheritHandle) attr.Attributes |= OBJ_INHERIT;
+
+    HANDLE hndl; int pipe[2]; DWORD tid;
+    create_server_thread(&hndl, pipe, &tid, THREAD_ALL_ACCESS, &attr, 0 /*THREAD_CREATE_FLAGS_CREATE_SUSPENDED*/, FALSE);
 
     struct Context ctx;
     ctx.start = start;
     ctx.param = param;
+    ctx.pipe[0] = pipe[0];
+    ctx.pipe[1] = pipe[1];
+    ctx.tid = tid;
 
     pthread_t thrx;
     pthread_create(&thrx, NULL, thr_fn, &ctx);
+    pthread_detach(thrx);
 
-    struct thread* thr = ctx.promise.get_future().get();
-    HANDLE hndl;
-
-    CLIENT_ID id;
-    id.UniqueThread = ULongToHandle(dows_server_get_thread_id(thr));
-    NtOpenThread(&hndl, THREAD_ALL_ACCESS, NULL, &id);
-
+    ctx.promise.get_future().get();
     return hndl;
 }

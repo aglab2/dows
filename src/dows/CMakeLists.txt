@@ -36,6 +36,7 @@ set(COMMON_SOURCES
     thread.cpp
     mbstring.c
     file_kb.c
+    thread.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

@@ -3,6 +3,7 @@
 #include <syscall.h>
 
 #include "wine/server.h"
+#include "ntstatus.h"
 
 static _Thread_local int g_dows_wait_fd[2];
 
@@ -43,7 +44,7 @@ static int get_unix_tid(void)
  *
  * Create a pipe for communicating with the server.
  */
-int server_pipe( int fd[2] )
+static int server_pipe( int fd[2] )
 {
     int ret;
 #ifdef HAVE_PIPE2
@@ -97,7 +98,7 @@ void server_init_thread(  )
         wine_server_call( req );
     }
     SERVER_END_REQ;
-    close( reply_pipe );
+    // close( reply_pipe );
 }
 
 int* dows_server_get_wait_fds()
