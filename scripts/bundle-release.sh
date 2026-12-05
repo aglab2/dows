@@ -154,6 +154,8 @@ if [ -d "$BUILD_RELEASE/Fonts" ]; then
     cp -r "$BUILD_RELEASE/Fonts" "$BUNDLE_DIR/"
 fi
 
+cp -r "$BUILD_RELEASE/src/atl/libatl.a" "$BUNDLE_DIR/"
+
 # Step 8: Copy win.yaml
 if [ -f "$PROJECT_DIR/win.yaml" ]; then
     log_info "Copying win.yaml..."
