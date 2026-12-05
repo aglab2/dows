@@ -335,7 +335,7 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
     std::string name = get_dll_name(path);
 
     auto dll = find_dll_by_path(path);
-    if (!dll)
+    if (*lpLibFileName != '/' && !dll)
     {
         dll = find_dll_by_name(name);
     }
@@ -402,7 +402,7 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
             hndl = dlopen(unixPath.c_str(), RTLD_LAZY);
             if (!hndl)
             {
-                printf("%s\n", dlerror());
+                printf("%s -> %s\n", lpLibFileName, dlerror());
 
                 g_dlls.erase(dll->id);
                 g_dlls.erase(dll->virtual_id);
