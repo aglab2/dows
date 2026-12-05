@@ -1691,12 +1691,15 @@ DECL_HANDLER(new_thread)
             goto done;
         }
     }
+    // no io from thread -> server
+#if 0
     else if (request_fd == -1 || fcntl( request_fd, F_SETFL, O_NONBLOCK ) == -1)
     {
         if (request_fd != -1) close( request_fd );
         set_error( STATUS_INVALID_HANDLE );
         goto done;
     }
+#endif
     else if (!(get_handle_access( current->process, req->process ) & PROCESS_CREATE_THREAD))
     {
         close( request_fd );
