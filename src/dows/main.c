@@ -1708,7 +1708,7 @@ BOOL WINAPI GetExitCodeThread(HANDLE thread, LPDWORD exit_code)
 
 HRESULT WINAPI SetWindowTheme(HWND window, LPCWSTR sub_app, LPCWSTR sub_id)
 {
-    abort();
+    return 0;
 }
 
 extern const char *config_dir;
