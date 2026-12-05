@@ -26,7 +26,7 @@ INT WINAPI WideCharToMultiByte(UINT codepage, DWORD flags, LPCWSTR src, INT srcl
     size_t srccount = srclen == -1 ? wcslen(src) + 1 : (size_t)srclen;
     size_t r = wcsnrtombs(dst, &src, srccount, dst ? (size_t)dstlen : SIZE_MAX, NULL);
     if (r == (size_t)-1) return 0;
-    return (INT)r + (src ? 0 : 1) + (dst ? 0 : 1);
+    return (INT)r + (src ? 0 : 1);
 }
 
 INT WINAPI MultiByteToWideChar(UINT codepage, DWORD flags, const char *src, INT srclen,
@@ -39,7 +39,7 @@ INT WINAPI MultiByteToWideChar(UINT codepage, DWORD flags, const char *src, INT 
     size_t srccount = srclen == -1 ? strlen(src) + 1 : (size_t)srclen;
     size_t r = mbsnrtowcs(dst, &src, srccount, dst ? (size_t)dstlen : SIZE_MAX, NULL);
     if (r == (size_t)-1) return 0;
-    return (INT)r + (src ? 0 : 1) + (dst ? 0 : 1);
+    return (INT)r + (src ? 0 : 1);
 }
 
 DWORD ntdll_umbstowcs( const char *src, DWORD srclen, WCHAR *dst, DWORD dstlen )
@@ -48,7 +48,7 @@ DWORD ntdll_umbstowcs( const char *src, DWORD srclen, WCHAR *dst, DWORD dstlen )
     if (ret == (size_t)-1)
         return 0;
 
-    return (DWORD)ret + (src ? 0 : 1) + (dst ? 0 : 1);
+    return (DWORD)ret + (src ? 0 : 1);
 }
 
 int ntdll_wcstoumbs( const WCHAR *src, DWORD srclen, char *dst, DWORD dstlen, BOOL strict )
@@ -57,7 +57,7 @@ int ntdll_wcstoumbs( const WCHAR *src, DWORD srclen, char *dst, DWORD dstlen, BO
     if (ret == (size_t)-1)
         return 0;
 
-    return (DWORD)ret + (src ? 0 : 1) + (dst ? 0 : 1);
+    return (DWORD)ret + (src ? 0 : 1);
 }
 
 /* ========== DBCS ========== */
