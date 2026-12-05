@@ -2,12 +2,12 @@
 
 #include "winternl.h"
 
-static const WCHAR gImagePathNameW[] = L"playground.exe";
+static const WCHAR gImagePathNameW[255] = L"stub";
 
 static RTL_USER_PROCESS_PARAMETERS gProcessParams = {
     .wShowWindow = 1,
     .ImagePathName = {
-        .Length = sizeof(gImagePathNameW) - sizeof(WCHAR),
+        .Length = 4,
         .MaximumLength = sizeof(gImagePathNameW),
         .Buffer = (PWCHAR)gImagePathNameW,
     },

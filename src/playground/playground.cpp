@@ -3,10 +3,13 @@
 #include "SdcardFsUI.h"
 #include <cstdio>
 
-extern "C" void dows_init();
+CAtlBaseModule	_AtlBaseModule;
+
+__attribute__((visibility("hidden"))) IMAGE_DOS_HEADER __ImageBase;
+extern "C" void dows_init(HMODULE hm);
 
 int main(void) {
-    dows_init();
+    dows_init((HMODULE) &__ImageBase);
 
     HMODULE comctl32 = LoadLibraryW(L"comctl32.dll");
     if (!comctl32) {

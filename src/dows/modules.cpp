@@ -9,6 +9,7 @@
 #include <string.h>
 #include <winternl.h>
 #include <wchar.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <map>
@@ -22,21 +23,20 @@ typedef BOOL WINAPI (*DllMainFn)( HINSTANCE hinst, DWORD reason, LPVOID reserved
 
 struct deferred_dll
 {
-    int id;
+    HMODULE id;
     std::string path;
     std::string name;
     DllMainFn dllMain;
     deferred_dll* next;
 };
 
-static int g_next_dll_id = 0;
 static deferred_dll* g_deferred_dll = NULL;
 
 static std::recursive_mutex g_mutex;
 
 struct Dll
 {
-    int id;
+    HMODULE id;
     std::string path;
     std::string name;
     DllMainFn dllMain;
@@ -44,34 +44,34 @@ struct Dll
     Resources rsrc;
     void* hndl = NULL;
 
-    Dll(int i, std::string p, std::string n, DllMainFn fn)
+    Dll(HMODULE i, std::string p, std::string n, DllMainFn fn)
         : id(i), path(std::move(p)), name(std::move(n)), dllMain(fn) {}
 };
 
 using DllPtr = std::shared_ptr<Dll>;
 
-static std::map<int, DllPtr> g_dlls;
+static std::map<HMODULE, DllPtr> g_dlls;
 static std::map<std::string, DllPtr> g_dlls_path;
 static std::map<std::string, DllPtr> g_dlls_name;
-static Resources g_executable_resources;
-static bool g_executable_resources_loaded = false;
-
-extern "C" const void* __ImageBase;
 
 static const Resources* get_module_resources(HMODULE hm)
 {
-    if (!hm || hm == (HMODULE)&__ImageBase)
+    if (!hm)
     {
-        if (!g_executable_resources_loaded)
-        {
-            g_executable_resources = dows_load_executable_resource();
-            g_executable_resources_loaded = true;
-        }
-        return &g_executable_resources;
+        // TODO: Pretty sure this is incorrect and we must abort
+        void *ret_addr = __builtin_return_address(0);
+        Dl_info info;
+        if (!dladdr(ret_addr, &info))
+            abort();
+
+        auto it = g_dlls_path.find(info.dli_fname);
+        if (it == g_dlls_path.end())
+            abort();
+
+        hm = it->second->id;
     }
 
-    int id = reinterpret_cast<int>(hm);
-    auto it = g_dlls.find(id);
+    auto it = g_dlls.find(hm);
     return it != g_dlls.end() ? &it->second->rsrc : nullptr;
 }
 
@@ -114,12 +114,10 @@ static void start_dll(const DllPtr& dll)
 extern "C"
 {
 
-int dows_dll_register(const char* path, DllMainFn dllMain)
+void dows_dll_register(const char* path, DllMainFn dllMain, HMODULE hm)
 {
-    int id = g_next_dll_id++;
     std::string name = get_dll_name(path);
-    g_deferred_dll = new deferred_dll{ id, path, name, dllMain, g_deferred_dll };
-    return id;
+    g_deferred_dll = new deferred_dll{ hm, path, name, dllMain, g_deferred_dll };
 }
 
 static std::vector<DllPtr> drain_dlls()
@@ -164,7 +162,19 @@ static std::thread g_explorer_thread;
 
 extern void dows_dirs_init();
 extern void install_fonts();
-void dows_init()
+
+static std::string get_exe_path() {
+    char buf[4096];
+    ssize_t len = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+    if (len == -1) {
+        abort();
+    }
+
+    buf[len] = '\0';
+    return buf;
+}
+
+void dows_init(HMODULE hm)
 {
     dows_dirs_init();
     install_fonts();
@@ -179,6 +189,22 @@ void dows_init()
     start_dll(g_dlls_name["user32"]);
 
     start_dlls(std::move(dlls));
+
+    // Main executable is technically reinterpreted as dll as well
+    {
+        std::string exe = get_exe_path();
+        size_t dir_end = exe.find_last_of('/');
+        std::string name = (dir_end != std::string::npos) ? exe.substr(dir_end + 1) : exe;
+
+        auto dll = std::make_shared<Dll>(hm, std::move(exe), std::move(name), (DllMainFn) NULL);
+
+        g_dlls     [dll->id]   = dll;
+        g_dlls_path[dll->path] = dll;
+        g_dlls_name[dll->name] = dll;
+
+        dll->rsrc = dows_load_resource(dll->path);
+        dll->active = true;
+    }
 
     std::promise<void> promise;
     g_explorer_thread = std::thread([&]() {
@@ -360,8 +386,7 @@ WINBASEAPI BOOL       WINAPI FreeLibrary(HMODULE hModule)
     if (!hModule)
         return FALSE;
 
-    int id = reinterpret_cast<int>(hModule);
-    auto it = g_dlls.find(id);
+    auto it = g_dlls.find(hModule);
     if (it == g_dlls.end())
         return FALSE;
 
@@ -380,8 +405,7 @@ FARPROC     WINAPI GetProcAddress(HMODULE hModule, LPCSTR lpProcName)
     if (!hModule || !lpProcName)
         abort();
 
-    int id = reinterpret_cast<int>(hModule);
-    auto it = g_dlls.find(id);
+    auto it = g_dlls.find(hModule);
     if (it == g_dlls.end())
         return NULL;
 
@@ -452,9 +476,6 @@ static ResourceHandle* create_resource_handle(const ResourceData* data, DWORD la
 HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR name, LPCWSTR type)
 {
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    if (!name && !type)
-        return NULL;
-
     const Resources* rsrc = get_module_resources(hm);
     if (!rsrc)
         return NULL;
@@ -473,9 +494,6 @@ HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR name, LPCWSTR type)
 HRSRC       WINAPI FindResourceA(HMODULE hm, LPCSTR name, LPCSTR type)
 {
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    if (!name && !type)
-        return NULL;
-
     const Resources* rsrc = get_module_resources(hm);
     if (!rsrc)
         return NULL;
@@ -607,8 +625,7 @@ NTSTATUS WINAPI LdrGetDllFullName(HMODULE module, PUNICODE_STRING name)
 
     if (!module) abort();
 
-    int id = reinterpret_cast<int>(module);
-    auto it = g_dlls.find(id);
+    auto it = g_dlls.find(module);
     if (it == g_dlls.end())
         return -1;
 
@@ -647,11 +664,10 @@ DWORD       WINAPI GetModuleFileNameW(HMODULE hm, LPWSTR str, DWORD sz)
         if (it == g_dlls_path.end())
             abort();
 
-        hm = (HMODULE) it->second->id;
+        hm = it->second->id;
     }
 
-    int id = reinterpret_cast<int>(hm);
-    auto it = g_dlls.find(id);
+    auto it = g_dlls.find(hm);
     if (it == g_dlls.end())
         abort();
 
@@ -673,11 +689,10 @@ DWORD       WINAPI GetModuleFileNameA(HMODULE hm, LPSTR str, DWORD sz)
         if (it == g_dlls_path.end())
             abort();
 
-        hm = (HMODULE) it->second->id;
+        hm = it->second->id;
     }
 
-    int id = reinterpret_cast<int>(hm);
-    auto it = g_dlls.find(id);
+    auto it = g_dlls.find(hm);
     if (it == g_dlls.end())
         abort();
 

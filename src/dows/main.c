@@ -985,8 +985,6 @@ NTSYSAPI NTSTATUS  WINAPI NtQuerySystemTime(PLARGE_INTEGER time)
 
 const GUID GUID_NULL = { 0x00000000, 0x0000, 0x0000, { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } };
 
-const void *__ImageBase;
-
 HRESULT CALLBACK IServiceProvider_QueryService_Proxy(
     void* This,
     REFGUID guidService,

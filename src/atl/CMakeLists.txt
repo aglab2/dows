@@ -5,7 +5,7 @@ set(COMMON_SOURCES
 	atlbase.cpp
 )
 
-add_library(atl SHARED ${COMMON_SOURCES})
+add_library(atl STATIC ${COMMON_SOURCES})
 set_target_properties(atl PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )

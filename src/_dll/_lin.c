@@ -6,9 +6,9 @@
 
 extern BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved );
 
-extern int dows_dll_register(const char* name, void* dllMain);
+extern void dows_dll_register(const char* name, void* dllMain, HMODULE hm);
 
-static int _key = 0;
+__attribute__((visibility("hidden"))) IMAGE_DOS_HEADER __ImageBase;
 
 __attribute__((constructor))
 static void _enter()
@@ -17,5 +17,5 @@ static void _enter()
     if (!dladdr((void *)_enter, &info))
         abort();
 
-    _key = dows_dll_register(info.dli_fname, DllMain);
+    dows_dll_register(info.dli_fname, DllMain, (HMODULE) &__ImageBase);
 }

@@ -189,33 +189,10 @@ static bool load_res(const std::string& path, Resources& resources) {
     return true;
 }
 
-static std::string get_exe_path() {
-    char buf[4096];
-    ssize_t len = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
-    if (len != -1) {
-        buf[len] = '\0';
-        return std::string(buf);
-    }
-    return "";
-}
-
-/* Get the directory containing the executable */
-static std::string get_exe_dir() {
-    std::string path = get_exe_path();
-    size_t last_slash = path.find_last_of('/');
-    return (last_slash != std::string::npos) ? path.substr(0, last_slash) : ".";
-}
-
 struct Resources dows_load_resource(const std::string& dll_path) {
     /* Transform dllPath to .res path:
      * e.g., /home/admin/Documents/dows/build/src/user32/libuser32.so
-     *   -> /home/admin/Documents/dows/build/src/user32/user32.res
-     * 
-     * We resolve relative paths relative to the executable's directory,
-     * since the current working directory may differ from where the DLL is located. */
-    if (dll_path.empty())
-        return {};
-
+     *   -> /home/admin/Documents/dows/build/src/user32/user32.res */
     std::string res_path;
     
     size_t dir_end = dll_path.find_last_of('/');
@@ -232,28 +209,11 @@ struct Resources dows_load_resource(const std::string& dll_path) {
     }
     
     res_path = dir + basename;
-    
-    /* If relative path, resolve relative to executable directory */
-    if (res_path[0] != '/') {
-        std::string exe_dir = get_exe_dir();
-        res_path = exe_dir + "/" + res_path;
-    }
-    
-    /* Resolve to canonical absolute path */
-    char* abs_path = realpath(res_path.c_str(), nullptr);
-    if (abs_path) {
-        res_path = abs_path;
-        free(abs_path);
-    }
-    
+
     Resources resources;
     if (!load_res(res_path, resources)) {
         // fprintf(stderr, "Failed to load resources from %s\n", res_path.c_str());
     }
     
     return resources;
-}
-
-struct Resources dows_load_executable_resource() {
-    return dows_load_resource(get_exe_path());
 }
