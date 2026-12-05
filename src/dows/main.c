@@ -167,7 +167,8 @@ HLOCAL WINAPI LocalReAlloc(HLOCAL ptr, SIZE_T size, UINT flags)
         return ptr;
 
     size_t newusize = malloc_usable_size(newptr);
-    memset(newptr + usize, 0, newusize - usize);
+    if (newusize > usize)
+        memset(newptr + usize, 0, newusize - usize);
 
     return newptr;
 }
@@ -212,7 +213,8 @@ LPVOID      WINAPI HeapReAlloc(HANDLE, DWORD flags, LPVOID ptr, SIZE_T size)
         return ptr;
 
     size_t newusize = malloc_usable_size(newptr);
-    memset(newptr + usize, 0, newusize - usize);
+    if (newusize > usize)
+        memset(newptr + usize, 0, newusize - usize);
 
     return newptr;
 }
