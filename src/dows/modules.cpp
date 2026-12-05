@@ -54,21 +54,24 @@ static std::map<HMODULE, DllPtr> g_dlls;
 static std::map<std::string, DllPtr> g_dlls_path;
 static std::map<std::string, DllPtr> g_dlls_name;
 
+// Important to have it as a define because it must be placed very early on
+#define HM_RESOLVE(hm) do{ \
+    void *ret_addr = __builtin_return_address(0); \
+    Dl_info info; \
+    if (!dladdr(ret_addr, &info)) \
+        abort(); \
+    std::lock_guard<std::recursive_mutex> lck(g_mutex); \
+    auto it = g_dlls_path.find(info.dli_fname); \
+    if (it == g_dlls_path.end()) \
+        abort(); \
+    hm = it->second->id; \
+} while(0)
+
 static const Resources* get_module_resources(HMODULE hm)
 {
     if (!hm)
     {
-        // TODO: Pretty sure this is incorrect and we must abort
-        void *ret_addr = __builtin_return_address(0);
-        Dl_info info;
-        if (!dladdr(ret_addr, &info))
-            abort();
-
-        auto it = g_dlls_path.find(info.dli_fname);
-        if (it == g_dlls_path.end())
-            abort();
-
-        hm = it->second->id;
+        abort();
     }
 
     auto it = g_dlls.find(hm);
@@ -254,7 +257,11 @@ static DllPtr find_dll_by_path(const std::string& path)
 HMODULE     WINAPI GetModuleHandleW(LPCWSTR lpModuleName)
 {
     if (!lpModuleName)
-        return NULL;
+    {
+        HMODULE hm;
+        HM_RESOLVE(hm);
+        return hm;
+    }
 
     std::string name = wide_to_string(lpModuleName);
     std::transform(name.begin(), name.end(), name.begin(), ::tolower);
@@ -268,7 +275,11 @@ HMODULE     WINAPI GetModuleHandleW(LPCWSTR lpModuleName)
 HMODULE     WINAPI GetModuleHandleA(LPCSTR lpModuleName)
 {
     if (!lpModuleName)
-        return NULL;
+    {
+        HMODULE hm;
+        HM_RESOLVE(hm);
+        return hm;
+    }
 
     std::string name = lpModuleName;
     std::transform(name.begin(), name.end(), name.begin(), ::tolower);
@@ -282,7 +293,7 @@ HMODULE     WINAPI GetModuleHandleA(LPCSTR lpModuleName)
 HMODULE     WINAPI LoadLibraryW(LPCWSTR lpLibFileName)
 {
     if (!lpLibFileName)
-        return NULL;
+        abort();
 
     std::string path = wide_to_string(lpLibFileName);
     return LoadLibraryA(path.c_str());
@@ -291,7 +302,7 @@ HMODULE     WINAPI LoadLibraryW(LPCWSTR lpLibFileName)
 HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
 {
     if (!lpLibFileName)
-        return NULL;
+        abort();
 
     std::string path = lpLibFileName;
 
@@ -475,6 +486,8 @@ static ResourceHandle* create_resource_handle(const ResourceData* data, DWORD la
 
 HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR name, LPCWSTR type)
 {
+    if (!hm) HM_RESOLVE(hm);
+
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
     const Resources* rsrc = get_module_resources(hm);
     if (!rsrc)
@@ -493,6 +506,8 @@ HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR name, LPCWSTR type)
 
 HRSRC       WINAPI FindResourceA(HMODULE hm, LPCSTR name, LPCSTR type)
 {
+    if (!hm) HM_RESOLVE(hm);
+
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
     const Resources* rsrc = get_module_resources(hm);
     if (!rsrc)
@@ -509,6 +524,8 @@ HRSRC       WINAPI FindResourceA(HMODULE hm, LPCSTR name, LPCSTR type)
 
 HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR name, LPCWSTR type, WORD lang)
 {
+    if (!hm) HM_RESOLVE(hm);
+
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!name && !type)
         return NULL;
@@ -531,6 +548,8 @@ HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR name, LPCWSTR type, WORD 
 
 HRSRC       WINAPI FindResourceExA(HMODULE hm, LPCSTR name, LPCSTR type, WORD lang)
 {
+    if (!hm) HM_RESOLVE(hm);
+
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!name && !type)
         return NULL;
@@ -551,6 +570,8 @@ HRSRC       WINAPI FindResourceExA(HMODULE hm, LPCSTR name, LPCSTR type, WORD la
 
 HGLOBAL     WINAPI LoadResource(HMODULE hm, HRSRC rs)
 {
+    if (!hm) HM_RESOLVE(hm);
+
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!rs)
         return NULL;
@@ -573,11 +594,10 @@ LPVOID      WINAPI LockResource(HGLOBAL hg)
 
 DWORD       WINAPI SizeofResource(HMODULE hm, HRSRC rs)
 {
+    (void) hm;
+
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!rs)
-        return 0;
-
-    if (!get_module_resources(hm))
         return 0;
 
     ResourceHandle* handle = reinterpret_cast<ResourceHandle*>(rs);
@@ -652,20 +672,9 @@ NTSTATUS WINAPI LdrGetDllFullName(HMODULE module, PUNICODE_STRING name)
 
 DWORD       WINAPI GetModuleFileNameW(HMODULE hm, LPWSTR str, DWORD sz)
 {
+    if (!hm) HM_RESOLVE(hm);
+
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    if (!hm)
-    {
-        void *ret_addr = __builtin_return_address(0);
-        Dl_info info;
-        if (!dladdr((void *)ret_addr, &info))
-            abort();
-
-        auto it = g_dlls_path.find(info.dli_fname);
-        if (it == g_dlls_path.end())
-            abort();
-
-        hm = it->second->id;
-    }
 
     auto it = g_dlls.find(hm);
     if (it == g_dlls.end())
@@ -677,20 +686,9 @@ DWORD       WINAPI GetModuleFileNameW(HMODULE hm, LPWSTR str, DWORD sz)
 
 DWORD       WINAPI GetModuleFileNameA(HMODULE hm, LPSTR str, DWORD sz)
 {
+    if (!hm) HM_RESOLVE(hm);
+
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    if (!hm)
-    {
-        void *ret_addr = __builtin_return_address(0);
-        Dl_info info;
-        if (!dladdr((void *)ret_addr, &info))
-            abort();
-
-        auto it = g_dlls_path.find(info.dli_fname);
-        if (it == g_dlls_path.end())
-            abort();
-
-        hm = it->second->id;
-    }
 
     auto it = g_dlls.find(hm);
     if (it == g_dlls.end())
