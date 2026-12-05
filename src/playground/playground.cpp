@@ -3,8 +3,6 @@
 #include "SdcardFsUI.h"
 #include <cstdio>
 
-CAtlBaseModule	_AtlBaseModule;
-
 __attribute__((visibility("hidden"))) IMAGE_DOS_HEADER __ImageBase;
 extern "C" void dows_init(HMODULE hm);
 
