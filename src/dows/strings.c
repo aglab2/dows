@@ -537,7 +537,9 @@ NTSTATUS WINAPI RtlUnicodeToUTF8N( char *dst, DWORD dstlen, DWORD *reslen, const
 /* ========== CustomCP stubs ========== */
 
 NTSTATUS WINAPI RtlUnicodeToCustomCPN(CPTABLEINFO *t, char *o, DWORD omax, DWORD *olen, const WCHAR *i, DWORD isize)
-{ (void)t; (void)o; (void)omax; (void)olen; (void)i; (void)isize; abort(); }
+{
+    return RtlUnicodeToUTF8N(o, omax, olen, i, isize);
+}
 
 NTSTATUS WINAPI RtlCustomCPToUnicodeN(CPTABLEINFO *t, WCHAR *i, DWORD imax, DWORD *ilen, const char *o, DWORD obytes)
 {
