@@ -395,7 +395,7 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
                 g_free_dll_ids.erase(it);
             }
 
-            dll = std::make_shared<Dll>(nullptr, (HMODULE) id, unixPath, name, [](HINSTANCE hinst, DWORD reason, LPVOID reserved){ return true; });
+            dll = std::make_shared<Dll>(nullptr, (HMODULE) id, unixPath, name, [](HINSTANCE hinst, DWORD reason, LPVOID reserved) -> BOOL { return true; });
             g_dlls[dll->virtual_id] = dll;
             g_dlls_path[unixPath] = dll;
             g_dlls_name[name] = dll;
