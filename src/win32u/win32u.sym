@@ -483,6 +483,8 @@ WINE_1.0 {
     NtUserWindowFromDC;
     NtUserWindowFromPoint;
     __wine_set_user_driver;
+    __wine_get_vulkan_driver;
+    __wine_get_opengl_driver;
     client_surface_create;
     client_surface_add_ref;
     client_surface_release;
