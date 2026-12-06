@@ -37,6 +37,28 @@
 #include "wine/glu.h"
 #include "wine/debug.h"
 
+#include <stdlib.h>
+/* skip the system glext.h, it clashes with the Wine GL typedefs in wine/wgl.h */
+#ifndef GL_GLEXT_LEGACY
+#define GL_GLEXT_LEGACY
+#endif
+#include <GL/gl.h>
+
+#ifndef qsort_s
+static int dows_qsort_s_trampoline( const void *a, const void *b, void *thunk )
+{
+    struct { int (*compar)( void *, const void *, const void * ); void *user; } *t = thunk;
+    return t->compar( t->user, a, b );
+}
+static void dows_qsort_s( void *base, size_t nmemb, size_t size,
+                          int (*compar)( void *, const void *, const void * ), void *user )
+{
+    struct { int (*compar)( void *, const void *, const void * ); void *user; } t = { compar, user };
+    qsort_r( base, nmemb, size, dows_qsort_s_trampoline, &t );
+}
+#define qsort_s dows_qsort_s
+#endif
+
 WINE_DEFAULT_DEBUG_CHANNEL(opengl);
 WINE_DECLARE_DEBUG_CHANNEL(fps);
 

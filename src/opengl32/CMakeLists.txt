@@ -15,15 +15,20 @@ target_link_options(opengl32 PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURC
 
 target_compile_definitions(opengl32 PRIVATE
     -D_OPENGL32_
+    -D_GNU_SOURCE
 )
 
 target_include_directories(opengl32 PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+find_package(OpenGL REQUIRED)
+
 target_link_libraries(opengl32 PRIVATE
     dows
     user32
     gdi32
     win32u
+    OpenGL::GL
+    OpenGL::GLU
 )
