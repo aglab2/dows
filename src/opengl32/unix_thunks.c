@@ -17,6 +17,8 @@
 
 #include "wine/debug.h"
 
+#if 0
+
 WINE_DEFAULT_DEBUG_CHANNEL(opengl);
 
 static GLboolean const_false;
@@ -90054,6 +90056,7 @@ const unixlib_entry_t __wine_unix_call_wow64_funcs[] =
 
 C_ASSERT(ARRAYSIZE(__wine_unix_call_wow64_funcs) == funcs_count);
 
+#endif
 #endif
 
 static BOOL null_wglCopyContext( HGLRC hglrcSrc, HGLRC hglrcDst, UINT mask )

@@ -44,6 +44,374 @@
 #endif
 #include <GL/gl.h>
 
+#define __wine_init_unix_call() 0
+
+extern NTSTATUS process_attach( void *args );
+extern NTSTATUS thread_attach( void *args );
+extern NTSTATUS process_detach( void *args );
+extern void set_context_attribute( TEB *teb, GLenum name, const void *value, size_t size );
+
+#define ext_process_attach process_attach
+#define ext_thread_attach thread_attach
+#define ext_process_detach process_detach
+
+#include "unix_thunks.h"
+
+#undef UNIX_CALL
+#define UNIX_CALL(fn, args) ext_##fn(args)
+
+// copied from unix_private.h
+static inline const struct opengl_funcs *get_context_funcs( HGLRC client_context )
+{
+    struct opengl_client_context *client = opengl_client_context_from_client( client_context );
+    return client_context ? (struct opengl_funcs *)(UINT_PTR)client->unix_funcs : NULL;
+}
+
+extern struct opengl_funcs null_opengl_funcs;
+
+static inline const struct opengl_funcs *get_dc_funcs( HDC hdc )
+{
+    DWORD has_opengl;
+
+    if (NtGdiGetDCDword( hdc, NtGdiHasOpenGL, &has_opengl ) && has_opengl)
+        return __wine_get_opengl_driver( WINE_OPENGL_DRIVER_VERSION );
+
+    RtlSetLastWin32Error( ERROR_INVALID_HANDLE );
+    return &null_opengl_funcs;
+}
+
+static inline const struct opengl_funcs *get_pbuffer_funcs( HPBUFFERARB client_pbuffer )
+{
+    struct opengl_client_pbuffer *client = opengl_client_pbuffer_from_client( client_pbuffer );
+    return client_pbuffer ? (struct opengl_funcs *)(UINT_PTR)client->unix_funcs : NULL;
+}
+
+static inline GLsync get_unix_sync( GLsync sync )
+{
+    return (GLsync)(UINT_PTR)sync->unix_handle;
+}
+
+// wgl wrappers
+static NTSTATUS ext_wglCopyContext( void *args )
+{
+    struct wglCopyContext_params *params = args;
+    const struct opengl_funcs *funcs = get_context_funcs( params->hglrcSrc );
+    if (!funcs || !funcs->p_wglCopyContext) return STATUS_NOT_IMPLEMENTED;
+    params->ret = wrap_wglCopyContext( params->teb, params->hglrcSrc, params->hglrcDst, params->mask );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglDeleteContext( void *args )
+{
+    struct wglDeleteContext_params *params = args;
+    const struct opengl_funcs *funcs = get_context_funcs( params->oldContext );
+    if (!funcs || !funcs->p_wglDeleteContext) return STATUS_NOT_IMPLEMENTED;
+    params->ret = wrap_wglDeleteContext( params->teb, params->oldContext );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglGetPixelFormat( void *args )
+{
+    struct wglGetPixelFormat_params *params = args;
+    const struct opengl_funcs *funcs = get_dc_funcs( params->hdc );
+    if (!funcs || !funcs->p_wglGetPixelFormat) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglGetPixelFormat( params->hdc );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglSetPixelFormat( void *args )
+{
+    struct wglSetPixelFormat_params *params = args;
+    const struct opengl_funcs *funcs = get_dc_funcs( params->hdc );
+    if (!funcs || !funcs->p_wglSetPixelFormat) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglSetPixelFormat( params->hdc, params->ipfd, params->ppfd );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglShareLists( void *args )
+{
+    struct wglShareLists_params *params = args;
+    const struct opengl_funcs *funcs = get_context_funcs( params->hrcSrvShare );
+    if (!funcs || !funcs->p_wglShareLists) return STATUS_NOT_IMPLEMENTED;
+    params->ret = wrap_wglShareLists( params->teb, params->hrcSrvShare, params->hrcSrvSource );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglSwapBuffers( void *args )
+{
+    struct wglSwapBuffers_params *params = args;
+    const struct opengl_funcs *funcs = get_dc_funcs( params->hdc );
+    if (!funcs || !funcs->p_wglSwapBuffers) return STATUS_NOT_IMPLEMENTED;
+    params->ret = wrap_wglSwapBuffers( params->teb, params->hdc );
+    return STATUS_SUCCESS;
+}
+
+//.
+
+static NTSTATUS ext_wglAllocateMemoryNV( void *args )
+{
+    struct wglAllocateMemoryNV_params *params = args;
+    const struct opengl_funcs *funcs = params->teb->glTable;
+    if (!funcs->p_wglAllocateMemoryNV) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglAllocateMemoryNV( params->size, params->readfreq, params->writefreq, params->priority );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglBindTexImageARB( void *args )
+{
+    struct wglBindTexImageARB_params *params = args;
+    const struct opengl_funcs *funcs = get_pbuffer_funcs( params->hPbuffer );
+    if (!funcs || !funcs->p_wglBindTexImageARB) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglBindTexImageARB( params->hPbuffer, params->iBuffer );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglChoosePixelFormatARB( void *args )
+{
+    struct wglChoosePixelFormatARB_params *params = args;
+    const struct opengl_funcs *funcs = get_dc_funcs( params->hdc );
+    if (!funcs || !funcs->p_wglChoosePixelFormatARB) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglChoosePixelFormatARB( params->hdc, params->piAttribIList, params->pfAttribFList, params->nMaxFormats, params->piFormats, params->nNumFormats );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglCreateContextAttribsARB( void *args )
+{
+    struct wglCreateContextAttribsARB_params *params = args;
+    const struct opengl_funcs *funcs = get_dc_funcs( params->hDC );
+    if (!funcs || !funcs->p_wglCreateContextAttribsARB) return STATUS_NOT_IMPLEMENTED;
+    params->ret = wrap_wglCreateContextAttribsARB( params->teb, params->hDC, params->hShareContext, params->attribList, params->ret );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglCreatePbufferARB( void *args )
+{
+    struct wglCreatePbufferARB_params *params = args;
+    const struct opengl_funcs *funcs = get_dc_funcs( params->hDC );
+    if (!funcs || !funcs->p_wglCreatePbufferARB) return STATUS_NOT_IMPLEMENTED;
+    params->ret = wrap_wglCreatePbufferARB( params->teb, params->hDC, params->iPixelFormat, params->iWidth, params->iHeight, params->piAttribList, params->ret );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglDestroyPbufferARB( void *args )
+{
+    struct wglDestroyPbufferARB_params *params = args;
+    const struct opengl_funcs *funcs = get_pbuffer_funcs( params->hPbuffer );
+    if (!funcs || !funcs->p_wglDestroyPbufferARB) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglDestroyPbufferARB( params->hPbuffer );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglFreeMemoryNV( void *args )
+{
+    struct wglFreeMemoryNV_params *params = args;
+    const struct opengl_funcs *funcs = params->teb->glTable;
+    if (!funcs->p_wglFreeMemoryNV) return STATUS_NOT_IMPLEMENTED;
+    funcs->p_wglFreeMemoryNV( params->pointer );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglGetPbufferDCARB( void *args )
+{
+    struct wglGetPbufferDCARB_params *params = args;
+    const struct opengl_funcs *funcs = get_pbuffer_funcs( params->hPbuffer );
+    if (!funcs || !funcs->p_wglGetPbufferDCARB) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglGetPbufferDCARB( params->hPbuffer );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglGetPixelFormatAttribfvARB( void *args )
+{
+    struct wglGetPixelFormatAttribfvARB_params *params = args;
+    const struct opengl_funcs *funcs = get_dc_funcs( params->hdc );
+    if (!funcs || !funcs->p_wglGetPixelFormatAttribfvARB) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglGetPixelFormatAttribfvARB( params->hdc, params->iPixelFormat, params->iLayerPlane, params->nAttributes, params->piAttributes, params->pfValues );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglGetPixelFormatAttribivARB( void *args )
+{
+    struct wglGetPixelFormatAttribivARB_params *params = args;
+    const struct opengl_funcs *funcs = get_dc_funcs( params->hdc );
+    if (!funcs || !funcs->p_wglGetPixelFormatAttribivARB) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglGetPixelFormatAttribivARB( params->hdc, params->iPixelFormat, params->iLayerPlane, params->nAttributes, params->piAttributes, params->piValues );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglGetSwapIntervalEXT( void *args )
+{
+    struct wglGetSwapIntervalEXT_params *params = args;
+    const struct opengl_funcs *funcs = params->teb->glTable;
+    if (!funcs->p_wglGetSwapIntervalEXT) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglGetSwapIntervalEXT();
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglMakeContextCurrentARB( void *args )
+{
+    struct wglMakeContextCurrentARB_params *params = args;
+    params->ret = wrap_wglMakeContextCurrentARB( params->teb, params->hDrawDC, params->hReadDC, params->hglrc );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglQueryCurrentRendererIntegerWINE( void *args )
+{
+    struct wglQueryCurrentRendererIntegerWINE_params *params = args;
+    const struct opengl_funcs *funcs = params->teb->glTable;
+    if (!funcs->p_wglQueryCurrentRendererIntegerWINE) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglQueryCurrentRendererIntegerWINE( params->attribute, params->value );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglQueryCurrentRendererStringWINE( void *args )
+{
+    struct wglQueryCurrentRendererStringWINE_params *params = args;
+    const struct opengl_funcs *funcs = params->teb->glTable;
+    if (!funcs->p_wglQueryCurrentRendererStringWINE) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglQueryCurrentRendererStringWINE( params->attribute );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglQueryPbufferARB( void *args )
+{
+    struct wglQueryPbufferARB_params *params = args;
+    const struct opengl_funcs *funcs = get_pbuffer_funcs( params->hPbuffer );
+    if (!funcs || !funcs->p_wglQueryPbufferARB) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglQueryPbufferARB( params->hPbuffer, params->iAttribute, params->piValue );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglQueryRendererIntegerWINE( void *args )
+{
+    struct wglQueryRendererIntegerWINE_params *params = args;
+    const struct opengl_funcs *funcs = get_dc_funcs( params->dc );
+    if (!funcs || !funcs->p_wglQueryRendererIntegerWINE) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglQueryRendererIntegerWINE( params->dc, params->renderer, params->attribute, params->value );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglQueryRendererStringWINE( void *args )
+{
+    struct wglQueryRendererStringWINE_params *params = args;
+    const struct opengl_funcs *funcs = get_dc_funcs( params->dc );
+    if (!funcs || !funcs->p_wglQueryRendererStringWINE) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglQueryRendererStringWINE( params->dc, params->renderer, params->attribute );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglReleasePbufferDCARB( void *args )
+{
+    struct wglReleasePbufferDCARB_params *params = args;
+    const struct opengl_funcs *funcs = get_pbuffer_funcs( params->hPbuffer );
+    if (!funcs || !funcs->p_wglReleasePbufferDCARB) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglReleasePbufferDCARB( params->hPbuffer, params->hDC );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglReleaseTexImageARB( void *args )
+{
+    struct wglReleaseTexImageARB_params *params = args;
+    const struct opengl_funcs *funcs = get_pbuffer_funcs( params->hPbuffer );
+    if (!funcs || !funcs->p_wglReleaseTexImageARB) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglReleaseTexImageARB( params->hPbuffer, params->iBuffer );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglSetPbufferAttribARB( void *args )
+{
+    struct wglSetPbufferAttribARB_params *params = args;
+    const struct opengl_funcs *funcs = get_pbuffer_funcs( params->hPbuffer );
+    if (!funcs || !funcs->p_wglSetPbufferAttribARB) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglSetPbufferAttribARB( params->hPbuffer, params->piAttribList );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglSetPixelFormatWINE( void *args )
+{
+    struct wglSetPixelFormatWINE_params *params = args;
+    const struct opengl_funcs *funcs = get_dc_funcs( params->hdc );
+    if (!funcs || !funcs->p_wglSetPixelFormatWINE) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglSetPixelFormatWINE( params->hdc, params->format );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_wglSwapIntervalEXT( void *args )
+{
+    struct wglSwapIntervalEXT_params *params = args;
+    const struct opengl_funcs *funcs = params->teb->glTable;
+    if (!funcs->p_wglSwapIntervalEXT) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_wglSwapIntervalEXT( params->interval );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_get_pixel_formats( void *args )
+{
+    struct get_pixel_formats_params *params = args;
+    const struct opengl_funcs *funcs = get_dc_funcs( params->hdc );
+    if (!funcs || !funcs->p_get_pixel_formats) return STATUS_NOT_IMPLEMENTED;
+    funcs->p_get_pixel_formats( params->formats, params->max_formats,
+                                    &params->num_formats, &params->num_onscreen_formats );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_glCreateSyncFromCLeventARB( void *args )
+{
+    struct glCreateSyncFromCLeventARB_params *params = args;
+    const struct opengl_funcs *funcs = params->teb->glTable;
+    if (!funcs->p_glCreateSyncFromCLeventARB) return STATUS_NOT_IMPLEMENTED;
+    params->ret = wrap_glCreateSyncFromCLeventARB( params->teb, params->context, params->event, params->flags, params->ret, funcs->p_glCreateSyncFromCLeventARB );
+    set_context_attribute( params->teb, -1 /* unsupported */, NULL, 0 );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_glDeleteSync( void *args )
+{
+    struct glDeleteSync_params *params = args;
+    const struct opengl_funcs *funcs = params->teb->glTable;
+    if (!funcs->p_glDeleteSync) return STATUS_NOT_IMPLEMENTED;
+    funcs->p_glDeleteSync( get_unix_sync( params->sync ) );
+    set_context_attribute( params->teb, -1 /* unsupported */, NULL, 0 );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_glFenceSync( void *args )
+{
+    struct glFenceSync_params *params = args;
+    const struct opengl_funcs *funcs = params->teb->glTable;
+    if (!funcs->p_glFenceSync) return STATUS_NOT_IMPLEMENTED;
+    params->ret = wrap_glFenceSync( params->teb, params->condition, params->flags, params->ret, funcs->p_glFenceSync );
+    set_context_attribute( params->teb, -1 /* unsupported */, NULL, 0 );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_glImportSyncEXT( void *args )
+{
+    struct glImportSyncEXT_params *params = args;
+    const struct opengl_funcs *funcs = params->teb->glTable;
+    if (!funcs->p_glImportSyncEXT) return STATUS_NOT_IMPLEMENTED;
+    params->ret = wrap_glImportSyncEXT( params->teb, params->external_sync_type, params->external_sync, params->flags, params->ret, funcs->p_glImportSyncEXT );
+    set_context_attribute( params->teb, -1 /* unsupported */, NULL, 0 );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_glGetString( void *args )
+{
+    struct glGetString_params *params = args;
+    const struct opengl_funcs *funcs = params->teb->glTable;
+    if (!funcs->p_glGetString) return STATUS_NOT_IMPLEMENTED;
+    params->ret = wrap_glGetString( params->teb, params->name, funcs->p_glGetString );
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS ext_glGetStringi( void *args )
+{
+    struct glGetStringi_params *params = args;
+    const struct opengl_funcs *funcs = params->teb->glTable;
+    if (!funcs->p_glGetStringi) return STATUS_NOT_IMPLEMENTED;
+    params->ret = funcs->p_glGetStringi( params->name, params->index );
+    return STATUS_SUCCESS;
+}
+
 #ifndef qsort_s
 static int dows_qsort_s_trampoline( const void *a, const void *b, void *thunk )
 {

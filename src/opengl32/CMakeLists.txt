@@ -6,6 +6,7 @@ set(COMMON_SOURCES
     xthunks.c
     wgl.c
     unix_wgl.c
+    unix_thunks.c
 )
 
 add_library(opengl32 SHARED ${COMMON_SOURCES})

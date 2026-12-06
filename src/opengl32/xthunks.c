@@ -13,6 +13,7 @@
 
 #include "unixlib.h"
 #include "private.h"
+#include "unix_thunks.h"
 
 #include "wine/debug.h"
 
@@ -147,7 +148,7 @@ void WINAPI glClear(GLbitfield mask)
 
     TRACE( "mask %d\n", mask );
     if (!funcs->p_glClear) return;
-    funcs->p_glClear( mask );
+    wrap_glClear( NtCurrentTeb(), mask, funcs->p_glClear );
 }
 
 void WINAPI glClearAccum(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha)
@@ -651,7 +652,7 @@ void WINAPI glDrawBuffer(GLenum buf)
 
     TRACE( "buf %d\n", buf );
     if (!funcs->p_glDrawBuffer) return;
-    funcs->p_glDrawBuffer( buf );
+    wrap_glDrawBuffer( NtCurrentTeb(), buf, funcs->p_glDrawBuffer );
 }
 
 void WINAPI glDrawElements(GLenum mode, GLsizei count, GLenum type, const void*indices)
@@ -669,7 +670,7 @@ void WINAPI glDrawPixels(GLsizei width, GLsizei height, GLenum format, GLenum ty
 
     TRACE( "width %d, height %d, format %d, type %d, pixels %p\n", width, height, format, type, pixels );
     if (!funcs->p_glDrawPixels) return;
-    funcs->p_glDrawPixels( width, height, format, type, pixels );
+    wrap_glDrawPixels( NtCurrentTeb(), width, height, format, type, pixels, funcs->p_glDrawPixels );
 }
 
 void WINAPI glEdgeFlag(GLboolean flag)
@@ -858,7 +859,7 @@ void WINAPI glFinish()
 
     TRACE( "\n" );
     if (!funcs->p_glFinish) return;
-    funcs->p_glFinish();
+    wrap_glFinish( NtCurrentTeb(), funcs->p_glFinish );
 }
 
 void WINAPI glFlush()
@@ -867,7 +868,7 @@ void WINAPI glFlush()
 
     TRACE( "\n" );
     if (!funcs->p_glFlush) return;
-    funcs->p_glFlush();
+    wrap_glFlush( NtCurrentTeb(), funcs->p_glFlush );
 }
 
 void WINAPI glFogf(GLenum pname, GLfloat param)
@@ -946,10 +947,9 @@ void WINAPI glGetBooleanv(GLenum pname, GLboolean*data)
 {
     const struct opengl_funcs *funcs = NtCurrentTeb()->glTable;
 
-    int integer;
     TRACE( "pname %d, data %p\n", pname, data );
-    if (get_integer( pname, &integer )) *data = integer;
-    else if (funcs->p_glGetBooleanv) funcs->p_glGetBooleanv( pname, data );
+    if (!funcs->p_glGetBooleanv) return;
+    wrap_glGetBooleanv( NtCurrentTeb(), pname, data, funcs->p_glGetBooleanv );
 }
 
 void WINAPI glGetClipPlane(GLenum plane, GLdouble*equation)
@@ -965,10 +965,9 @@ void WINAPI glGetDoublev(GLenum pname, GLdouble*data)
 {
     const struct opengl_funcs *funcs = NtCurrentTeb()->glTable;
 
-    int integer;
     TRACE( "pname %d, data %p\n", pname, data );
-    if (get_integer( pname, &integer )) *data = integer;
-    else if (funcs->p_glGetDoublev) funcs->p_glGetDoublev( pname, data );
+    if (!funcs->p_glGetDoublev) return;
+    wrap_glGetDoublev( NtCurrentTeb(), pname, data, funcs->p_glGetDoublev );
 }
 
 GLenum WINAPI glGetError()
@@ -977,27 +976,25 @@ GLenum WINAPI glGetError()
 
     TRACE( "\n" );
     if (!funcs->p_glGetError) return 0;
-    return funcs->p_glGetError();
+    return wrap_glGetError( NtCurrentTeb(), funcs->p_glGetError );
 }
 
 void WINAPI glGetFloatv(GLenum pname, GLfloat*data)
 {
     const struct opengl_funcs *funcs = NtCurrentTeb()->glTable;
 
-    int integer;
     TRACE( "pname %d, data %p\n", pname, data );
-    if (get_integer( pname, &integer )) *data = integer;
-    else if (funcs->p_glGetFloatv) funcs->p_glGetFloatv( pname, data );
+    if (!funcs->p_glGetFloatv) return;
+    wrap_glGetFloatv( NtCurrentTeb(), pname, data, funcs->p_glGetFloatv );
 }
 
 void WINAPI glGetIntegerv(GLenum pname, GLint*data)
 {
     const struct opengl_funcs *funcs = NtCurrentTeb()->glTable;
 
-    int integer;
     TRACE( "pname %d, data %p\n", pname, data );
-    if (get_integer( pname, &integer )) *data = integer;
-    else if (funcs->p_glGetIntegerv) funcs->p_glGetIntegerv( pname, data );
+    if (!funcs->p_glGetIntegerv) return;
+    wrap_glGetIntegerv( NtCurrentTeb(), pname, data, funcs->p_glGetIntegerv );
 }
 
 void WINAPI glGetLightfv(GLenum light, GLenum pname, GLfloat*params)
@@ -2176,7 +2173,7 @@ void WINAPI glReadBuffer(GLenum src)
 
     TRACE( "src %d\n", src );
     if (!funcs->p_glReadBuffer) return;
-    funcs->p_glReadBuffer( src );
+    wrap_glReadBuffer( NtCurrentTeb(), src, funcs->p_glReadBuffer );
 }
 
 void WINAPI glReadPixels(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, void*pixels)
@@ -2185,7 +2182,7 @@ void WINAPI glReadPixels(GLint x, GLint y, GLsizei width, GLsizei height, GLenum
 
     TRACE( "x %d, y %d, width %d, height %d, format %d, type %d, pixels %p\n", x, y, width, height, format, type, pixels );
     if (!funcs->p_glReadPixels) return;
-    funcs->p_glReadPixels( x, y, width, height, format, type, pixels );
+    wrap_glReadPixels( NtCurrentTeb(), x, y, width, height, format, type, pixels, funcs->p_glReadPixels );
 }
 
 void WINAPI glRectd(GLdouble x1, GLdouble y1, GLdouble x2, GLdouble y2)
@@ -3067,7 +3064,7 @@ void WINAPI glViewport(GLint x, GLint y, GLsizei width, GLsizei height)
 
     TRACE( "x %d, y %d, width %d, height %d\n", x, y, width, height );
     if (!funcs->p_glViewport) return;
-    funcs->p_glViewport( x, y, width, height );
+    wrap_glViewport( NtCurrentTeb(), x, y, width, height, funcs->p_glViewport );
 }
 
 static void WINAPI glAccumxOES(GLenum op, GLfixed value)
@@ -6183,7 +6180,7 @@ static void WINAPI glDebugMessageCallback(GLDEBUGPROC callback, const void*userP
 
     TRACE( "callback %p, userParam %p\n", callback, userParam );
     if (!funcs->p_glDebugMessageCallback) return;
-    funcs->p_glDebugMessageCallback( callback, userParam );
+    wrap_glDebugMessageCallback( NtCurrentTeb(), callback, userParam, funcs->p_glDebugMessageCallback );
 }
 
 static void WINAPI glDebugMessageCallbackAMD(GLDEBUGPROCAMD callback, void*userParam)
@@ -6192,7 +6189,7 @@ static void WINAPI glDebugMessageCallbackAMD(GLDEBUGPROCAMD callback, void*userP
 
     TRACE( "callback %p, userParam %p\n", callback, userParam );
     if (!funcs->p_glDebugMessageCallbackAMD) return;
-    funcs->p_glDebugMessageCallbackAMD( callback, userParam );
+    wrap_glDebugMessageCallbackAMD( NtCurrentTeb(), callback, userParam, funcs->p_glDebugMessageCallbackAMD );
 }
 
 static void WINAPI glDebugMessageCallbackARB(GLDEBUGPROCARB callback, const void*userParam)
@@ -6201,7 +6198,7 @@ static void WINAPI glDebugMessageCallbackARB(GLDEBUGPROCARB callback, const void
 
     TRACE( "callback %p, userParam %p\n", callback, userParam );
     if (!funcs->p_glDebugMessageCallbackARB) return;
-    funcs->p_glDebugMessageCallbackARB( callback, userParam );
+    wrap_glDebugMessageCallback( NtCurrentTeb(), callback, userParam, funcs->p_glDebugMessageCallbackARB );
 }
 
 static void WINAPI glDebugMessageControl(GLenum source, GLenum type, GLenum severity, GLsizei count, const GLuint*ids, GLboolean enabled)
@@ -6948,7 +6945,7 @@ static void WINAPI glDrawBuffers(GLsizei n, const GLenum*bufs)
 
     TRACE( "n %d, bufs %p\n", n, bufs );
     if (!funcs->p_glDrawBuffers) return;
-    funcs->p_glDrawBuffers( n, bufs );
+    wrap_glDrawBuffers( NtCurrentTeb(), n, bufs, funcs->p_glDrawBuffers );
 }
 
 static void WINAPI glDrawBuffersARB(GLsizei n, const GLenum*bufs)
@@ -6957,7 +6954,7 @@ static void WINAPI glDrawBuffersARB(GLsizei n, const GLenum*bufs)
 
     TRACE( "n %d, bufs %p\n", n, bufs );
     if (!funcs->p_glDrawBuffersARB) return;
-    funcs->p_glDrawBuffersARB( n, bufs );
+    wrap_glDrawBuffers( NtCurrentTeb(), n, bufs, funcs->p_glDrawBuffersARB );
 }
 
 static void WINAPI glDrawBuffersATI(GLsizei n, const GLenum*bufs)
@@ -6966,7 +6963,7 @@ static void WINAPI glDrawBuffersATI(GLsizei n, const GLenum*bufs)
 
     TRACE( "n %d, bufs %p\n", n, bufs );
     if (!funcs->p_glDrawBuffersATI) return;
-    funcs->p_glDrawBuffersATI( n, bufs );
+    wrap_glDrawBuffers( NtCurrentTeb(), n, bufs, funcs->p_glDrawBuffersATI );
 }
 
 static void WINAPI glDrawCommandsAddressNV(GLenum primitiveMode, const GLuint64*indirects, const GLsizei*sizes, GLuint count)
@@ -8082,7 +8079,7 @@ static void WINAPI glFramebufferDrawBufferEXT(GLuint framebuffer, GLenum mode)
 
     TRACE( "framebuffer %d, mode %d\n", framebuffer, mode );
     if (!funcs->p_glFramebufferDrawBufferEXT) return;
-    funcs->p_glFramebufferDrawBufferEXT( framebuffer, mode );
+    wrap_glFramebufferDrawBufferEXT( NtCurrentTeb(), framebuffer, mode, funcs->p_glFramebufferDrawBufferEXT );
 }
 
 static void WINAPI glFramebufferDrawBuffersEXT(GLuint framebuffer, GLsizei n, const GLenum*bufs)
@@ -8091,7 +8088,7 @@ static void WINAPI glFramebufferDrawBuffersEXT(GLuint framebuffer, GLsizei n, co
 
     TRACE( "framebuffer %d, n %d, bufs %p\n", framebuffer, n, bufs );
     if (!funcs->p_glFramebufferDrawBuffersEXT) return;
-    funcs->p_glFramebufferDrawBuffersEXT( framebuffer, n, bufs );
+    wrap_glFramebufferDrawBuffersEXT( NtCurrentTeb(), framebuffer, n, bufs, funcs->p_glFramebufferDrawBuffersEXT );
 }
 
 static void WINAPI glFramebufferFetchBarrierEXT()
@@ -8127,7 +8124,7 @@ static void WINAPI glFramebufferReadBufferEXT(GLuint framebuffer, GLenum mode)
 
     TRACE( "framebuffer %d, mode %d\n", framebuffer, mode );
     if (!funcs->p_glFramebufferReadBufferEXT) return;
-    funcs->p_glFramebufferReadBufferEXT( framebuffer, mode );
+    wrap_glFramebufferReadBufferEXT( NtCurrentTeb(), framebuffer, mode, funcs->p_glFramebufferReadBufferEXT );
 }
 
 static void WINAPI glFramebufferRenderbuffer(GLenum target, GLenum attachment, GLenum renderbuffertarget, GLuint renderbuffer)
@@ -9486,7 +9483,7 @@ static void WINAPI glGetFramebufferParameteriv(GLenum target, GLenum pname, GLin
 
     TRACE( "target %d, pname %d, params %p\n", target, pname, params );
     if (!funcs->p_glGetFramebufferParameteriv) return;
-    funcs->p_glGetFramebufferParameteriv( target, pname, params );
+    wrap_glGetFramebufferParameteriv( NtCurrentTeb(), target, pname, params, funcs->p_glGetFramebufferParameteriv );
 }
 
 static void WINAPI glGetFramebufferParameterivEXT(GLuint framebuffer, GLenum pname, GLint*params)
@@ -9495,7 +9492,7 @@ static void WINAPI glGetFramebufferParameterivEXT(GLuint framebuffer, GLenum pna
 
     TRACE( "framebuffer %d, pname %d, params %p\n", framebuffer, pname, params );
     if (!funcs->p_glGetFramebufferParameterivEXT) return;
-    funcs->p_glGetFramebufferParameterivEXT( framebuffer, pname, params );
+    wrap_glGetFramebufferParameteriv( NtCurrentTeb(), framebuffer, pname, params, funcs->p_glGetFramebufferParameterivEXT );
 }
 
 static void WINAPI glGetFramebufferParameterivMESA(GLenum target, GLenum pname, GLint*params)
@@ -9504,7 +9501,7 @@ static void WINAPI glGetFramebufferParameterivMESA(GLenum target, GLenum pname, 
 
     TRACE( "target %d, pname %d, params %p\n", target, pname, params );
     if (!funcs->p_glGetFramebufferParameterivMESA) return;
-    funcs->p_glGetFramebufferParameterivMESA( target, pname, params );
+    wrap_glGetFramebufferParameteriv( NtCurrentTeb(), target, pname, params, funcs->p_glGetFramebufferParameterivMESA );
 }
 
 static GLenum WINAPI glGetGraphicsResetStatus()
@@ -9664,10 +9661,9 @@ static void WINAPI glGetInteger64v(GLenum pname, GLint64*data)
 {
     const struct opengl_funcs *funcs = NtCurrentTeb()->glTable;
 
-    int integer;
     TRACE( "pname %d, data %p\n", pname, data );
-    if (get_integer( pname, &integer )) *data = integer;
-    else if (funcs->p_glGetInteger64v) funcs->p_glGetInteger64v( pname, data );
+    if (!funcs->p_glGetInteger64v) return;
+    wrap_glGetInteger64v( NtCurrentTeb(), pname, data, funcs->p_glGetInteger64v );
 }
 
 static void WINAPI glGetIntegerIndexedvEXT(GLenum target, GLuint index, GLint*data)
@@ -11820,7 +11816,7 @@ static void WINAPI glGetUnsignedBytevEXT(GLenum pname, GLubyte*data)
 
     TRACE( "pname %d, data %p\n", pname, data );
     if (!funcs->p_glGetUnsignedBytevEXT) return;
-    funcs->p_glGetUnsignedBytevEXT( pname, data );
+    wrap_glGetUnsignedBytevEXT( NtCurrentTeb(), pname, data, funcs->p_glGetUnsignedBytevEXT );
 }
 
 static void WINAPI glGetVariantArrayObjectfvATI(GLuint id, GLenum pname, GLfloat*params)
@@ -16241,7 +16237,7 @@ static void WINAPI glNamedFramebufferDrawBuffer(GLuint framebuffer, GLenum buf)
 
     TRACE( "framebuffer %d, buf %d\n", framebuffer, buf );
     if (!funcs->p_glNamedFramebufferDrawBuffer) return;
-    funcs->p_glNamedFramebufferDrawBuffer( framebuffer, buf );
+    wrap_glNamedFramebufferDrawBuffer( NtCurrentTeb(), framebuffer, buf, funcs->p_glNamedFramebufferDrawBuffer );
 }
 
 static void WINAPI glNamedFramebufferDrawBuffers(GLuint framebuffer, GLsizei n, const GLenum*bufs)
@@ -16250,7 +16246,7 @@ static void WINAPI glNamedFramebufferDrawBuffers(GLuint framebuffer, GLsizei n, 
 
     TRACE( "framebuffer %d, n %d, bufs %p\n", framebuffer, n, bufs );
     if (!funcs->p_glNamedFramebufferDrawBuffers) return;
-    funcs->p_glNamedFramebufferDrawBuffers( framebuffer, n, bufs );
+    wrap_glNamedFramebufferDrawBuffers( NtCurrentTeb(), framebuffer, n, bufs, funcs->p_glNamedFramebufferDrawBuffers );
 }
 
 static void WINAPI glNamedFramebufferParameteri(GLuint framebuffer, GLenum pname, GLint param)
@@ -16277,7 +16273,7 @@ static void WINAPI glNamedFramebufferReadBuffer(GLuint framebuffer, GLenum src)
 
     TRACE( "framebuffer %d, src %d\n", framebuffer, src );
     if (!funcs->p_glNamedFramebufferReadBuffer) return;
-    funcs->p_glNamedFramebufferReadBuffer( framebuffer, src );
+    wrap_glNamedFramebufferReadBuffer( NtCurrentTeb(), framebuffer, src, funcs->p_glNamedFramebufferReadBuffer );
 }
 
 static void WINAPI glNamedFramebufferRenderbuffer(GLuint framebuffer, GLenum attachment, GLenum renderbuffertarget, GLuint renderbuffer)
