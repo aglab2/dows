@@ -394,12 +394,12 @@ BOOL WINAPI FindActCtxSectionStringW(ULONG Flags, CONST GUID *pControllingDllMod
 
 BOOL WINAPI HeapValidate(HANDLE HeapHandle, DWORD Flags, LPCVOID HeapInformation)
 {
-    abort();
+    return TRUE;
 }
 
 SIZE_T WINAPI HeapSize(HANDLE hHeap, DWORD dwFlags, LPCVOID lpMem)
 {
-    abort();
+    return 0; // malloc_usable_size(lpMem);
 }
 
 INT WINAPI GetProfileStringW(LPCWSTR lpAppName, LPCWSTR lpKeyName, LPCWSTR lpDefault,
@@ -1572,7 +1572,7 @@ void WINAPI DragFinish(HDROP drop)
 
 BOOL WINAPI HeapDestroy(HANDLE heap)
 {
-    abort();
+    return TRUE;
 }
 
 HRESULT WINAPI SHCreateItemFromParsingName(PCWSTR path, IBindCtx *bind_ctx, REFIID iid, void **object)
@@ -2057,4 +2057,9 @@ WINBASEAPI VOID DECLSPEC_NORETURN WINAPI FreeLibraryAndExitThread(HINSTANCE hLib
 WINBASEAPI BOOL        WINAPI GetModuleHandleExA(DWORD dwFlags, LPCSTR lpModuleName, HMODULE *phModule)
 {
     abort();
+}
+
+WINBASEAPI HANDLE      WINAPI HeapCreate(DWORD a, SIZE_T b, SIZE_T c)
+{
+    return (HANDLE) 1;
 }
