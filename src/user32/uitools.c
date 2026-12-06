@@ -1588,6 +1588,8 @@ static BOOL UITOOLS_DrawState(HDC hdc, HBRUSH hbr, DRAWSTATEPROC func, LPARAM lp
     RECT rc;
     UINT dtflags = DT_NOCLIP;
     COLORREF fg, bg;
+    HBRUSH disabled_brush = 0;
+    COLORREF btn_face = 0, btn_text = 0;
     UINT opcode = flags & 0xf;
     INT len = wp;
     BOOL retval, tmp;
@@ -1691,12 +1693,29 @@ static BOOL UITOOLS_DrawState(HDC hdc, HBRUSH hbr, DRAWSTATEPROC func, LPARAM lp
     }
 
     if (flags & DSS_DISABLED)
-       hbrtmp = GetSysColorBrush(COLOR_3DHILIGHT);
+    {
+       UINT luma, alpha = 115;
+
+       btn_face = GetSysColor(COLOR_BTNFACE);
+       btn_text = GetSysColor(COLOR_BTNTEXT);
+       luma = (GetRValue(btn_face) * 299 + GetGValue(btn_face) * 587 + GetBValue(btn_face) * 114) / 1000;
+
+       if (luma < 128)
+       {
+           COLORREF disabled_color = RGB(
+               (GetRValue(btn_face) * (255 - alpha) + GetRValue(btn_text) * alpha) / 255,
+               (GetGValue(btn_face) * (255 - alpha) + GetGValue(btn_text) * alpha) / 255,
+               (GetBValue(btn_face) * (255 - alpha) + GetBValue(btn_text) * alpha) / 255);
+           if (!(disabled_brush = CreateSolidBrush(disabled_color))) goto cleanup;
+           hbrtmp = 0;
+       }
+       else hbrtmp = GetSysColorBrush(COLOR_3DHILIGHT);
+    }
     else if (flags & DSS_DEFAULT)
        hbrtmp = GetSysColorBrush(COLOR_3DSHADOW);
 
     /* Draw light or dark shadow */
-    if (flags & (DSS_DISABLED|DSS_DEFAULT))
+    if (hbrtmp && (flags & (DSS_DISABLED|DSS_DEFAULT)))
     {
        hbsave = SelectObject(hdc, hbrtmp);
        if(!hbsave) goto cleanup;
@@ -1706,7 +1725,7 @@ static BOOL UITOOLS_DrawState(HDC hdc, HBRUSH hbr, DRAWSTATEPROC func, LPARAM lp
 
     if (flags & DSS_DISABLED)
     {
-       hbr = GetSysColorBrush(COLOR_3DSHADOW);
+       hbr = disabled_brush ? disabled_brush : GetSysColorBrush(COLOR_3DSHADOW);
     }
     else if (!hbr)
     {
@@ -1725,6 +1744,7 @@ cleanup:
 
     if(hbsave)  SelectObject(hdc, hbsave);
     if(hbmsave) SelectObject(memdc, hbmsave);
+    if(disabled_brush) DeleteObject(disabled_brush);
     if(hbm)     DeleteObject(hbm);
     if(memdc)   DeleteDC(memdc);
 
