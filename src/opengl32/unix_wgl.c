@@ -22,7 +22,7 @@
 #pragma makedep unix
 #endif
 
-#include "config.h"
+// #include "config.h"
 
 #include <stdarg.h>
 #include <stdlib.h>
@@ -457,6 +457,7 @@ static struct context *update_context( TEB *teb, HGLRC client_context, struct co
 
 static struct context *get_updated_context( TEB *teb, HGLRC client_context )
 {
+    abort();
     struct context *context = context_from_client_context( client_context );
     return client_context ? update_context( teb, client_context, context ) : NULL;
 }
@@ -848,6 +849,7 @@ const GLubyte *wrap_glGetString( TEB *teb, GLenum name, PFN_glGetString p_glGetS
 
 BOOL wrap_wglCopyContext( TEB *teb, HGLRC client_src, HGLRC client_dst, UINT mask )
 {
+    abort();
     struct context *src, *dst;
     if (!(src = get_updated_context( teb, client_src ))) return FALSE;
     if (!(dst = get_updated_context( teb, client_dst ))) return FALSE;
@@ -1301,6 +1303,7 @@ BOOL wrap_wglSwapBuffers( TEB *teb, HDC hdc )
 
 BOOL wrap_wglShareLists( TEB *teb, HGLRC client_src, HGLRC client_dst )
 {
+    abort();
     const struct opengl_funcs *src_funcs = get_context_funcs( client_src ), *dst_funcs = get_context_funcs( client_dst );
     struct context *src, *dst;
     BOOL ret = FALSE;

@@ -3,8 +3,9 @@ project(opengl32 LANGUAGES C)
 
 set(COMMON_SOURCES
     ../_dll/_lin.c
-    thunks.c
+    xthunks.c
     wgl.c
+    unix_wgl.c
 )
 
 add_library(opengl32 SHARED ${COMMON_SOURCES})
