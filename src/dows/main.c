@@ -13,6 +13,7 @@
 #include <mmsystem.h>
 #include <setupapi.h>
 #include <cfgmgr32.h>
+#include <stdint.h>
 
 #define CSIDL_APPDATA		0x001a
 
@@ -46,6 +47,7 @@ BOOL        WINAPI GlobalUnlock(HGLOBAL hMem)
 HGLOBAL     WINAPI GlobalFree(HGLOBAL hMem)
 {
     free((void*) hMem);
+    return NULL;
 }
 
 LPVOID      WINAPI GlobalLock(HGLOBAL hMem)
@@ -193,6 +195,7 @@ BOOL        WINAPI LocalUnlock(HLOCAL)
 HLOCAL      WINAPI LocalFree(HLOCAL mem)
 {
     free(mem);
+    return NULL;
 }
 
 HLOCAL      WINAPI LocalAlloc(UINT flags, SIZE_T sz)
@@ -713,7 +716,7 @@ extern struct thread* dows_server_get_thread();
 HANDLE WINAPI PsGetCurrentThreadId(void)
 {
     struct thread* thr = dows_server_get_thread();
-    return (HANDLE) thr->id;
+    return (HANDLE) (uintptr_t) thr->id;
 }
 
 static int gPid;
@@ -724,7 +727,7 @@ void dows_pid_register(int pid)
 
 HANDLE WINAPI PsGetCurrentProcessId(void)
 {
-    return (HANDLE) gPid;
+    return (HANDLE) (uintptr_t) gPid;
 }
 
 BOOL WINAPI I_ScRegisterDeviceNotification(HANDLE hRecipient, void *NotifyFilter, DWORD Flags)
