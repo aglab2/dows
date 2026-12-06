@@ -11,6 +11,8 @@
 #include <ntstatus.h>
 #include <malloc.h>
 #include <mmsystem.h>
+#include <setupapi.h>
+#include <cfgmgr32.h>
 
 #define CSIDL_APPDATA		0x001a
 
@@ -1995,6 +1997,61 @@ NTSYSAPI DWORD     WINAPI RtlUnicodeStringToAnsiSize(const UNICODE_STRING*)
 }
 
 NTSYSAPI DWORD     WINAPI RtlUnicodeStringToOemSize(const UNICODE_STRING*)
+{
+    abort();
+}
+
+WINADVAPI  BOOL        WINAPI GetUserNameW(LPWSTR,LPDWORD)
+{
+    abort();
+}
+
+WINBASEAPI HANDLE      WINAPI CreateEventA(LPSECURITY_ATTRIBUTES,BOOL,BOOL,LPCSTR)
+{
+    abort();
+}
+
+HDEVINFO WINAPI SetupDiGetClassDevsW(const GUID *class, LPCWSTR enumstr, HWND parent, DWORD flags)
+{
+    abort();
+}
+
+WINSETUPAPI BOOL        WINAPI SetupDiEnumDeviceInterfaces(HDEVINFO, PSP_DEVINFO_DATA, const GUID *, DWORD, PSP_DEVICE_INTERFACE_DATA)
+{
+    abort();
+}
+
+WINSETUPAPI BOOL        WINAPI SetupDiGetDeviceInterfaceDetailW(HDEVINFO, PSP_DEVICE_INTERFACE_DATA, PSP_DEVICE_INTERFACE_DETAIL_DATA_W, DWORD, PDWORD, PSP_DEVINFO_DATA)
+{
+    abort();
+}
+
+WINSETUPAPI BOOL        WINAPI SetupDiDestroyDeviceInfoList(HDEVINFO)
+{
+    abort();
+}
+
+CMAPI CONFIGRET         WINAPI CM_Get_Device_Interface_PropertyW(const WCHAR *iface, const DEVPROPKEY *key, DEVPROPTYPE *type, BYTE *buffer, ULONG *size, ULONG flags)
+{
+    abort();
+}
+
+CMAPI CONFIGRET         WINAPI CM_Get_Device_Interface_ListW(GUID *class_, DEVINSTID_W interface_id, WCHAR *buffer, ULONG len, ULONG flags)
+{
+    abort();
+}
+
+CMAPI CONFIGRET         WINAPI CM_Get_Device_Interface_List_SizeW(ULONG *len, GUID *class_, DEVINSTID_W interface_id, ULONG flags)
+{
+    abort();
+}
+
+WINBASEAPI VOID DECLSPEC_NORETURN WINAPI FreeLibraryAndExitThread(HINSTANCE hLibModule, DWORD dwExitCode)
+{
+    abort();
+}
+
+WINBASEAPI BOOL        WINAPI GetModuleHandleExA(DWORD dwFlags, LPCSTR lpModuleName, HMODULE *phModule)
 {
     abort();
 }

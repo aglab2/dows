@@ -32,9 +32,8 @@
 #include "winerror.h"
 #include "objbase.h"
 #include "rpcproxy.h"
-#include "devguid.h"
-#include "hidusage.h"
 #include "initguid.h"
+#include "hidusage.h"
 #include "dinputd.h"
 
 #include "dinput_private.h"

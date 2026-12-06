@@ -36,6 +36,8 @@
 #include "ddk/hidclass.h"
 #include "ddk/hidsdi.h"
 
+BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved){ return TRUE; }
+
 WINE_DEFAULT_DEBUG_CHANNEL(hid);
 
 static BOOL sync_ioctl(HANDLE file, DWORD code, void *in_buf, DWORD in_len, void *out_buf, DWORD out_len)

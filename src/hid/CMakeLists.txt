@@ -2,7 +2,6 @@ cmake_minimum_required(VERSION 3.24)
 project(hid LANGUAGES C)
 
 set(COMMON_SOURCES
-    ../_dll/_lin.c
     hidd.c
     hidp.c
 )

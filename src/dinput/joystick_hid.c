@@ -34,13 +34,13 @@
 #include "ddk/hidclass.h"
 #include "ddk/hidsdi.h"
 #include "cfgmgr32.h"
-#include "devguid.h"
 #include "dinput.h"
 
 #include "dinput_private.h"
 #include "device_private.h"
 
 #include "initguid.h"
+#include "devguid.h"
 #include "devpkey.h"
 
 #include "wine/debug.h"
