@@ -1,0 +1,29 @@
+cmake_minimum_required(VERSION 3.24)
+project(opengl32 LANGUAGES C)
+
+set(COMMON_SOURCES
+    ../_dll/_lin.c
+    thunks.c
+    wgl.c
+)
+
+add_library(opengl32 SHARED ${COMMON_SOURCES})
+set_target_properties(opengl32 PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+target_link_options(opengl32 PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/opengl32.sym")
+
+target_compile_definitions(opengl32 PRIVATE
+    -D_OPENGL32_
+)
+
+target_include_directories(opengl32 PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_link_libraries(opengl32 PRIVATE
+    dows
+    user32
+    gdi32
+    win32u
+)
