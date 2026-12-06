@@ -49,6 +49,11 @@ struct Dll
 
     Dll(HMODULE i, HMODULE vi, std::string p, std::string n, DllMainFn fn)
         : id(i), virtual_id(vi), path(std::move(p)), name(std::move(n)), dllMain(fn) {}
+
+    ~Dll()
+    {
+        if (hndl) dlclose(hndl);
+    }
 };
 
 using DllPtr = std::shared_ptr<Dll>;
@@ -281,6 +286,19 @@ static DllPtr find_dll_by_path(const std::string& path)
     return nullptr;
 }
 
+static HMODULE refdll(const DllPtr& dll)
+{
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
+    dll->ref_count++;
+    if (!dll->hndl)
+    {
+        // Needed purely for dlsym to function properly
+        dll->hndl = dlopen(dll->path.c_str(), RTLD_LAZY);
+    }
+
+    return dll->id;
+}
+
 HMODULE     WINAPI GetModuleHandleW(LPCWSTR lpModuleName)
 {
     std::lock_guard<std::recursive_mutex> lck(g_mutex);
@@ -297,8 +315,7 @@ HMODULE     WINAPI GetModuleHandleW(LPCWSTR lpModuleName)
     if (!dll)
         return NULL;
 
-    dll->ref_count++;
-    return (HMODULE) dll->id;
+    return refdll(dll);
 }
 
 HMODULE     WINAPI GetModuleHandleA(LPCSTR lpModuleName)
@@ -317,8 +334,7 @@ HMODULE     WINAPI GetModuleHandleA(LPCSTR lpModuleName)
     if (!dll)
         return NULL;
 
-    dll->ref_count++;
-    return (HMODULE) dll->id;
+    return refdll(dll);
 }
 
 BOOL WINAPI GetModuleHandleExW(DWORD flags, LPCWSTR str, HMODULE* phm)
@@ -356,8 +372,7 @@ BOOL WINAPI GetModuleHandleExW(DWORD flags, LPCWSTR str, HMODULE* phm)
 
     if (dll)
     {
-        dll->ref_count++;
-        *phm = dll->id;
+        *phm = refdll(dll);
         return TRUE;
     }
     else
@@ -402,8 +417,7 @@ BOOL WINAPI GetModuleHandleExA(DWORD flags, LPCSTR str, HMODULE* phm)
 
     if (dll)
     {
-        dll->ref_count++;
-        *phm = dll->id;
+        *phm = refdll(dll);
         return TRUE;
     }
     else
@@ -438,8 +452,7 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
 
     if (dll)
     {
-        std::lock_guard<std::recursive_mutex> lck(g_mutex);
-        dll->ref_count++;
+        (void) refdll(dll);
     }
     else
     {
