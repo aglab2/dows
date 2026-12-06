@@ -1,0 +1,13 @@
+WINE_1.0 {
+  global:
+    XInputEnable;
+    XInputGetBatteryInformation;
+    XInputGetCapabilities;
+    XInputGetDSoundAudioDeviceGuids;
+    XInputGetKeystroke;
+    XInputGetState;
+    XInputGetStateEx;
+    XInputSetState;
+  local:
+    *;
+};

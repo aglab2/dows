@@ -1,0 +1,8 @@
+WINE_1.0 {
+  global:
+    DirectInputCreateA;
+    DirectInputCreateEx;
+    DirectInputCreateW;
+  local:
+    *;
+};
