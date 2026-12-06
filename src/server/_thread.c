@@ -5,7 +5,7 @@
 #include "wine/server.h"
 #include "ntstatus.h"
 
-static _Thread_local int g_dows_wait_fd[2];
+static _Thread_local int g_dows_wait_fd[3] = {-1,-1,-1};
 
 #define server_protocol_perror(...) abort()
 

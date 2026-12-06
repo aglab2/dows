@@ -224,11 +224,6 @@ LPVOID      WINAPI HeapReAlloc(HANDLE, DWORD flags, LPVOID ptr, SIZE_T size)
     return newptr;
 }
 
-BOOL        WINAPI GetModuleHandleExW(DWORD,LPCWSTR,HMODULE*)
-{
-    abort();
-}
-
 UINT        WINAPI GetDriveTypeW(LPCWSTR)
 {
     abort();
@@ -1704,11 +1699,6 @@ BOOL WINAPI GetVolumeInformationW(LPCWSTR root, LPWSTR name, DWORD name_size,
                                   LPDWORD serial, LPDWORD name_length,
                                   LPDWORD flags, LPWSTR fs_name,
                                   DWORD fs_name_size)
-{
-    abort();
-}
-
-BOOL WINAPI GetExitCodeThread(HANDLE thread, LPDWORD exit_code)
 {
     abort();
 }

@@ -317,6 +317,11 @@ HMODULE     WINAPI GetModuleHandleA(LPCSTR lpModuleName)
     return (HMODULE) dll->id;
 }
 
+BOOL WINAPI GetModuleHandleExW(DWORD flags, LPCWSTR str, HMODULE* phm)
+{
+    abort();
+}
+
 HMODULE     WINAPI LoadLibraryW(LPCWSTR lpLibFileName)
 {
     if (!lpLibFileName)

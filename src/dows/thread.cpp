@@ -11,13 +11,15 @@
 extern "C" NTSTATUS create_server_thread( HANDLE *handle, DWORD* ptid,
                                           ACCESS_MASK access, OBJECT_ATTRIBUTES *attr,
                                           ULONG flags, BOOL is_system );
-extern "C" void dows_server_donate_thread(DWORD tid);
+extern "C" void dows_server_donate_thread(DWORD tid, int pipe);
+extern "C" int dows_server_get_sent_fd();
 
 struct Context
 {
     LPTHREAD_START_ROUTINE start;
     LPVOID param;
     DWORD tid;
+    int pipe;
     std::promise<void> promise;
 };
 
@@ -27,7 +29,7 @@ static void* thr_fn(void* _ctx)
     LPTHREAD_START_ROUTINE start = ctx->start;
     LPVOID param = ctx->param;
 
-    dows_server_donate_thread(ctx->tid);
+    dows_server_donate_thread(ctx->tid, ctx->pipe);
 
     ctx->promise.set_value();
 
@@ -57,6 +59,7 @@ HANDLE WINAPI DECLSPEC_HOTPATCH CreateThread( SECURITY_ATTRIBUTES *sa, SIZE_T st
     ctx.start = start;
     ctx.param = param;
     ctx.tid = tid;
+    ctx.pipe = dows_server_get_sent_fd();
 
     pthread_t thrx;
     pthread_create(&thrx, NULL, thr_fn, &ctx);
