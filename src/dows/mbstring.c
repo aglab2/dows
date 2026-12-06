@@ -709,3 +709,14 @@ int __cdecl _snwprintf(wchar_t *buffer, size_t size, const wchar_t* format, ...)
     va_end(args);
     return ret;
 }
+
+int __cdecl sprintf_s(char *buffer, size_t size, const char *format, ...)
+{
+    va_list args;
+    int ret;
+
+    va_start(args, format);
+    ret = vsnprintf(buffer, size, format, args);
+    va_end(args);
+    return ret;
+}
