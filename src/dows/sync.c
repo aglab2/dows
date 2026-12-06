@@ -2209,3 +2209,34 @@ DWORD WINAPI DECLSPEC_HOTPATCH WaitForSingleObjectEx( HANDLE handle, DWORD timeo
     }
     return status;
 }
+
+/***********************************************************************
+ *           CreateEventA    (kernelbase.@)
+ */
+HANDLE WINAPI DECLSPEC_HOTPATCH CreateEventA( SECURITY_ATTRIBUTES *sa, BOOL manual_reset,
+                                              BOOL initial_state, LPCSTR name )
+{
+    DWORD flags = 0;
+
+    if (manual_reset) flags |= CREATE_EVENT_MANUAL_RESET;
+    if (initial_state) flags |= CREATE_EVENT_INITIAL_SET;
+    return CreateEventExA( sa, name, flags, EVENT_ALL_ACCESS );
+}
+
+/***********************************************************************
+ *           CreateEventExA    (kernelbase.@)
+ */
+HANDLE WINAPI DECLSPEC_HOTPATCH CreateEventExA( SECURITY_ATTRIBUTES *sa, LPCSTR name,
+                                                DWORD flags, DWORD access )
+{
+    WCHAR buffer[MAX_PATH];
+
+    if (!name) return CreateEventExW( sa, NULL, flags, access );
+
+    if (!MultiByteToWideChar( CP_ACP, 0, name, -1, buffer, MAX_PATH ))
+    {
+        SetLastError( ERROR_FILENAME_EXCED_RANGE );
+        return 0;
+    }
+    return CreateEventExW( sa, buffer, flags, access );
+}

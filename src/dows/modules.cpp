@@ -283,6 +283,7 @@ static DllPtr find_dll_by_path(const std::string& path)
 
 HMODULE     WINAPI GetModuleHandleW(LPCWSTR lpModuleName)
 {
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!lpModuleName)
     {
         HMODULE hm;
@@ -296,11 +297,13 @@ HMODULE     WINAPI GetModuleHandleW(LPCWSTR lpModuleName)
     if (!dll)
         return NULL;
 
+    dll->ref_count++;
     return (HMODULE) dll->id;
 }
 
 HMODULE     WINAPI GetModuleHandleA(LPCSTR lpModuleName)
 {
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!lpModuleName)
     {
         HMODULE hm;
@@ -314,12 +317,100 @@ HMODULE     WINAPI GetModuleHandleA(LPCSTR lpModuleName)
     if (!dll)
         return NULL;
 
+    dll->ref_count++;
     return (HMODULE) dll->id;
 }
 
 BOOL WINAPI GetModuleHandleExW(DWORD flags, LPCWSTR str, HMODULE* phm)
 {
-    abort();
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
+
+    if (flags & GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS)
+    {
+        Dl_info info;
+        if (!dladdr(str, &info))
+            abort();
+
+        auto it = g_dlls_path.find(info.dli_fname);
+        if (it == g_dlls_path.end())
+            abort();
+
+        it->second->ref_count++;
+        *phm = it->second->id;
+        return TRUE;
+    }
+
+    if (!flags)
+    {
+        abort();
+    }
+
+    std::string path = wide_to_string(str);
+    std::string name = get_dll_name(path);
+
+    auto dll = find_dll_by_path(path);
+    if (*str != L'/' && !dll)
+    {
+        dll = find_dll_by_name(name);
+    }
+
+    if (dll)
+    {
+        dll->ref_count++;
+        *phm = dll->id;
+        return TRUE;
+    }
+    else
+    {
+        abort();
+        return FALSE;
+    }
+}
+
+BOOL WINAPI GetModuleHandleExA(DWORD flags, LPCSTR str, HMODULE* phm)
+{
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
+
+    if (flags & GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS)
+    {
+        Dl_info info;
+        if (!dladdr(str, &info))
+            abort();
+
+        auto it = g_dlls_path.find(info.dli_fname);
+        if (it == g_dlls_path.end())
+            abort();
+
+        it->second->ref_count++;
+        *phm = it->second->id;
+        return TRUE;
+    }
+
+    if (!flags)
+    {
+        abort();
+    }
+
+    std::string path = str;
+    std::string name = get_dll_name(path);
+
+    auto dll = find_dll_by_path(path);
+    if (*str != '/' && !dll)
+    {
+        dll = find_dll_by_name(name);
+    }
+
+    if (dll)
+    {
+        dll->ref_count++;
+        *phm = dll->id;
+        return TRUE;
+    }
+    else
+    {
+        abort();
+        return FALSE;
+    }
 }
 
 HMODULE     WINAPI LoadLibraryW(LPCWSTR lpLibFileName)

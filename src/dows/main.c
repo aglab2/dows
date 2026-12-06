@@ -14,6 +14,7 @@
 #include <setupapi.h>
 #include <cfgmgr32.h>
 #include <stdint.h>
+#include <pthread.h>
 
 #define CSIDL_APPDATA		0x001a
 
@@ -727,6 +728,8 @@ HANDLE WINAPI PsGetCurrentProcessId(void)
 
 BOOL WINAPI I_ScRegisterDeviceNotification(HANDLE hRecipient, void *NotifyFilter, DWORD Flags)
 {
+    printf("%s\n", __func__);
+    Sleep(10000000);
     abort();
 }
 
@@ -1284,9 +1287,14 @@ WINSHELLAPI HINSTANCE WINAPI ShellExecuteW(HWND,LPCWSTR,LPCWSTR,LPCWSTR,LPCWSTR,
     abort();
 }
 
-WINBASEAPI HRESULT     WINAPI SetThreadDescription(HANDLE,PCWSTR)
+WINBASEAPI HRESULT     WINAPI SetThreadDescription(HANDLE hndl, PCWSTR name)
 {
-    abort();
+    if (hndl != GetCurrentThread())
+        abort();
+
+    char xname[16] = {};
+    wcstombs(xname, name, 15);
+    pthread_setname_np(pthread_self(), xname);
 }
 
 BOOL WINAPI InitializeSecurityDescriptor( PSECURITY_DESCRIPTOR descr, DWORD revision )
@@ -1999,11 +2007,6 @@ WINADVAPI  BOOL        WINAPI GetUserNameW(LPWSTR,LPDWORD)
     abort();
 }
 
-WINBASEAPI HANDLE      WINAPI CreateEventA(LPSECURITY_ATTRIBUTES,BOOL,BOOL,LPCSTR)
-{
-    abort();
-}
-
 HDEVINFO WINAPI SetupDiGetClassDevsW(const GUID *class, LPCWSTR enumstr, HWND parent, DWORD flags)
 {
     abort();
@@ -2040,11 +2043,6 @@ CMAPI CONFIGRET         WINAPI CM_Get_Device_Interface_List_SizeW(ULONG *len, GU
 }
 
 WINBASEAPI VOID DECLSPEC_NORETURN WINAPI FreeLibraryAndExitThread(HINSTANCE hLibModule, DWORD dwExitCode)
-{
-    abort();
-}
-
-WINBASEAPI BOOL        WINAPI GetModuleHandleExA(DWORD dwFlags, LPCSTR lpModuleName, HMODULE *phModule)
 {
     abort();
 }
