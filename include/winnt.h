@@ -48,9 +48,6 @@ extern "C" {
 #define NTSYSAPI DECLSPEC_IMPORT
 #endif
 
-#define __stdcall
-#define __fastcall
-
 #define NTAPI __stdcall
 #define FASTCALL __fastcall
 
@@ -474,7 +471,7 @@ typedef VOID           *PVOID64;
 typedef BYTE            BOOLEAN,    *PBOOLEAN;
 typedef char            CHAR,       *PCHAR;
 typedef short           SHORT,      *PSHORT;
-#if !defined(__LP64__) && !defined(WINE_NO_LONG_TYPES)
+#if !defined(__LP64__) && !defined(WINE_NO_LONG_TYPES) && !defined(WINE_UNIX_LIB)
 typedef long            LONG,       *PLONG;
 #else
 typedef int             LONG,       *PLONG;
@@ -892,7 +889,7 @@ typedef struct DECLSPEC_ALIGN(8) MEM_EXTENDED_PARAMETER {
 #define ARRAYSIZE(x) (sizeof(x) / sizeof((x)[0]))
 #ifdef __WINESRC__
 # define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
-#define _countof(_Array) (sizeof(_Array) / sizeof(_Array[0]))
+# define _countof(_Array) (sizeof(_Array) / sizeof(_Array[0]))
 #endif
 
 /* Types */
@@ -7639,13 +7636,13 @@ static FORCEINLINE void WriteNoFence64( LONG64 volatile *dest, LONG64 value )
 
 #elif defined(__GNUC__)
 
-#if 0
-
+#if 0  /* disabled: 'BitScanForward' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE BOOLEAN WINAPI BitScanForward(DWORD *index, DWORD mask)
 {
     *index = __builtin_ctz( mask );
     return mask != 0;
 }
+#endif  /* collides with BitScanForward macro; clang builtin used instead */
 
 static FORCEINLINE BOOLEAN WINAPI BitScanForward64(DWORD *index, DWORD64 mask)
 {
@@ -7653,11 +7650,13 @@ static FORCEINLINE BOOLEAN WINAPI BitScanForward64(DWORD *index, DWORD64 mask)
     return mask != 0;
 }
 
+#if 0  /* disabled: 'BitScanReverse' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE BOOLEAN WINAPI BitScanReverse(DWORD *index, DWORD mask)
 {
     *index = 31 - __builtin_clz( mask );
     return mask != 0;
 }
+#endif  /* collides with BitScanReverse macro; clang builtin used instead */
 
 static FORCEINLINE BOOLEAN WINAPI BitScanReverse64(DWORD *index, DWORD64 mask)
 {
@@ -7675,51 +7674,68 @@ static FORCEINLINE LONGLONG WINAPI InterlockedAdd64( LONGLONG volatile *dest, LO
     return __sync_add_and_fetch( dest, val );
 }
 
+#if 0  /* disabled: 'InterlockedAnd' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE LONG WINAPI InterlockedAnd( LONG volatile *dest, LONG val )
 {
     return __sync_fetch_and_and( dest, val );
 }
+#endif  /* collides with InterlockedAnd macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedAnd8' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE char WINAPI InterlockedAnd8( char volatile *dest, char val )
 {
     return __sync_fetch_and_and( dest, val );
 }
+#endif  /* collides with InterlockedAnd8 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedAnd16' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE short WINAPI InterlockedAnd16( short volatile *dest, short val )
 {
     return __sync_fetch_and_and( dest, val );
 }
+#endif  /* collides with InterlockedAnd16 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedAnd64' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE LONGLONG WINAPI InterlockedAnd64( LONGLONG volatile *dest, LONGLONG val )
 {
     return __sync_fetch_and_and( dest, val );
 }
+#endif  /* collides with InterlockedAnd64 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedCompareExchange' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE LONG WINAPI InterlockedCompareExchange( LONG volatile *dest, LONG xchg, LONG compare )
 {
     return __sync_val_compare_and_swap( dest, compare, xchg );
 }
+#endif  /* collides with InterlockedCompareExchange macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedCompareExchange8' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE char WINAPI InterlockedCompareExchange8( char volatile *dest, char xchg, char compare )
 {
     return __sync_val_compare_and_swap( dest, compare, xchg );
 }
+#endif  /* collides with InterlockedCompareExchange8 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedCompareExchange16' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE short WINAPI InterlockedCompareExchange16( short volatile *dest, short xchg, short compare )
 {
     return __sync_val_compare_and_swap( dest, compare, xchg );
 }
+#endif  /* collides with InterlockedCompareExchange16 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedCompareExchangePointer' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE void * WINAPI InterlockedCompareExchangePointer( void *volatile *dest, void *xchg, void *compare )
 {
     return __sync_val_compare_and_swap( dest, compare, xchg );
 }
+#endif  /* collides with InterlockedCompareExchangePointer macro; clang builtin used instead */
 
 static FORCEINLINE LONGLONG WINAPI InterlockedCompareExchange64( LONGLONG volatile *dest, LONGLONG xchg, LONGLONG compare )
 {
     return __sync_val_compare_and_swap( dest, compare, xchg );
 }
 
+#if 0  /* disabled: 'InterlockedExchange' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE LONG WINAPI InterlockedExchange( LONG volatile *dest, LONG val )
 {
     LONG ret;
@@ -7733,7 +7749,9 @@ static FORCEINLINE LONG WINAPI InterlockedExchange( LONG volatile *dest, LONG va
 #endif
     return ret;
 }
+#endif  /* collides with InterlockedExchange macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedExchange8' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE char WINAPI InterlockedExchange8( char volatile *dest, char val )
 {
     char ret;
@@ -7747,7 +7765,9 @@ static FORCEINLINE char WINAPI InterlockedExchange8( char volatile *dest, char v
 #endif
     return ret;
 }
+#endif  /* collides with InterlockedExchange8 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedExchange16' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE short WINAPI InterlockedExchange16( short volatile *dest, short val )
 {
     short ret;
@@ -7761,57 +7781,79 @@ static FORCEINLINE short WINAPI InterlockedExchange16( short volatile *dest, sho
 #endif
     return ret;
 }
+#endif  /* collides with InterlockedExchange16 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedExchangeAdd' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE LONG WINAPI InterlockedExchangeAdd( LONG volatile *dest, LONG incr )
 {
     return __sync_fetch_and_add( dest, incr );
 }
+#endif  /* collides with InterlockedExchangeAdd macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedExchangeAdd8' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE char WINAPI InterlockedExchangeAdd8( char volatile *dest, char incr )
 {
     return __sync_fetch_and_add( dest, incr );
 }
+#endif  /* collides with InterlockedExchangeAdd8 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedExchangeAdd16' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE short WINAPI InterlockedExchangeAdd16( short volatile *dest, short incr )
 {
     return __sync_fetch_and_add( dest, incr );
 }
+#endif  /* collides with InterlockedExchangeAdd16 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedExchangeAdd64' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE LONGLONG WINAPI InterlockedExchangeAdd64( LONGLONG volatile *dest, LONGLONG incr )
 {
     return __sync_fetch_and_add( dest, incr );
 }
+#endif  /* collides with InterlockedExchangeAdd64 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedIncrement' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE LONG WINAPI InterlockedIncrement( LONG volatile *dest )
 {
     return __sync_add_and_fetch( dest, 1 );
 }
+#endif  /* collides with InterlockedIncrement macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedIncrement16' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE short WINAPI InterlockedIncrement16( short volatile *dest )
 {
     return __sync_add_and_fetch( dest, 1 );
 }
+#endif  /* collides with InterlockedIncrement16 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedIncrement64' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE LONGLONG WINAPI InterlockedIncrement64( LONGLONG volatile *dest )
 {
     return __sync_add_and_fetch( dest, 1 );
 }
+#endif  /* collides with InterlockedIncrement64 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedDecrement' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE LONG WINAPI InterlockedDecrement( LONG volatile *dest )
 {
     return __sync_add_and_fetch( dest, -1 );
 }
+#endif  /* collides with InterlockedDecrement macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedDecrement16' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE short WINAPI InterlockedDecrement16( short volatile *dest )
 {
     return __sync_add_and_fetch( dest, -1 );
 }
+#endif  /* collides with InterlockedDecrement16 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedDecrement64' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE LONGLONG WINAPI InterlockedDecrement64( LONGLONG volatile *dest )
 {
     return __sync_add_and_fetch( dest, -1 );
 }
+#endif  /* collides with InterlockedDecrement64 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedExchangePointer' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE void * WINAPI InterlockedExchangePointer( void *volatile *dest, void *val )
 {
     void *ret;
@@ -7826,46 +7868,63 @@ static FORCEINLINE void * WINAPI InterlockedExchangePointer( void *volatile *des
 #endif
     return ret;
 }
+#endif  /* collides with InterlockedExchangePointer macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedOr' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE LONG WINAPI InterlockedOr( LONG volatile *dest, LONG val )
 {
     return __sync_fetch_and_or( dest, val );
 }
+#endif  /* collides with InterlockedOr macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedOr8' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE char WINAPI InterlockedOr8( char volatile *dest, char val )
 {
     return __sync_fetch_and_or( dest, val );
 }
+#endif  /* collides with InterlockedOr8 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedOr16' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE short WINAPI InterlockedOr16( short volatile *dest, short val )
 {
     return __sync_fetch_and_or( dest, val );
 }
+#endif  /* collides with InterlockedOr16 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedOr64' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE LONGLONG WINAPI InterlockedOr64( LONGLONG volatile *dest, LONGLONG val )
 {
     return __sync_fetch_and_or( dest, val );
 }
+#endif  /* collides with InterlockedOr64 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedXor' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE LONG WINAPI InterlockedXor( LONG volatile *dest, LONG val )
 {
     return __sync_fetch_and_xor( dest, val );
 }
+#endif  /* collides with InterlockedXor macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedXor8' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE char WINAPI InterlockedXor8( char volatile *dest, char val )
 {
     return __sync_fetch_and_xor( dest, val );
 }
+#endif  /* collides with InterlockedXor8 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedXor16' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE short WINAPI InterlockedXor16( short volatile *dest, short val )
 {
     return __sync_fetch_and_xor( dest, val );
 }
+#endif  /* collides with InterlockedXor16 macro; clang builtin used instead */
 
+#if 0  /* disabled: 'InterlockedXor64' is macro-renamed to a clang builtin by the intrinsic mapping above */
 static FORCEINLINE LONGLONG WINAPI InterlockedXor64( LONGLONG volatile *dest, LONGLONG val )
 {
     return __sync_fetch_and_xor( dest, val );
 }
+#endif  /* collides with InterlockedXor64 macro; clang builtin used instead */
 
 static FORCEINLINE void MemoryBarrier(void)
 {
@@ -7973,8 +8032,6 @@ static FORCEINLINE LONGLONG WINAPI InterlockedXorRelease64( LONGLONG volatile *d
 
 #endif  /* defined(__arm__) || defined(__aarch64__) */
 
-#endif
-
 #if defined(__x86_64__) || defined(__i386__)
 /* On x86, Support old GCC with either no or buggy (GCC BZ#81316) __atomic_* support */
 #define __WINE_ATOMIC_LOAD_ACQUIRE(ptr, ret) do { C_ASSERT(sizeof(*(ptr)) <= sizeof(void *)); *(ret) = *(ptr); __asm__ __volatile__( "" ::: "memory" ); } while (0)
@@ -8052,7 +8109,7 @@ static FORCEINLINE void WriteNoFence64( LONG64 volatile *dest, LONG64 value )
 #endif
 }
 
-#if 0
+#if 0  /* disabled: '__fastfail' is provided by clang's builtin; local definition conflicts */
 static FORCEINLINE DECLSPEC_NORETURN void __fastfail(unsigned int code)
 {
 #if defined(__x86_64__) || defined(__i386__)
@@ -8066,6 +8123,11 @@ static FORCEINLINE DECLSPEC_NORETURN void __fastfail(unsigned int code)
 #endif
 }
 #endif
+
+/* clang provides these as builtins (used via the mapping macros above);
+   declare prototypes since the GCC implementations above are disabled */
+unsigned char _BitScanForward(unsigned int*, unsigned int);
+unsigned char _BitScanReverse(unsigned int*, unsigned int);
 
 #endif  /* __GNUC__ */
 

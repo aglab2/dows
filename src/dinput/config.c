@@ -22,6 +22,8 @@
 #include "device_private.h"
 #include "resource.h"
 
+#include <wchar.h>
+
 typedef struct {
     int nobjects;
     IDirectInputDevice8W *lpdid;
