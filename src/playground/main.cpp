@@ -1,6 +1,13 @@
 #include <windows.h>
 #include <commctrl.h>
 
+#include "dows.h"
+
+extern "C"
+{
+#include "ddk/wdm.h"
+}
+
 #include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -74,6 +81,62 @@ extern "C" void dows_init(HMODULE hm);
 
 int main(int argc, const char* argv[]) {
     dows_init((HMODULE) &__ImageBase);
+
+    /* Load the Wine HID bus driver, with all the inf data baked in */
+    {
+        static const GUID GUID_CLASS_SYSTEM =
+            { 0x4d36e97d, 0xe325, 0x11ce, { 0x8b, 0xcf, 0x08, 0x00, 0x2b, 0xe1, 0x03, 0x18 } };
+
+        struct dows_driver_info winebus_inf = {
+            L"winebus",                 /* service_name */
+            L"Wine HID bus driver",     /* description */
+            L"Wine HID bus",            /* display_name */
+            L"%12%\\winebus.sys",       /* service_binary */
+            L"WinePlugPlay",            /* load_order_group */
+            1,                          /* service_type: SERVICE_KERNEL_DRIVER */
+            3,                          /* start_type: SERVICE_DEMAND_START */
+            1,                          /* error_control: SERVICE_ERROR_NORMAL */
+            0,                          /* tag */
+            &GUID_CLASS_SYSTEM,         /* class_guid */
+            L"root\\winebus",           /* hardware_id */
+        };
+
+        std::string driver_path = std::string(get_bindir(*argv)) + "/lib/libwinebus.so";
+        NTSTATUS status = dows_load_driver(driver_path.c_str(), &winebus_inf);
+        fprintf(stderr, "dows_load_driver(%s): 0x%08x\n", driver_path.c_str(), (unsigned) status);
+
+        /* verify the device-enumeration data was recorded under Enum\<hardware_id>:
+         * Service and ClassGUID are what the SetupDi and CM_Get APIs resolve from */
+        HKEY enum_key;
+        if (!RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"System\\CurrentControlSet\\Enum\\root\\winebus",
+                           0, KEY_READ, &enum_key))
+        {
+            wchar_t buf[128];
+            DWORD len;
+            DWORD type = 0;
+
+            if (!RegQueryValueExW(enum_key, L"Service", NULL, &type, (BYTE *)buf, &len))
+                fprintf(stderr, "  Enum Service:   %ls\n", buf);
+            len = sizeof(buf);
+            if (!RegQueryValueExW(enum_key, L"ClassGUID", NULL, &type, (BYTE *)buf, &len))
+                fprintf(stderr, "  Enum ClassGUID: %ls\n", buf);
+            RegCloseKey(enum_key);
+        }
+        else fprintf(stderr, "  failed to re-open Enum\\root\\winebus key\n");
+
+        /* prove DriverEntry ran by inspecting the instantiated DRIVER_OBJECT */
+        if (PDRIVER_OBJECT driver = dows_get_driver_object(L"winebus"))
+        {
+            fprintf(stderr, "  DRIVER_OBJECT %p: DriverName=%ls\n", driver, driver->DriverName.Buffer);
+            fprintf(stderr, "  IRP_MJ_PNP dispatch:          %p\n", driver->MajorFunction[IRP_MJ_PNP]);
+            fprintf(stderr, "  IRP_MJ_INTERNAL_DEVICE_CONTROL: %p\n", driver->MajorFunction[IRP_MJ_INTERNAL_DEVICE_CONTROL]);
+            fprintf(stderr, "  AddDevice:                    %p\n", driver->DriverExtension->AddDevice);
+            fprintf(stderr, "  DriverUnload:                 %p\n", driver->DriverUnload);
+        }
+        fflush(stderr);
+    }
+
+    _Exit(0);
 
     // Load this library deferred, things explode if you dont
     HMODULE comctl32 = LoadLibraryA("comctl32.dll");
