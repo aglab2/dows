@@ -58,7 +58,7 @@ LPVOID      WINAPI GlobalLock(HGLOBAL hMem)
 
 SIZE_T      WINAPI GlobalSize(HGLOBAL hMem)
 {
-    abort();
+    return malloc_usable_size(hMem);
 }
 
 HGLOBAL     WINAPI GlobalAlloc(UINT flag,SIZE_T dwBytes)
@@ -72,9 +72,21 @@ HGLOBAL     WINAPI GlobalAlloc(UINT flag,SIZE_T dwBytes)
     return (HGLOBAL) buf;
 }
 
-HGLOBAL     WINAPI GlobalReAlloc(HGLOBAL hMem, SIZE_T dwBytes, UINT flag)
+HGLOBAL     WINAPI GlobalReAlloc(HGLOBAL ptr, SIZE_T size, UINT flags)
 {
-    abort();
+    if (!(flags & GMEM_ZEROINIT))
+        return realloc(ptr, size);
+
+    const size_t usize = malloc_usable_size(ptr);
+    char* newptr = (char*) realloc(ptr, size);
+    if (newptr == ptr)
+        return ptr;
+
+    size_t newusize = malloc_usable_size(newptr);
+    if (newusize > usize)
+        memset(newptr + usize, 0, newusize - usize);
+
+    return newptr;
 }
 
 HANDLE      WINAPI OpenProcess(DWORD,BOOL,DWORD)
@@ -282,12 +294,17 @@ BOOL  WINAPI VerQueryValueW(LPCVOID,LPCWSTR,LPVOID*,PUINT)
 
 LPVOID WINAPI CoTaskMemAlloc(SIZE_T size)
 {
-    abort();
+    return malloc(size);
 }
 
 void WINAPI CoTaskMemFree(LPVOID ptr)
 {
-    abort();
+    return free(ptr);
+}
+
+LPVOID WINAPI CoTaskMemRealloc(LPVOID ptr, SIZE_T size)
+{
+    return realloc(ptr, size);
 }
 
 BOOL        WINAPI IsDebuggerPresent(void)
