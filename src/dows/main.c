@@ -1133,16 +1133,6 @@ BOOL WINAPI QueueUserWorkItem(LPTHREAD_START_ROUTINE,PVOID,ULONG)
     abort();
 }
 
-HANDLE WINAPI CreateMutexW(LPSECURITY_ATTRIBUTES lpMutexAttributes, BOOL bInitialOwner, LPCWSTR lpName)
-{
-    abort();
-}
-
-BOOL WINAPI ReleaseMutex(HANDLE hMutex)
-{
-    abort();
-}
-
 // ==================== IRPCS symbols ====================
 HRESULT WINAPI irpcss_get_class_object(REFCLSID rclsid, REFIID riid, LPVOID *ppv)
 {
@@ -1904,7 +1894,7 @@ NTSYSAPI NTSTATUS  WINAPI RtlUnicodeStringToAnsiString(PANSI_STRING,PCUNICODE_ST
     abort();
 }
 
-NTSYSAPI ULONG     WINAPI RtlGetFullPathName_U(PCWSTR,ULONG,PWSTR,PWSTR*)
+NTSYSAPI ULONG     WINAPI RtlGetFullPathName_U(LPCWSTR name, DWORD len, LPWSTR buffer, LPWSTR *lastpart)
 {
     abort();
 }

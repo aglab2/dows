@@ -60,7 +60,7 @@ CONFIGRET WINAPI CM_Get_Device_Interface_ListW(GUID *class_, DEVINSTID_W interfa
 CONFIGRET WINAPI CM_Get_Device_Interface_List_SizeW(ULONG *len, GUID *class_, DEVINSTID_W interface_id, ULONG flags)
 {
     printf("%s\n", __func__);
-    abort();
+    return -1;
 }
 
 }
