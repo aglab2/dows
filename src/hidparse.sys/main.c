@@ -796,7 +796,9 @@ void WINAPI HidP_FreeCollectionDescription( HIDP_DEVICE_DESC *device_desc )
     ExFreePool( device_desc->ReportIDs );
 }
 
+#if 0
 NTSTATUS WINAPI DriverEntry( DRIVER_OBJECT *driver, UNICODE_STRING *path )
 {
     return STATUS_SUCCESS;
 }
+#endif

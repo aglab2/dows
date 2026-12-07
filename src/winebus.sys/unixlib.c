@@ -112,7 +112,7 @@ static const struct device_desc mouse_device_desc =
     .serialnumber = {'0','0','0','0',0},
 };
 
-static NTSTATUS mouse_device_create(void *args)
+static NTSTATUS xmouse_device_create(void *args)
 {
     const USAGE_AND_PAGE device_usage = {.UsagePage = HID_USAGE_PAGE_GENERIC, .Usage = HID_USAGE_GENERIC_MOUSE};
     struct device_create_params *params = args;
@@ -207,7 +207,7 @@ static const struct device_desc keyboard_device_desc =
     .serialnumber = {'0','0','0','0',0},
 };
 
-static NTSTATUS keyboard_device_create(void *args)
+static NTSTATUS xkeyboard_device_create(void *args)
 {
     const USAGE_AND_PAGE device_usage = {.UsagePage = HID_USAGE_PAGE_GENERIC, .Usage = HID_USAGE_GENERIC_KEYBOARD};
     struct device_create_params *params = args;
@@ -252,7 +252,7 @@ static ULONG unix_device_incref(struct unix_device *iface)
     return InterlockedIncrement(&iface->ref);
 }
 
-static NTSTATUS unix_device_remove(void *args)
+static NTSTATUS xunix_device_remove(void *args)
 {
     struct device_remove_params *params = args;
     struct unix_device *iface = (struct unix_device *)(UINT_PTR)params->device;
@@ -261,7 +261,7 @@ static NTSTATUS unix_device_remove(void *args)
     return STATUS_SUCCESS;
 }
 
-static NTSTATUS unix_device_start(void *args)
+static NTSTATUS xunix_device_start(void *args)
 {
     struct device_start_params *params = args;
     struct unix_device *iface = (struct unix_device *)(UINT_PTR)params->device;
@@ -275,7 +275,7 @@ static NTSTATUS unix_device_get_report_descriptor(void *args)
     return iface->vtbl->get_report_descriptor(iface, params->buffer, params->length, params->out_length);
 }
 
-static NTSTATUS unix_device_set_output_report(void *args)
+static NTSTATUS xunix_device_set_output_report(void *args)
 {
     struct device_report_params *params = args;
     struct unix_device *iface = (struct unix_device *)(UINT_PTR)params->device;
@@ -283,7 +283,7 @@ static NTSTATUS unix_device_set_output_report(void *args)
     return STATUS_SUCCESS;
 }
 
-static NTSTATUS unix_device_get_feature_report(void *args)
+static NTSTATUS xunix_device_get_feature_report(void *args)
 {
     struct device_report_params *params = args;
     struct unix_device *iface = (struct unix_device *)(UINT_PTR)params->device;
@@ -291,7 +291,7 @@ static NTSTATUS unix_device_get_feature_report(void *args)
     return STATUS_SUCCESS;
 }
 
-static NTSTATUS unix_device_set_feature_report(void *args)
+static NTSTATUS xunix_device_set_feature_report(void *args)
 {
     struct device_report_params *params = args;
     struct unix_device *iface = (struct unix_device *)(UINT_PTR)params->device;
@@ -299,8 +299,9 @@ static NTSTATUS unix_device_set_feature_report(void *args)
     return STATUS_SUCCESS;
 }
 
-#if 0
-const unixlib_entry_t __wine_unix_call_funcs[] =
+typedef NTSTATUS (*unixlib_entry_t)(void *);
+
+static const unixlib_entry_t __wine_unix_call_funcs[] =
 {
     sdl_bus_init,
     sdl_bus_wait,
@@ -311,18 +312,17 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
     iohid_bus_init,
     iohid_bus_wait,
     iohid_bus_stop,
-    mouse_device_create,
-    keyboard_device_create,
-    unix_device_remove,
-    unix_device_start,
+    xmouse_device_create,
+    xkeyboard_device_create,
+    xunix_device_remove,
+    xunix_device_start,
     unix_device_get_report_descriptor,
-    unix_device_set_output_report,
-    unix_device_get_feature_report,
-    unix_device_set_feature_report,
+    xunix_device_set_output_report,
+    xunix_device_get_feature_report,
+    xunix_device_set_feature_report,
 };
 
 C_ASSERT(ARRAYSIZE(__wine_unix_call_funcs) == unix_funcs_count);
-#endif
 
 void bus_event_cleanup(struct bus_event *event)
 {

@@ -38,7 +38,7 @@
 #include "wine/list.h"
 #include "wine/unixlib.h"
 
-#include "unixlib.h"
+#include "unixlib.c"
 
 #include "initguid.h"
 DEFINE_GUID(GUID_NULL,0,0,0,0,0,0,0,0,0,0,0);
@@ -111,7 +111,11 @@ static struct list device_list = LIST_INIT(device_list);
 
 static NTSTATUS winebus_call(unsigned int code, void *args)
 {
+#if 0
     return WINE_UNIX_CALL(code, args);
+#else
+    __wine_unix_call_funcs[code](args);
+#endif
 }
 
 static void unix_device_remove(DEVICE_OBJECT *device)
@@ -1695,7 +1699,7 @@ NTSTATUS WINAPI DriverEntry( DRIVER_OBJECT *driver, UNICODE_STRING *path )
 
     TRACE( "(%p, %s)\n", driver, debugstr_w(path->Buffer) );
 
-    if ((ret = __wine_init_unix_call())) return ret;
+    // if ((ret = __wine_init_unix_call())) return ret;
 
     attr.Length = sizeof(attr);
     attr.ObjectName = path;

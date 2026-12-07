@@ -2010,3 +2010,8 @@ WINBASEAPI BOOL        WINAPI SetThreadPriority(HANDLE,INT)
 {
     return TRUE;
 }
+
+NTSYSAPI NTSTATUS  WINAPI RtlFindCharInUnicodeString(int,const UNICODE_STRING*,const UNICODE_STRING*,USHORT*)
+{
+    abort();
+}

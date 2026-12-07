@@ -22,7 +22,7 @@ set(COMMON_SOURCES
     bus_udev.c
     hid.c
     main.c
-    unixlib.c
+    #unixlib.c
 )
 
 add_custom_command(

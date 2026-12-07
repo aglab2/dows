@@ -2,10 +2,10 @@ cmake_minimum_required(VERSION 3.24)
 project(ntoskrnl LANGUAGES C)
 
 set(COMMON_SOURCES
-    instr.c
-    ntoskrnl.c
+    #instr.c
+    #ntoskrnl.c
     pnp.c
-    sync.c
+    #sync.c
     ${CMAKE_SOURCE_DIR}/idl/wine/plugplay_c.c
 )
 
