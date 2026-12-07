@@ -7,7 +7,7 @@ set(COMMON_SOURCES
     critical_section.c
     directory.c
     strings.c
-    tls.c
+    tls.cpp
     alloc.c
     rsrc.cpp
     user.c

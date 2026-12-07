@@ -457,7 +457,6 @@ static struct context *update_context( TEB *teb, HGLRC client_context, struct co
 
 static struct context *get_updated_context( TEB *teb, HGLRC client_context )
 {
-    abort();
     struct context *context = context_from_client_context( client_context );
     return client_context ? update_context( teb, client_context, context ) : NULL;
 }

@@ -740,7 +740,7 @@ BOOL WINAPI I_ScUnregisterDeviceNotification(HANDLE hRecipient, HANDLE hRegistra
 
 BOOL WINAPI WDML_NotifyThreadDetach(void)
 {
-    abort();
+    return TRUE;
 }
 
 // ==================== Wine internal ====================

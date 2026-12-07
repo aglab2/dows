@@ -1255,5 +1255,5 @@ void manage_desktop( WCHAR *arg, wakeup_fn wakeu, void* ctx )
 
     if (pShellDDEInit) pShellDDEInit( FALSE );
 
-    ExitProcess( 0 );
+    // ExitProcess( 0 );
 }

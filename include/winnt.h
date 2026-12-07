@@ -2579,7 +2579,14 @@ struct _TEB;
 
 #ifdef WINE_UNIX_LIB
 # ifdef __GNUC__
-NTSYSAPI struct _TEB * WINAPI NtCurrentTeb(void) __attribute__((pure));
+#define __ptr_to_addr_space(__addr_space_nbr, __type, __offset)              \
+    ((volatile __type __attribute__((__address_space__(__addr_space_nbr)))*) \
+    (__offset))
+
+static FORCEINLINE struct _TEB * WINAPI NtCurrentTeb(void)
+{
+    return (struct _TEB *) *__ptr_to_addr_space(256, struct _TEB *, (unsigned long long)0);
+}
 # else
 NTSYSAPI struct _TEB * WINAPI NtCurrentTeb(void);
 # endif

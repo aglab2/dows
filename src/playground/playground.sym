@@ -1,0 +1,6 @@
+WINE_1.0 {
+  global:
+    playground;
+  local:
+    *;
+};

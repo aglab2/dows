@@ -1,4 +1,5 @@
-add_executable(playground
+add_library(playground SHARED
+    ../_dll/_lin.c
     playground.cpp
     SdcardFsUI.cpp
     Common/StrKit.cpp
@@ -8,6 +9,10 @@ add_executable(playground
     ffunicode.cpp
     ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/playground.res
 )
+
+add_executable(run main.cpp)
+
+set_target_properties(playground PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 
 add_custom_command(
     OUTPUT ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/playground.res
@@ -24,22 +29,25 @@ add_custom_command(
 add_custom_target(playground_res ALL DEPENDS ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/playground.res)
 add_dependencies(playground_res wrc)
 target_compile_definitions(playground PRIVATE UNICODE _UNICODE)
-target_link_libraries(playground PRIVATE dows)
-target_link_libraries(playground PRIVATE user32)
-target_link_libraries(playground PRIVATE win32u)
-target_link_libraries(playground PRIVATE gdi32)
-target_link_libraries(playground PRIVATE imm32)
+target_link_libraries(run PRIVATE dows)
+target_link_libraries(run PRIVATE user32)
+target_link_libraries(run PRIVATE win32u)
+target_link_libraries(run PRIVATE gdi32)
+target_link_libraries(run PRIVATE imm32)
+target_link_libraries(run PRIVATE atlthunk)
+target_link_libraries(run PRIVATE idl)
+target_link_libraries(run PRIVATE ole32)
+target_link_libraries(run PRIVATE oleaut32)
+target_link_libraries(run PRIVATE combase)
+target_link_libraries(run PRIVATE coml2)
+target_link_libraries(run PRIVATE comctl32)
+target_link_libraries(run PRIVATE dinput)
+target_link_libraries(run PRIVATE xinput)
+target_link_libraries(run PRIVATE opengl32)
+
 target_link_libraries(playground PRIVATE atl)
-target_link_libraries(playground PRIVATE atlthunk)
-target_link_libraries(playground PRIVATE idl)
-target_link_libraries(playground PRIVATE ole32)
-target_link_libraries(playground PRIVATE oleaut32)
-target_link_libraries(playground PRIVATE combase)
-target_link_libraries(playground PRIVATE coml2)
-target_link_libraries(playground PRIVATE comctl32)
-target_link_libraries(playground PRIVATE dinput)
-target_link_libraries(playground PRIVATE xinput)
-target_link_libraries(playground PRIVATE opengl32)
+
+target_link_options(playground PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/playground.sym")
 
 target_include_directories(playground PRIVATE ${CMAKE_SOURCE_DIR}/include/atl)
 

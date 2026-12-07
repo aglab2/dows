@@ -85,7 +85,10 @@ static const Resources* get_module_resources(HMODULE hm)
     }
 
     auto it = g_dlls.find(hm);
-    return it != g_dlls.end() ? &it->second->rsrc : nullptr;
+    if (it == g_dlls.end())
+        return nullptr;
+
+    return &it->second->rsrc;
 }
 
 /* Extract DLL name from path: "C:\\Windows\\system32\\kernel32.dll" -> "kernel32"
@@ -209,8 +212,11 @@ static std::string get_exe_path() {
     return buf;
 }
 
+extern void dows_thread_init();
 void dows_init(HMODULE hm)
 {
+    dows_thread_init();
+
     dows_dirs_init();
     install_fonts();
     dows_server_init();
@@ -243,6 +249,7 @@ void dows_init(HMODULE hm)
 
     std::promise<void> promise;
     g_explorer_thread = std::thread([&]() {
+        dows_thread_init();
         manage_desktop( L"", [](void* ctx){
             reinterpret_cast<std::promise<void>*>(ctx)->set_value();
         }, &promise );
@@ -863,4 +870,14 @@ DWORD       WINAPI GetModuleFileNameA(HMODULE hm, LPSTR str, DWORD sz)
     return szx;
 }
 
+}
+
+void dows_foreach_dll(int what)
+{
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
+    for (const auto& [path, dll] : g_dlls_path)
+    {
+        if (dll->dllMain)
+            dll->dllMain((HINSTANCE) dll->id, what, NULL);
+    }
 }

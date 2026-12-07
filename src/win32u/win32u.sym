@@ -495,6 +495,10 @@ WINE_1.0 {
     window_surface_add_ref;
     window_surface_release;
     window_surface_set_shape;
+    opengl_drawable_create;
+    opengl_drawable_add_ref;
+    opengl_drawable_release;
+    set_window_opengl_drawable;
   local:
     *;
 };

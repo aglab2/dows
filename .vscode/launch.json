@@ -5,10 +5,10 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "gdb: playground",
+            "name": "gdb: run",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/buildx/playground",
+            "program": "${workspaceFolder}/buildx/run",
             "args": [],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",

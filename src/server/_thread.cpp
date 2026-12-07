@@ -30,7 +30,6 @@ struct Thread
 public:
     Thread() : inner(nullptr) {}
     Thread(struct process* process);
-    ~Thread();
 
     Thread& operator=(const Thread&) = delete;
     Thread(const Thread&) = delete;
@@ -62,13 +61,6 @@ void Thread::init(struct thread* thr)
     inner = thr;
 }
 
-Thread::~Thread()
-{
-    // this will HUP the other end of the pipe causing inner thread to be automatically destroyed
-    close(*dows_server_get_wait_fds());
-    close(dows_server_get_wait_fds()[2]);
-}
-
 extern "C" void server_init_thread();
 
 static thread_local Thread g_thread;
@@ -98,8 +90,10 @@ struct thread* dows_server_get_thread()
     return thr;
 }
 
+extern "C" void dows_thread_init();
 extern "C" void dows_server_donate_thread(DWORD tid, int pipe)
 {
+    dows_thread_init();
     dows_server_get_wait_fds()[2] = pipe;
 
     dows_server_lock();

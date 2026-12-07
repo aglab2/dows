@@ -14,7 +14,10 @@
 
 #include "wine/debug.h"
 
-WINE_DEFAULT_DEBUG_CHANNEL(opengl);
+// WINE_DEFAULT_DEBUG_CHANNEL(opengl);
+
+#undef UNIX_CALL
+#define UNIX_CALL(fn, ctx) __wine_unix_call_funcs[unix_##fn](ctx)
 
 BOOL WINAPI wglCopyContext( HGLRC hglrcSrc, HGLRC hglrcDst, UINT mask )
 {

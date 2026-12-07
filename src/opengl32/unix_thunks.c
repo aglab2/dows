@@ -17,8 +17,6 @@
 
 #include "wine/debug.h"
 
-#if 0
-
 WINE_DEFAULT_DEBUG_CHANNEL(opengl);
 
 static GLboolean const_false;
@@ -30556,7 +30554,9 @@ static NTSTATUS ext_wglSwapIntervalEXT( void *args )
     return STATUS_SUCCESS;
 }
 
-const unixlib_entry_t __wine_unix_call_funcs[] =
+typedef NTSTATUS (*unixlib_entry_t)(void *);
+
+static const unixlib_entry_t __wine_unix_call_funcs[] =
 {
     process_attach,
     thread_attach,
@@ -33663,7 +33663,7 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
 
 C_ASSERT(ARRAYSIZE(__wine_unix_call_funcs) == funcs_count);
 
-#ifdef _WIN64
+#if 0
 
 extern NTSTATUS wow64_thread_attach( void *args );
 extern NTSTATUS wow64_process_detach( void *args );
@@ -90056,7 +90056,6 @@ const unixlib_entry_t __wine_unix_call_wow64_funcs[] =
 
 C_ASSERT(ARRAYSIZE(__wine_unix_call_wow64_funcs) == funcs_count);
 
-#endif
 #endif
 
 static BOOL null_wglCopyContext( HGLRC hglrcSrc, HGLRC hglrcDst, UINT mask )
