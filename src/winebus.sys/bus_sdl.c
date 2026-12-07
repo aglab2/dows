@@ -70,61 +70,59 @@ static struct list device_list = LIST_INIT(device_list);
 #define MAKE_FUNCPTR(f) static typeof(f) * p##f = NULL
 MAKE_FUNCPTR(SDL_GetError);
 MAKE_FUNCPTR(SDL_Init);
-MAKE_FUNCPTR(SDL_JoystickClose);
-MAKE_FUNCPTR(SDL_JoystickEventState);
-MAKE_FUNCPTR(SDL_JoystickGetGUID);
-MAKE_FUNCPTR(SDL_JoystickGetGUIDString);
-MAKE_FUNCPTR(SDL_JoystickInstanceID);
-MAKE_FUNCPTR(SDL_JoystickName);
-MAKE_FUNCPTR(SDL_JoystickNumAxes);
-MAKE_FUNCPTR(SDL_JoystickOpen);
+MAKE_FUNCPTR(SDL_CloseJoystick);
+MAKE_FUNCPTR(SDL_SetJoystickEventsEnabled);
+MAKE_FUNCPTR(SDL_GetJoystickID);
+MAKE_FUNCPTR(SDL_GetJoystickName);
+MAKE_FUNCPTR(SDL_GetNumJoystickAxes);
+MAKE_FUNCPTR(SDL_OpenJoystick);
 MAKE_FUNCPTR(SDL_WaitEventTimeout);
-MAKE_FUNCPTR(SDL_JoystickNumButtons);
-MAKE_FUNCPTR(SDL_JoystickNumBalls);
-MAKE_FUNCPTR(SDL_JoystickNumHats);
-MAKE_FUNCPTR(SDL_JoystickGetAxis);
-MAKE_FUNCPTR(SDL_JoystickGetHat);
-MAKE_FUNCPTR(SDL_IsGameController);
-MAKE_FUNCPTR(SDL_GameControllerClose);
-MAKE_FUNCPTR(SDL_GameControllerGetAxis);
-MAKE_FUNCPTR(SDL_GameControllerGetButton);
-MAKE_FUNCPTR(SDL_GameControllerName);
-MAKE_FUNCPTR(SDL_GameControllerOpen);
-MAKE_FUNCPTR(SDL_GameControllerEventState);
-MAKE_FUNCPTR(SDL_HapticClose);
-MAKE_FUNCPTR(SDL_HapticDestroyEffect);
-MAKE_FUNCPTR(SDL_HapticGetEffectStatus);
-MAKE_FUNCPTR(SDL_HapticNewEffect);
-MAKE_FUNCPTR(SDL_HapticNumAxes);
-MAKE_FUNCPTR(SDL_HapticOpenFromJoystick);
-MAKE_FUNCPTR(SDL_HapticPause);
-MAKE_FUNCPTR(SDL_HapticQuery);
-MAKE_FUNCPTR(SDL_HapticRumbleInit);
-MAKE_FUNCPTR(SDL_HapticRumblePlay);
-MAKE_FUNCPTR(SDL_HapticRumbleStop);
+MAKE_FUNCPTR(SDL_GetNumJoystickButtons);
+MAKE_FUNCPTR(SDL_GetNumJoystickBalls);
+MAKE_FUNCPTR(SDL_GetNumJoystickHats);
+MAKE_FUNCPTR(SDL_GetJoystickAxis);
+MAKE_FUNCPTR(SDL_GetJoystickHat);
+MAKE_FUNCPTR(SDL_IsGamepad);
+MAKE_FUNCPTR(SDL_CloseGamepad);
+MAKE_FUNCPTR(SDL_GetGamepadAxis);
+MAKE_FUNCPTR(SDL_GetGamepadButton);
+MAKE_FUNCPTR(SDL_GetGamepadName);
+MAKE_FUNCPTR(SDL_OpenGamepad);
+MAKE_FUNCPTR(SDL_SetGamepadEventsEnabled);
+MAKE_FUNCPTR(SDL_CloseHaptic);
+MAKE_FUNCPTR(SDL_DestroyHapticEffect);
+MAKE_FUNCPTR(SDL_GetHapticEffectStatus);
+MAKE_FUNCPTR(SDL_CreateHapticEffect);
+MAKE_FUNCPTR(SDL_GetNumHapticAxes);
+MAKE_FUNCPTR(SDL_OpenHapticFromJoystick);
+MAKE_FUNCPTR(SDL_PauseHaptic);
+MAKE_FUNCPTR(SDL_GetHapticFeatures);
+MAKE_FUNCPTR(SDL_InitHapticRumble);
+MAKE_FUNCPTR(SDL_PlayHapticRumble);
+MAKE_FUNCPTR(SDL_StopHapticRumble);
 MAKE_FUNCPTR(SDL_HapticRumbleSupported);
-MAKE_FUNCPTR(SDL_HapticRunEffect);
-MAKE_FUNCPTR(SDL_HapticSetGain);
-MAKE_FUNCPTR(SDL_HapticSetAutocenter);
-MAKE_FUNCPTR(SDL_HapticStopAll);
-MAKE_FUNCPTR(SDL_HapticStopEffect);
-MAKE_FUNCPTR(SDL_HapticUnpause);
-MAKE_FUNCPTR(SDL_HapticUpdateEffect);
-MAKE_FUNCPTR(SDL_JoystickIsHaptic);
-MAKE_FUNCPTR(SDL_GameControllerAddMapping);
+MAKE_FUNCPTR(SDL_RunHapticEffect);
+MAKE_FUNCPTR(SDL_SetHapticGain);
+MAKE_FUNCPTR(SDL_SetHapticAutocenter);
+MAKE_FUNCPTR(SDL_StopHapticEffects);
+MAKE_FUNCPTR(SDL_StopHapticEffect);
+MAKE_FUNCPTR(SDL_ResumeHaptic);
+MAKE_FUNCPTR(SDL_UpdateHapticEffect);
+MAKE_FUNCPTR(SDL_IsJoystickHaptic);
+MAKE_FUNCPTR(SDL_AddGamepadMapping);
 MAKE_FUNCPTR(SDL_RegisterEvents);
 MAKE_FUNCPTR(SDL_PushEvent);
 MAKE_FUNCPTR(SDL_GetTicks);
-static int (*pSDL_JoystickRumble)(SDL_Joystick *joystick, Uint16 low_frequency_rumble, Uint16 high_frequency_rumble, Uint32 duration_ms);
-static int (*pSDL_JoystickRumbleTriggers)(SDL_Joystick *joystick, Uint16 left_rumble, Uint16 right_rumble, Uint32 duration_ms);
-static Uint16 (*pSDL_JoystickGetProduct)(SDL_Joystick * joystick);
-static Uint16 (*pSDL_JoystickGetProductVersion)(SDL_Joystick * joystick);
-static Uint16 (*pSDL_JoystickGetVendor)(SDL_Joystick * joystick);
-static SDL_JoystickType (*pSDL_JoystickGetType)(SDL_Joystick * joystick);
-static const char *(*pSDL_JoystickGetSerial)(SDL_Joystick * joystick);
+static int (*pSDL_RumbleJoystick)(SDL_Joystick *joystick, Uint16 low_frequency_rumble, Uint16 high_frequency_rumble, Uint32 duration_ms);
+static int (*pSDL_RumbleJoystickTriggers)(SDL_Joystick *joystick, Uint16 left_rumble, Uint16 right_rumble, Uint32 duration_ms);
+static Uint16 (*pSDL_GetJoystickProduct)(SDL_Joystick * joystick);
+static Uint16 (*pSDL_GetJoystickProductVersion)(SDL_Joystick * joystick);
+static Uint16 (*pSDL_GetJoystickVendor)(SDL_Joystick * joystick);
+static SDL_JoystickType (*pSDL_GetJoystickType)(SDL_Joystick * joystick);
+static const char *(*pSDL_GetJoystickSerial)(SDL_Joystick * joystick);
 
 /* internal bits for extended rumble support, SDL_Haptic types are 16-bits */
-#define WINE_SDL_JOYSTICK_RUMBLE  0x40000000 /* using SDL_JoystickRumble API */
+#define WINE_SDL_JOYSTICK_RUMBLE  0x40000000 /* using SDL_RumbleJoystick API */
 #define WINE_SDL_HAPTIC_RUMBLE    0x80000000 /* using SDL_HapticRumble API */
 
 #define EFFECT_SUPPORT_HAPTICS  (SDL_HAPTIC_LEFTRIGHT|WINE_SDL_HAPTIC_RUMBLE|WINE_SDL_JOYSTICK_RUMBLE)
@@ -137,7 +135,7 @@ struct sdl_device
     struct unix_device unix_device;
 
     SDL_Joystick *sdl_joystick;
-    SDL_GameController *sdl_controller;
+    SDL_Gamepad *sdl_controller;
     SDL_JoystickID id;
     BOOL started;
 
@@ -203,19 +201,19 @@ static BOOL descriptor_add_haptic(struct sdl_device *impl, BOOL force)
     USHORT i, count = 0;
     USAGE usages[16];
 
-    if (impl->axis_offset > 0 || !pSDL_JoystickIsHaptic(impl->sdl_joystick) ||
-        !(impl->sdl_haptic = pSDL_HapticOpenFromJoystick(impl->sdl_joystick)))
+    if (impl->axis_offset > 0 || !pSDL_IsJoystickHaptic(impl->sdl_joystick) ||
+        !(impl->sdl_haptic = pSDL_OpenHapticFromJoystick(impl->sdl_joystick)))
         impl->effect_support = 0;
     else
     {
-        impl->effect_support = pSDL_HapticQuery(impl->sdl_haptic);
+        impl->effect_support = pSDL_GetHapticFeatures(impl->sdl_haptic);
         if (!(impl->effect_support & EFFECT_SUPPORT_HAPTICS) &&
             pSDL_HapticRumbleSupported(impl->sdl_haptic) &&
-            pSDL_HapticRumbleInit(impl->sdl_haptic) == 0)
+            pSDL_InitHapticRumble(impl->sdl_haptic))
             impl->effect_support |= WINE_SDL_HAPTIC_RUMBLE;
     }
 
-    if (impl->axis_offset == 0 && pSDL_JoystickRumble && !pSDL_JoystickRumble(impl->sdl_joystick, 0, 0, 0))
+    if (impl->axis_offset == 0 && pSDL_RumbleJoystick && pSDL_RumbleJoystick(impl->sdl_joystick, 0, 0, 0))
         impl->effect_support |= WINE_SDL_JOYSTICK_RUMBLE;
 
     if (impl->effect_support & EFFECT_SUPPORT_HAPTICS)
@@ -240,13 +238,14 @@ static BOOL descriptor_add_haptic(struct sdl_device *impl, BOOL force)
         if (force || (impl->effect_support & SDL_HAPTIC_CONSTANT)) usages[count++] = PID_USAGE_ET_CONSTANT_FORCE;
         if (force || (impl->effect_support & SDL_HAPTIC_RAMP)) usages[count++] = PID_USAGE_ET_RAMP;
 
-        if ((axes_count = pSDL_HapticNumAxes(impl->sdl_haptic)) < 0) axes_count = 2;
+        if ((axes_count = pSDL_GetNumHapticAxes(impl->sdl_haptic)) < 0) axes_count = 2;
         if (!hid_device_add_physical(&impl->unix_device, usages, count, axes_count))
             return FALSE;
     }
 
-    impl->haptic_effect_id = -1;
-    for (i = 0; i < ARRAY_SIZE(impl->effect_ids); ++i) impl->effect_ids[i] = -1;
+    /* SDL3 haptic effect IDs are positive; 0 means invalid/failed */
+    impl->haptic_effect_id = 0;
+    for (i = 0; i < ARRAY_SIZE(impl->effect_ids); ++i) impl->effect_ids[i] = 0;
     return TRUE;
 }
 
@@ -303,7 +302,7 @@ static NTSTATUS build_joystick_report_descriptor(struct unix_device *iface, cons
     const USAGE_AND_PAGE *absolute_usages = NULL;
     size_t absolute_usages_count = get_absolute_usages(desc, &absolute_usages);
 
-    axis_count = pSDL_JoystickNumAxes(impl->sdl_joystick);
+    axis_count = pSDL_GetNumJoystickAxes(impl->sdl_joystick);
     if (options->split_controllers) axis_count = min(6, axis_count - impl->axis_offset);
     if (axis_count > absolute_usages_count)
     {
@@ -311,7 +310,7 @@ static NTSTATUS build_joystick_report_descriptor(struct unix_device *iface, cons
         axis_count = absolute_usages_count;
     }
 
-    ball_count = pSDL_JoystickNumBalls(impl->sdl_joystick);
+    ball_count = pSDL_GetNumJoystickBalls(impl->sdl_joystick);
     if (ball_count > ARRAY_SIZE(relative_axis_usages) / 2)
     {
         FIXME("More than %zu relative axes found, ignoring.\n", ARRAY_SIZE(relative_axis_usages));
@@ -320,8 +319,8 @@ static NTSTATUS build_joystick_report_descriptor(struct unix_device *iface, cons
 
     if (impl->axis_offset == 0)
     {
-        hat_count = pSDL_JoystickNumHats(impl->sdl_joystick);
-        button_count = pSDL_JoystickNumButtons(impl->sdl_joystick);
+        hat_count = pSDL_GetNumJoystickHats(impl->sdl_joystick);
+        button_count = pSDL_GetNumJoystickButtons(impl->sdl_joystick);
     }
     else
     {
@@ -329,8 +328,8 @@ static NTSTATUS build_joystick_report_descriptor(struct unix_device *iface, cons
         button_count = 0;
     }
 
-    if (!pSDL_JoystickGetType) physical_usage = device_usage;
-    else switch (pSDL_JoystickGetType(impl->sdl_joystick))
+    if (!pSDL_GetJoystickType) physical_usage = device_usage;
+    else switch (pSDL_GetJoystickType(impl->sdl_joystick))
     {
     case SDL_JOYSTICK_TYPE_ARCADE_PAD:
     case SDL_JOYSTICK_TYPE_ARCADE_STICK:
@@ -341,7 +340,7 @@ static NTSTATUS build_joystick_report_descriptor(struct unix_device *iface, cons
         physical_usage.UsagePage = HID_USAGE_PAGE_GENERIC;
         physical_usage.Usage = HID_USAGE_GENERIC_JOYSTICK;
         break;
-    case SDL_JOYSTICK_TYPE_GAMECONTROLLER:
+    case SDL_JOYSTICK_TYPE_GAMEPAD:
         physical_usage.UsagePage = HID_USAGE_PAGE_GENERIC;
         physical_usage.Usage = HID_USAGE_GENERIC_GAMEPAD;
         break;
@@ -353,6 +352,9 @@ static NTSTATUS build_joystick_report_descriptor(struct unix_device *iface, cons
     case SDL_JOYSTICK_TYPE_THROTTLE:
         physical_usage.UsagePage = HID_USAGE_PAGE_SIMULATION;
         physical_usage.Usage = HID_USAGE_SIMULATION_FLIGHT_SIMULATION_DEVICE;
+        break;
+    default:
+        physical_usage = device_usage;
         break;
     }
 
@@ -393,9 +395,9 @@ static NTSTATUS build_joystick_report_descriptor(struct unix_device *iface, cons
 
     /* Initialize axis in the report */
     for (i = 0; i < axis_count; i++)
-        hid_device_set_abs_axis(iface, i, pSDL_JoystickGetAxis(impl->sdl_joystick, i));
+        hid_device_set_abs_axis(iface, i, pSDL_GetJoystickAxis(impl->sdl_joystick, i));
     for (i = 0; i < hat_count; i++)
-        set_hat_value(iface, i, pSDL_JoystickGetHat(impl->sdl_joystick, i));
+        set_hat_value(iface, i, pSDL_GetJoystickHat(impl->sdl_joystick, i));
 
     return STATUS_SUCCESS;
 }
@@ -406,28 +408,28 @@ static NTSTATUS build_controller_report_descriptor(struct unix_device *iface)
     struct sdl_device *impl = impl_from_unix_device(iface);
     BOOL state;
 
-    C_ASSERT(SDL_CONTROLLER_AXIS_MAX == 6);
+    C_ASSERT(SDL_GAMEPAD_AXIS_COUNT == 6);
 
     if (!hid_device_begin_report_descriptor(iface, &device_usage)) return STATUS_NO_MEMORY;
     if (!hid_device_add_gamepad(iface)) return STATUS_NO_MEMORY;
     if (!descriptor_add_haptic(impl, FALSE)) return STATUS_NO_MEMORY;
     if (!hid_device_end_report_descriptor(iface)) return STATUS_NO_MEMORY;
 
-    for (int i = SDL_CONTROLLER_AXIS_LEFTX; i < SDL_CONTROLLER_AXIS_MAX; i++)
+    for (int i = SDL_GAMEPAD_AXIS_LEFTX; i < SDL_GAMEPAD_AXIS_COUNT; i++)
     {
-        int value = pSDL_GameControllerGetAxis(impl->sdl_controller, i);
-        if (i == SDL_CONTROLLER_AXIS_LEFTY || i == SDL_CONTROLLER_AXIS_RIGHTY)
+        int value = pSDL_GetGamepadAxis(impl->sdl_controller, i);
+        if (i == SDL_GAMEPAD_AXIS_LEFTY || i == SDL_GAMEPAD_AXIS_RIGHTY)
             value = -value - 1; /* match XUSB / GIP protocol */
         hid_device_set_abs_axis(iface, i, value);
     }
 
-    state = pSDL_GameControllerGetButton(impl->sdl_controller, SDL_CONTROLLER_BUTTON_DPAD_UP);
+    state = pSDL_GetGamepadButton(impl->sdl_controller, SDL_GAMEPAD_BUTTON_DPAD_UP);
     hid_device_move_hatswitch(iface, 0, 0, state ? -1 : +1);
-    state = pSDL_GameControllerGetButton(impl->sdl_controller, SDL_CONTROLLER_BUTTON_DPAD_DOWN);
+    state = pSDL_GetGamepadButton(impl->sdl_controller, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
     hid_device_move_hatswitch(iface, 0, 0, state ? +1 : -1);
-    state = pSDL_GameControllerGetButton(impl->sdl_controller, SDL_CONTROLLER_BUTTON_DPAD_LEFT);
+    state = pSDL_GetGamepadButton(impl->sdl_controller, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
     hid_device_move_hatswitch(iface, 0, state ? -1 : +1, 0);
-    state = pSDL_GameControllerGetButton(impl->sdl_controller, SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
+    state = pSDL_GetGamepadButton(impl->sdl_controller, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
     hid_device_move_hatswitch(iface, 0, state ? +1 : -1, 0);
 
     return STATUS_SUCCESS;
@@ -452,9 +454,9 @@ static void sdl_device_stop(struct unix_device *iface)
 {
     struct sdl_device *impl = impl_from_unix_device(iface);
 
-    pSDL_JoystickClose(impl->sdl_joystick);
-    if (impl->sdl_controller) pSDL_GameControllerClose(impl->sdl_controller);
-    if (impl->sdl_haptic) pSDL_HapticClose(impl->sdl_haptic);
+    pSDL_CloseJoystick(impl->sdl_joystick);
+    if (impl->sdl_controller) pSDL_CloseGamepad(impl->sdl_controller);
+    if (impl->sdl_haptic) pSDL_CloseHaptic(impl->sdl_haptic);
 
     pthread_mutex_lock(&sdl_cs);
     impl->started = FALSE;
@@ -475,9 +477,9 @@ static NTSTATUS sdl_device_haptics_start(struct unix_device *iface, UINT duratio
 
     if (impl->effect_support & WINE_SDL_JOYSTICK_RUMBLE)
     {
-        pSDL_JoystickRumble(impl->sdl_joystick, rumble_intensity, buzz_intensity, duration_ms);
-        if (pSDL_JoystickRumbleTriggers)
-            pSDL_JoystickRumbleTriggers(impl->sdl_joystick, left_intensity, right_intensity, duration_ms);
+        pSDL_RumbleJoystick(impl->sdl_joystick, rumble_intensity, buzz_intensity, duration_ms);
+        if (pSDL_RumbleJoystickTriggers)
+            pSDL_RumbleJoystickTriggers(impl->sdl_joystick, left_intensity, right_intensity, duration_ms);
     }
     else if (impl->effect_support & SDL_HAPTIC_LEFTRIGHT)
     {
@@ -489,16 +491,16 @@ static NTSTATUS sdl_device_haptics_start(struct unix_device *iface, UINT duratio
         effect.leftright.large_magnitude = rumble_intensity;
         effect.leftright.small_magnitude = buzz_intensity;
 
-        if (impl->haptic_effect_id >= 0)
-            pSDL_HapticDestroyEffect(impl->sdl_haptic, impl->haptic_effect_id);
-        impl->haptic_effect_id = pSDL_HapticNewEffect(impl->sdl_haptic, &effect);
-        if (impl->haptic_effect_id >= 0)
-            pSDL_HapticRunEffect(impl->sdl_haptic, impl->haptic_effect_id, 1);
+        if (impl->haptic_effect_id != 0)
+            pSDL_DestroyHapticEffect(impl->sdl_haptic, impl->haptic_effect_id);
+        impl->haptic_effect_id = pSDL_CreateHapticEffect(impl->sdl_haptic, &effect);
+        if (impl->haptic_effect_id != 0)
+            pSDL_RunHapticEffect(impl->sdl_haptic, impl->haptic_effect_id, 1);
     }
     else if (impl->effect_support & WINE_SDL_HAPTIC_RUMBLE)
     {
         float magnitude = (rumble_intensity + buzz_intensity) / 2.0 / 32767.0;
-        pSDL_HapticRumblePlay(impl->sdl_haptic, magnitude, duration_ms);
+        pSDL_PlayHapticRumble(impl->sdl_haptic, magnitude, duration_ms);
     }
 
     return STATUS_SUCCESS;
@@ -512,14 +514,14 @@ static NTSTATUS sdl_device_haptics_stop(struct unix_device *iface)
 
     if (impl->effect_support & WINE_SDL_JOYSTICK_RUMBLE)
     {
-        pSDL_JoystickRumble(impl->sdl_joystick, 0, 0, 0);
-        if (pSDL_JoystickRumbleTriggers)
-            pSDL_JoystickRumbleTriggers(impl->sdl_joystick, 0, 0, 0);
+        pSDL_RumbleJoystick(impl->sdl_joystick, 0, 0, 0);
+        if (pSDL_RumbleJoystickTriggers)
+            pSDL_RumbleJoystickTriggers(impl->sdl_joystick, 0, 0, 0);
     }
     else if (impl->effect_support & SDL_HAPTIC_LEFTRIGHT)
-        pSDL_HapticStopAll(impl->sdl_haptic);
+        pSDL_StopHapticEffects(impl->sdl_haptic);
     else if (impl->effect_support & WINE_SDL_HAPTIC_RUMBLE)
-        pSDL_HapticRumbleStop(impl->sdl_haptic);
+        pSDL_StopHapticRumble(impl->sdl_haptic);
 
     return STATUS_SUCCESS;
 }
@@ -534,31 +536,31 @@ static NTSTATUS sdl_device_physical_device_control(struct unix_device *iface, US
     switch (control)
     {
     case PID_USAGE_DC_ENABLE_ACTUATORS:
-        pSDL_HapticSetGain(impl->sdl_haptic, 100);
+        pSDL_SetHapticGain(impl->sdl_haptic, 100);
         InterlockedOr(&impl->effect_flags, EFFECT_STATE_ACTUATORS_ENABLED);
         return STATUS_SUCCESS;
     case PID_USAGE_DC_DISABLE_ACTUATORS:
-        pSDL_HapticSetGain(impl->sdl_haptic, 0);
+        pSDL_SetHapticGain(impl->sdl_haptic, 0);
         InterlockedAnd(&impl->effect_flags, ~EFFECT_STATE_ACTUATORS_ENABLED);
         return STATUS_SUCCESS;
     case PID_USAGE_DC_STOP_ALL_EFFECTS:
-        pSDL_HapticStopAll(impl->sdl_haptic);
+        pSDL_StopHapticEffects(impl->sdl_haptic);
         return STATUS_SUCCESS;
     case PID_USAGE_DC_DEVICE_RESET:
-        pSDL_HapticStopAll(impl->sdl_haptic);
+        pSDL_StopHapticEffects(impl->sdl_haptic);
         for (i = 0; i < ARRAY_SIZE(impl->effect_ids); ++i)
         {
-            if (impl->effect_ids[i] < 0) continue;
-            pSDL_HapticDestroyEffect(impl->sdl_haptic, impl->effect_ids[i]);
-            impl->effect_ids[i] = -1;
+            if (impl->effect_ids[i] == 0) continue;
+            pSDL_DestroyHapticEffect(impl->sdl_haptic, impl->effect_ids[i]);
+            impl->effect_ids[i] = 0;
         }
         return STATUS_SUCCESS;
     case PID_USAGE_DC_DEVICE_PAUSE:
-        pSDL_HapticPause(impl->sdl_haptic);
+        pSDL_PauseHaptic(impl->sdl_haptic);
         InterlockedOr(&impl->effect_flags, EFFECT_STATE_DEVICE_PAUSED);
         return STATUS_SUCCESS;
     case PID_USAGE_DC_DEVICE_CONTINUE:
-        pSDL_HapticUnpause(impl->sdl_haptic);
+        pSDL_ResumeHaptic(impl->sdl_haptic);
         InterlockedAnd(&impl->effect_flags, ~EFFECT_STATE_DEVICE_PAUSED);
         return STATUS_SUCCESS;
     }
@@ -572,7 +574,7 @@ static NTSTATUS sdl_device_physical_device_set_gain(struct unix_device *iface, B
 
     TRACE("iface %p, percent %#x.\n", iface, percent);
 
-    pSDL_HapticSetGain(impl->sdl_haptic, percent);
+    pSDL_SetHapticGain(impl->sdl_haptic, percent);
 
     return STATUS_SUCCESS;
 }
@@ -585,18 +587,18 @@ static NTSTATUS sdl_device_physical_effect_control(struct unix_device *iface, BY
 
     TRACE("iface %p, index %u, control %04x, iterations %u.\n", iface, index, control, iterations);
 
-    if (id < 0) return STATUS_SUCCESS;
+    if (id == 0) return STATUS_SUCCESS;
 
     switch (control)
     {
     case PID_USAGE_OP_EFFECT_START_SOLO:
-        pSDL_HapticStopAll(impl->sdl_haptic);
+        pSDL_StopHapticEffects(impl->sdl_haptic);
         /* fallthrough */
     case PID_USAGE_OP_EFFECT_START:
-        pSDL_HapticRunEffect(impl->sdl_haptic, id, (iterations == 0xff ? SDL_HAPTIC_INFINITY : iterations));
+        pSDL_RunHapticEffect(impl->sdl_haptic, id, (iterations == 0xff ? SDL_HAPTIC_INFINITY : iterations));
         break;
     case PID_USAGE_OP_EFFECT_STOP:
-        pSDL_HapticStopEffect(impl->sdl_haptic, id);
+        pSDL_StopHapticEffect(impl->sdl_haptic, id);
         break;
     }
 
@@ -757,8 +759,8 @@ static NTSTATUS sdl_device_physical_effect_update(struct unix_device *iface, BYT
         break;
     }
 
-    if (id < 0) impl->effect_ids[index] = pSDL_HapticNewEffect(impl->sdl_haptic, &effect);
-    else pSDL_HapticUpdateEffect(impl->sdl_haptic, id, &effect);
+    if (id == 0) impl->effect_ids[index] = pSDL_CreateHapticEffect(impl->sdl_haptic, &effect);
+    else pSDL_UpdateHapticEffect(impl->sdl_haptic, id, &effect);
 
     return STATUS_SUCCESS;
 }
@@ -788,9 +790,9 @@ static void check_device_effects_state(struct sdl_device *impl)
 
     for (i = 0; i < ARRAY_SIZE(impl->effect_ids); ++i)
     {
-        if (impl->effect_ids[i] == -1) continue;
+        if (impl->effect_ids[i] == 0) continue;
         if (!(impl->effect_support & SDL_HAPTIC_STATUS)) ret = 1;
-        else ret = pSDL_HapticGetEffectStatus(impl->sdl_haptic, impl->effect_ids[i]);
+        else ret = pSDL_GetHapticEffectStatus(impl->sdl_haptic, impl->effect_ids[i]);
         if (impl->effect_state[i] == ret) continue;
         impl->effect_state[i] = ret;
         hid_device_set_effect_state(iface, i, effect_flags | (ret == 1 ? EFFECT_STATE_EFFECT_PLAYING : 0));
@@ -822,16 +824,16 @@ static BOOL set_report_from_joystick_event(struct sdl_device *impl, SDL_Event *e
 
     switch (event->type)
     {
-        case SDL_JOYBUTTONDOWN:
-        case SDL_JOYBUTTONUP:
+        case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+        case SDL_EVENT_JOYSTICK_BUTTON_UP:
         {
             SDL_JoyButtonEvent *ie = &event->jbutton;
 
-            hid_device_set_button(iface, ie->button, ie->state);
+            hid_device_set_button(iface, ie->button, ie->down);
             bus_event_queue_input_report(&event_queue, iface, state->report_buf, state->report_len);
             break;
         }
-        case SDL_JOYAXISMOTION:
+        case SDL_EVENT_JOYSTICK_AXIS_MOTION:
         {
             SDL_JoyAxisEvent *ie = &event->jaxis;
 
@@ -839,7 +841,7 @@ static BOOL set_report_from_joystick_event(struct sdl_device *impl, SDL_Event *e
             bus_event_queue_input_report(&event_queue, iface, state->report_buf, state->report_len);
             break;
         }
-        case SDL_JOYBALLMOTION:
+        case SDL_EVENT_JOYSTICK_BALL_MOTION:
         {
             SDL_JoyBallEvent *ie = &event->jball;
 
@@ -848,7 +850,7 @@ static BOOL set_report_from_joystick_event(struct sdl_device *impl, SDL_Event *e
             bus_event_queue_input_report(&event_queue, iface, state->report_buf, state->report_len);
             break;
         }
-        case SDL_JOYHATMOTION:
+        case SDL_EVENT_JOYSTICK_HAT_MOTION:
         {
             SDL_JoyHatEvent *ie = &event->jhat;
 
@@ -871,46 +873,46 @@ static BOOL set_report_from_controller_event(struct sdl_device *impl, SDL_Event 
 
     switch (event->type)
     {
-        case SDL_CONTROLLERBUTTONDOWN:
-        case SDL_CONTROLLERBUTTONUP:
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        case SDL_EVENT_GAMEPAD_BUTTON_UP:
         {
-            SDL_ControllerButtonEvent *ie = &event->cbutton;
+            SDL_GamepadButtonEvent *ie = &event->gbutton;
             int button;
 
             switch (ie->button)
             {
-            case SDL_CONTROLLER_BUTTON_A: button = 0; break;
-            case SDL_CONTROLLER_BUTTON_B: button = 1; break;
-            case SDL_CONTROLLER_BUTTON_X: button = 2; break;
-            case SDL_CONTROLLER_BUTTON_Y: button = 3; break;
-            case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: button = 4; break;
-            case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: button = 5; break;
-            case SDL_CONTROLLER_BUTTON_BACK: button = 6; break;
-            case SDL_CONTROLLER_BUTTON_START: button = 7; break;
-            case SDL_CONTROLLER_BUTTON_LEFTSTICK: button = 8; break;
-            case SDL_CONTROLLER_BUTTON_RIGHTSTICK: button = 9; break;
-            case SDL_CONTROLLER_BUTTON_DPAD_UP: button = 10; break;
-            case SDL_CONTROLLER_BUTTON_DPAD_DOWN: button = 12; break;
-            case SDL_CONTROLLER_BUTTON_DPAD_LEFT: button = 13; break;
-            case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: button = 11; break;
-            case SDL_CONTROLLER_BUTTON_GUIDE: button = 16; break;
+            case SDL_GAMEPAD_BUTTON_SOUTH: button = 0; break;
+            case SDL_GAMEPAD_BUTTON_EAST: button = 1; break;
+            case SDL_GAMEPAD_BUTTON_WEST: button = 2; break;
+            case SDL_GAMEPAD_BUTTON_NORTH: button = 3; break;
+            case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: button = 4; break;
+            case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: button = 5; break;
+            case SDL_GAMEPAD_BUTTON_BACK: button = 6; break;
+            case SDL_GAMEPAD_BUTTON_START: button = 7; break;
+            case SDL_GAMEPAD_BUTTON_LEFT_STICK: button = 8; break;
+            case SDL_GAMEPAD_BUTTON_RIGHT_STICK: button = 9; break;
+            case SDL_GAMEPAD_BUTTON_DPAD_UP: button = 10; break;
+            case SDL_GAMEPAD_BUTTON_DPAD_DOWN: button = 12; break;
+            case SDL_GAMEPAD_BUTTON_DPAD_LEFT: button = 13; break;
+            case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: button = 11; break;
+            case SDL_GAMEPAD_BUTTON_GUIDE: button = 16; break;
             default: button = -1; break;
             }
 
             if (button == -1) break;
-            if (button == 10) hid_device_move_hatswitch(iface, 0, 0, ie->state ? -1 : +1);
-            if (button == 12) hid_device_move_hatswitch(iface, 0, 0, ie->state ? +1 : -1);
-            if (button == 13) hid_device_move_hatswitch(iface, 0, ie->state ? -1 : +1, 0);
-            if (button == 11) hid_device_move_hatswitch(iface, 0, ie->state ? +1 : -1, 0);
-            hid_device_set_button(iface, button, ie->state);
+            if (button == 10) hid_device_move_hatswitch(iface, 0, 0, ie->down ? -1 : +1);
+            if (button == 12) hid_device_move_hatswitch(iface, 0, 0, ie->down ? +1 : -1);
+            if (button == 13) hid_device_move_hatswitch(iface, 0, ie->down ? -1 : +1, 0);
+            if (button == 11) hid_device_move_hatswitch(iface, 0, ie->down ? +1 : -1, 0);
+            hid_device_set_button(iface, button, ie->down);
             bus_event_queue_input_report(&event_queue, iface, state->report_buf, state->report_len);
             break;
         }
-        case SDL_CONTROLLERAXISMOTION:
+        case SDL_EVENT_GAMEPAD_AXIS_MOTION:
         {
-            SDL_ControllerAxisEvent *ie = &event->caxis;
+            SDL_GamepadAxisEvent *ie = &event->gaxis;
 
-            if (ie->axis == SDL_CONTROLLER_AXIS_LEFTY || ie->axis == SDL_CONTROLLER_AXIS_RIGHTY)
+            if (ie->axis == SDL_GAMEPAD_AXIS_LEFTY || ie->axis == SDL_GAMEPAD_AXIS_RIGHTY)
                 ie->value = -ie->value - 1; /* match XUSB / GIP protocol */
 
             hid_device_set_abs_axis(iface, ie->axis, ie->value);
@@ -938,42 +940,42 @@ static void sdl_add_device(unsigned int index)
     SDL_Joystick* joystick;
     SDL_JoystickID id;
     SDL_JoystickType joystick_type;
-    SDL_GameController *controller = NULL;
+    SDL_Gamepad *controller = NULL;
     const char *product, *sdl_serial;
     char buffer[ARRAY_SIZE(desc.product)];
     int axis_count, axis_offset;
 
-    if ((joystick = pSDL_JoystickOpen(index)) == NULL)
+    if ((joystick = pSDL_OpenJoystick(index)) == NULL)
     {
         WARN("Unable to open sdl device %i: %s\n", index, pSDL_GetError());
         return;
     }
 
-    joystick_type = pSDL_JoystickGetType(joystick);
-    if (options->map_controllers && pSDL_IsGameController(index)
+    joystick_type = pSDL_GetJoystickType(joystick);
+    if (options->map_controllers && pSDL_IsGamepad(index)
             && joystick_type != SDL_JOYSTICK_TYPE_WHEEL
             && joystick_type != SDL_JOYSTICK_TYPE_FLIGHT_STICK)
-        controller = pSDL_GameControllerOpen(index);
+        controller = pSDL_OpenGamepad(index);
 
-    if (controller) product = pSDL_GameControllerName(controller);
-    else product = pSDL_JoystickName(joystick);
+    if (controller) product = pSDL_GetGamepadName(controller);
+    else product = pSDL_GetJoystickName(joystick);
     if (!product) product = "Joystick";
 
-    id = pSDL_JoystickInstanceID(joystick);
+    id = pSDL_GetJoystickID(joystick);
 
-    if (pSDL_JoystickGetProductVersion != NULL) {
-        desc.vid = pSDL_JoystickGetVendor(joystick);
-        desc.pid = pSDL_JoystickGetProduct(joystick);
-        desc.version = pSDL_JoystickGetProductVersion(joystick);
+    if (pSDL_GetJoystickProductVersion != NULL) {
+        desc.vid = pSDL_GetJoystickVendor(joystick);
+        desc.pid = pSDL_GetJoystickProduct(joystick);
+        desc.version = pSDL_GetJoystickProductVersion(joystick);
     }
     else
     {
         desc.vid = 0x01;
-        desc.pid = pSDL_JoystickInstanceID(joystick) + 1;
+        desc.pid = pSDL_GetJoystickID(joystick) + 1;
         desc.version = 0;
     }
 
-    if (pSDL_JoystickGetSerial && (sdl_serial = pSDL_JoystickGetSerial(joystick)))
+    if (pSDL_GetJoystickSerial && (sdl_serial = pSDL_GetJoystickSerial(joystick)))
         ntdll_umbstowcs(sdl_serial, strlen(sdl_serial) + 1, desc.serialnumber, ARRAY_SIZE(desc.serialnumber));
 
     if (controller)
@@ -983,8 +985,8 @@ static void sdl_add_device(unsigned int index)
     }
     else
     {
-        int button_count = pSDL_JoystickNumButtons(joystick);
-        axis_count = pSDL_JoystickNumAxes(joystick);
+        int button_count = pSDL_GetNumJoystickButtons(joystick);
+        axis_count = pSDL_GetNumJoystickAxes(joystick);
         desc.is_gamepad = (axis_count == 6  && button_count >= 14);
     }
 
@@ -1030,16 +1032,16 @@ static void process_device_event(SDL_Event *event)
 
     pthread_mutex_lock(&sdl_cs);
 
-    if (event->type == SDL_JOYDEVICEADDED)
+    if (event->type == SDL_EVENT_JOYSTICK_ADDED)
         sdl_add_device(((SDL_JoyDeviceEvent *)event)->which);
-    else if (event->type == SDL_JOYDEVICEREMOVED)
+    else if (event->type == SDL_EVENT_JOYSTICK_REMOVED)
     {
         id = ((SDL_JoyDeviceEvent *)event)->which;
         impl = find_device_from_id(id);
         if (impl) bus_event_queue_device_removed(&event_queue, &impl->unix_device);
         else WARN("Failed to find device with id %d\n", id);
     }
-    else if (event->type == SDL_JOYAXISMOTION && options->split_controllers)
+    else if (event->type == SDL_EVENT_JOYSTICK_AXIS_MOTION && options->split_controllers)
     {
         id = event->jaxis.which;
         impl = find_device_from_id_and_axis(id, event->jaxis.axis);
@@ -1051,7 +1053,7 @@ static void process_device_event(SDL_Event *event)
             set_report_from_joystick_event(impl, event);
         }
     }
-    else if (event->type >= SDL_JOYAXISMOTION && event->type <= SDL_JOYBUTTONUP)
+    else if (event->type >= SDL_EVENT_JOYSTICK_AXIS_MOTION && event->type <= SDL_EVENT_JOYSTICK_BUTTON_UP)
     {
         id = ((SDL_JoyButtonEvent *)event)->which;
         impl = find_device_from_id(id);
@@ -1059,9 +1061,9 @@ static void process_device_event(SDL_Event *event)
         else if (!impl->started) WARN("Device %p with id %d is stopped, ignoring event %#x\n", impl, id, event->type);
         else set_report_from_joystick_event(impl, event);
     }
-    else if (event->type >= SDL_CONTROLLERAXISMOTION && event->type <= SDL_CONTROLLERBUTTONUP)
+    else if (event->type >= SDL_EVENT_GAMEPAD_AXIS_MOTION && event->type <= SDL_EVENT_GAMEPAD_BUTTON_UP)
     {
-        id = ((SDL_ControllerButtonEvent *)event)->which;
+        id = ((SDL_GamepadButtonEvent *)event)->which;
         impl = find_device_from_id(id);
         if (!impl) WARN("Failed to find device with id %d\n", id);
         else if (!impl->started) WARN("Device %p with id %d is stopped, ignoring event %#x\n", impl, id, event->type);
@@ -1093,61 +1095,59 @@ NTSTATUS sdl_bus_init(void *args)
     }
     LOAD_FUNCPTR(SDL_GetError);
     LOAD_FUNCPTR(SDL_Init);
-    LOAD_FUNCPTR(SDL_JoystickClose);
-    LOAD_FUNCPTR(SDL_JoystickEventState);
-    LOAD_FUNCPTR(SDL_JoystickGetGUID);
-    LOAD_FUNCPTR(SDL_JoystickGetGUIDString);
-    LOAD_FUNCPTR(SDL_JoystickInstanceID);
-    LOAD_FUNCPTR(SDL_JoystickName);
-    LOAD_FUNCPTR(SDL_JoystickNumAxes);
-    LOAD_FUNCPTR(SDL_JoystickOpen);
+    LOAD_FUNCPTR(SDL_CloseJoystick);
+    LOAD_FUNCPTR(SDL_SetJoystickEventsEnabled);
+    LOAD_FUNCPTR(SDL_GetJoystickID);
+    LOAD_FUNCPTR(SDL_GetJoystickName);
+    LOAD_FUNCPTR(SDL_GetNumJoystickAxes);
+    LOAD_FUNCPTR(SDL_OpenJoystick);
     LOAD_FUNCPTR(SDL_WaitEventTimeout);
-    LOAD_FUNCPTR(SDL_JoystickNumButtons);
-    LOAD_FUNCPTR(SDL_JoystickNumBalls);
-    LOAD_FUNCPTR(SDL_JoystickNumHats);
-    LOAD_FUNCPTR(SDL_JoystickGetAxis);
-    LOAD_FUNCPTR(SDL_JoystickGetHat);
-    LOAD_FUNCPTR(SDL_IsGameController);
-    LOAD_FUNCPTR(SDL_GameControllerClose);
-    LOAD_FUNCPTR(SDL_GameControllerGetAxis);
-    LOAD_FUNCPTR(SDL_GameControllerGetButton);
-    LOAD_FUNCPTR(SDL_GameControllerName);
-    LOAD_FUNCPTR(SDL_GameControllerOpen);
-    LOAD_FUNCPTR(SDL_GameControllerEventState);
-    LOAD_FUNCPTR(SDL_HapticClose);
-    LOAD_FUNCPTR(SDL_HapticDestroyEffect);
-    LOAD_FUNCPTR(SDL_HapticGetEffectStatus);
-    LOAD_FUNCPTR(SDL_HapticNewEffect);
-    LOAD_FUNCPTR(SDL_HapticNumAxes);
-    LOAD_FUNCPTR(SDL_HapticOpenFromJoystick);
-    LOAD_FUNCPTR(SDL_HapticPause);
-    LOAD_FUNCPTR(SDL_HapticQuery);
-    LOAD_FUNCPTR(SDL_HapticRumbleInit);
-    LOAD_FUNCPTR(SDL_HapticRumblePlay);
-    LOAD_FUNCPTR(SDL_HapticRumbleStop);
+    LOAD_FUNCPTR(SDL_GetNumJoystickButtons);
+    LOAD_FUNCPTR(SDL_GetNumJoystickBalls);
+    LOAD_FUNCPTR(SDL_GetNumJoystickHats);
+    LOAD_FUNCPTR(SDL_GetJoystickAxis);
+    LOAD_FUNCPTR(SDL_GetJoystickHat);
+    LOAD_FUNCPTR(SDL_IsGamepad);
+    LOAD_FUNCPTR(SDL_CloseGamepad);
+    LOAD_FUNCPTR(SDL_GetGamepadAxis);
+    LOAD_FUNCPTR(SDL_GetGamepadButton);
+    LOAD_FUNCPTR(SDL_GetGamepadName);
+    LOAD_FUNCPTR(SDL_OpenGamepad);
+    LOAD_FUNCPTR(SDL_SetGamepadEventsEnabled);
+    LOAD_FUNCPTR(SDL_CloseHaptic);
+    LOAD_FUNCPTR(SDL_DestroyHapticEffect);
+    LOAD_FUNCPTR(SDL_GetHapticEffectStatus);
+    LOAD_FUNCPTR(SDL_CreateHapticEffect);
+    LOAD_FUNCPTR(SDL_GetNumHapticAxes);
+    LOAD_FUNCPTR(SDL_OpenHapticFromJoystick);
+    LOAD_FUNCPTR(SDL_PauseHaptic);
+    LOAD_FUNCPTR(SDL_GetHapticFeatures);
+    LOAD_FUNCPTR(SDL_InitHapticRumble);
+    LOAD_FUNCPTR(SDL_PlayHapticRumble);
+    LOAD_FUNCPTR(SDL_StopHapticRumble);
     LOAD_FUNCPTR(SDL_HapticRumbleSupported);
-    LOAD_FUNCPTR(SDL_HapticRunEffect);
-    LOAD_FUNCPTR(SDL_HapticSetGain);
-    LOAD_FUNCPTR(SDL_HapticSetAutocenter);
-    LOAD_FUNCPTR(SDL_HapticStopAll);
-    LOAD_FUNCPTR(SDL_HapticStopEffect);
-    LOAD_FUNCPTR(SDL_HapticUnpause);
-    LOAD_FUNCPTR(SDL_HapticUpdateEffect);
-    LOAD_FUNCPTR(SDL_JoystickIsHaptic);
-    LOAD_FUNCPTR(SDL_GameControllerAddMapping);
+    LOAD_FUNCPTR(SDL_RunHapticEffect);
+    LOAD_FUNCPTR(SDL_SetHapticGain);
+    LOAD_FUNCPTR(SDL_SetHapticAutocenter);
+    LOAD_FUNCPTR(SDL_StopHapticEffects);
+    LOAD_FUNCPTR(SDL_StopHapticEffect);
+    LOAD_FUNCPTR(SDL_ResumeHaptic);
+    LOAD_FUNCPTR(SDL_UpdateHapticEffect);
+    LOAD_FUNCPTR(SDL_IsJoystickHaptic);
+    LOAD_FUNCPTR(SDL_AddGamepadMapping);
     LOAD_FUNCPTR(SDL_RegisterEvents);
     LOAD_FUNCPTR(SDL_PushEvent);
     LOAD_FUNCPTR(SDL_GetTicks);
 #undef LOAD_FUNCPTR
-    pSDL_JoystickRumble = dlsym(sdl_handle, "SDL_JoystickRumble");
-    pSDL_JoystickRumbleTriggers = dlsym(sdl_handle, "SDL_JoystickRumbleTriggers");
-    pSDL_JoystickGetProduct = dlsym(sdl_handle, "SDL_JoystickGetProduct");
-    pSDL_JoystickGetProductVersion = dlsym(sdl_handle, "SDL_JoystickGetProductVersion");
-    pSDL_JoystickGetVendor = dlsym(sdl_handle, "SDL_JoystickGetVendor");
-    pSDL_JoystickGetType = dlsym(sdl_handle, "SDL_JoystickGetType");
-    pSDL_JoystickGetSerial = dlsym(sdl_handle, "SDL_JoystickGetSerial");
+    pSDL_RumbleJoystick = dlsym(sdl_handle, "SDL_RumbleJoystick");
+    pSDL_RumbleJoystickTriggers = dlsym(sdl_handle, "SDL_RumbleJoystickTriggers");
+    pSDL_GetJoystickProduct = dlsym(sdl_handle, "SDL_GetJoystickProduct");
+    pSDL_GetJoystickProductVersion = dlsym(sdl_handle, "SDL_GetJoystickProductVersion");
+    pSDL_GetJoystickVendor = dlsym(sdl_handle, "SDL_GetJoystickVendor");
+    pSDL_GetJoystickType = dlsym(sdl_handle, "SDL_GetJoystickType");
+    pSDL_GetJoystickSerial = dlsym(sdl_handle, "SDL_GetJoystickSerial");
 
-    if (pSDL_Init(SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC) < 0)
+    if (!pSDL_Init(SDL_INIT_GAMEPAD | SDL_INIT_HAPTIC))
     {
         ERR("could not init SDL: %s\n", pSDL_GetError());
         goto failed;
@@ -1159,22 +1159,22 @@ NTSTATUS sdl_bus_init(void *args)
         goto failed;
     }
 
-    pSDL_JoystickEventState(SDL_ENABLE);
-    pSDL_GameControllerEventState(SDL_ENABLE);
+    pSDL_SetJoystickEventsEnabled(true);
+    pSDL_SetGamepadEventsEnabled(true);
 
     /* Process mappings */
-    if (pSDL_GameControllerAddMapping)
+    if (pSDL_AddGamepadMapping)
     {
         if ((mapping = getenv("SDL_GAMECONTROLLERCONFIG")))
         {
             TRACE("Setting environment mapping %s\n", debugstr_a(mapping));
-            if (pSDL_GameControllerAddMapping(mapping) < 0)
+            if (pSDL_AddGamepadMapping(mapping) < 0)
                 WARN("Failed to add environment mapping %s\n", pSDL_GetError());
         }
         else for (i = 0; i < options->mappings_count; ++i)
         {
             TRACE("Setting registry mapping %s\n", debugstr_a(options->mappings[i]));
-            if (pSDL_GameControllerAddMapping(options->mappings[i]) < 0)
+            if (pSDL_AddGamepadMapping(options->mappings[i]) < 0)
                 WARN("Failed to add registry mapping %s\n", pSDL_GetError());
         }
     }
