@@ -363,7 +363,7 @@ BOOL WINAPI GetModuleHandleExW(DWORD flags, LPCWSTR str, HMODULE* phm)
         return TRUE;
     }
 
-    if (!flags)
+    if (flags)
     {
         abort();
     }
@@ -408,7 +408,7 @@ BOOL WINAPI GetModuleHandleExA(DWORD flags, LPCSTR str, HMODULE* phm)
         return TRUE;
     }
 
-    if (!flags)
+    if (flags)
     {
         abort();
     }

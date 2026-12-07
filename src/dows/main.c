@@ -2005,3 +2005,8 @@ WINBASEAPI HANDLE      WINAPI HeapCreate(DWORD a, SIZE_T b, SIZE_T c)
 {
     return (HANDLE) 1;
 }
+
+WINBASEAPI BOOL        WINAPI SetThreadPriority(HANDLE,INT)
+{
+    return TRUE;
+}
