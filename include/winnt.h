@@ -2585,7 +2585,7 @@ struct _TEB;
 
 static FORCEINLINE struct _TEB * WINAPI NtCurrentTeb(void)
 {
-    return (struct _TEB *) *__ptr_to_addr_space(256, struct _TEB *, (unsigned long long)0);
+    return (struct _TEB *) *__ptr_to_addr_space(256, struct _TEB *, (unsigned long long)0x30);
 }
 # else
 NTSYSAPI struct _TEB * WINAPI NtCurrentTeb(void);

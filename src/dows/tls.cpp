@@ -77,7 +77,8 @@ extern "C" void dows_thread_init()
         return;
 
     gTls.init(&gTeb);
-    syscall(SYS_arch_prctl, ARCH_SET_GS, &gTls);
+    gTeb.Tib.Self = &gTeb.Tib;
+    syscall(SYS_arch_prctl, ARCH_SET_GS, &gTeb);
 
     dows_foreach_dll(DLL_THREAD_ATTACH);
 }
