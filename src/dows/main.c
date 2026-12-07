@@ -234,12 +234,16 @@ UINT        WINAPI GetDriveTypeW(LPCWSTR)
 
 DWORD       WINAPI GetTickCount(void)
 {
-    abort();
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC_COARSE, &ts);
+    return (DWORD) (ts.tv_sec * 1000 * ts.tv_nsec / 1000 / 1000);
 }
 
 ULONGLONG   WINAPI GetTickCount64(void)
 {
-    abort();
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC_COARSE, &ts);
+    return (ULONGLONG) (ts.tv_sec * 1000 * ts.tv_nsec / 1000 / 1000);
 }
 
 UINT        WINAPI WinExec(LPCSTR,UINT)
