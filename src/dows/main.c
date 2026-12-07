@@ -509,16 +509,6 @@ void *WINAPI _recalloc(void *ptr, size_t count, size_t size)
     return realloc(ptr, count * size);
 }
 
-DWORD WINAPI MsgWaitForMultipleObjectsEx(DWORD nCount, const HANDLE *pHandles, DWORD dwMilliseconds, DWORD wakeMask, DWORD flags)
-{
-    abort();
-}
-
-BOOL WINAPI PostThreadMessageW(DWORD idThread, UINT Msg, WPARAM wParam, LPARAM lParam)
-{
-    abort();
-}
-
 NTSYSAPI NTSTATUS  WINAPI NtDelayExecution(BOOLEAN,const LARGE_INTEGER*)
 {
     abort();
@@ -728,18 +718,6 @@ void dows_pid_register(int pid)
 HANDLE WINAPI PsGetCurrentProcessId(void)
 {
     return (HANDLE) (uintptr_t) gPid;
-}
-
-BOOL WINAPI I_ScRegisterDeviceNotification(HANDLE hRecipient, void *NotifyFilter, DWORD Flags)
-{
-    printf("%s\n", __func__);
-    Sleep(10000000);
-    abort();
-}
-
-BOOL WINAPI I_ScUnregisterDeviceNotification(HANDLE hRecipient, HANDLE hRegistrationHandle)
-{
-    abort();
 }
 
 BOOL WINAPI WDML_NotifyThreadDetach(void)
@@ -2007,41 +1985,6 @@ NTSYSAPI DWORD     WINAPI RtlUnicodeStringToOemSize(const UNICODE_STRING*)
 }
 
 WINADVAPI  BOOL        WINAPI GetUserNameW(LPWSTR,LPDWORD)
-{
-    abort();
-}
-
-HDEVINFO WINAPI SetupDiGetClassDevsW(const GUID *class, LPCWSTR enumstr, HWND parent, DWORD flags)
-{
-    abort();
-}
-
-WINSETUPAPI BOOL        WINAPI SetupDiEnumDeviceInterfaces(HDEVINFO, PSP_DEVINFO_DATA, const GUID *, DWORD, PSP_DEVICE_INTERFACE_DATA)
-{
-    abort();
-}
-
-WINSETUPAPI BOOL        WINAPI SetupDiGetDeviceInterfaceDetailW(HDEVINFO, PSP_DEVICE_INTERFACE_DATA, PSP_DEVICE_INTERFACE_DETAIL_DATA_W, DWORD, PDWORD, PSP_DEVINFO_DATA)
-{
-    abort();
-}
-
-WINSETUPAPI BOOL        WINAPI SetupDiDestroyDeviceInfoList(HDEVINFO)
-{
-    abort();
-}
-
-CMAPI CONFIGRET         WINAPI CM_Get_Device_Interface_PropertyW(const WCHAR *iface, const DEVPROPKEY *key, DEVPROPTYPE *type, BYTE *buffer, ULONG *size, ULONG flags)
-{
-    abort();
-}
-
-CMAPI CONFIGRET         WINAPI CM_Get_Device_Interface_ListW(GUID *class_, DEVINSTID_W interface_id, WCHAR *buffer, ULONG len, ULONG flags)
-{
-    abort();
-}
-
-CMAPI CONFIGRET         WINAPI CM_Get_Device_Interface_List_SizeW(ULONG *len, GUID *class_, DEVINSTID_W interface_id, ULONG flags)
 {
     abort();
 }

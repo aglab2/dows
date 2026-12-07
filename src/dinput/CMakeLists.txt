@@ -42,10 +42,6 @@ set_target_properties(dinput PROPERTIES
 )
 target_link_options(dinput PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/dinput.sym")
 
-target_compile_definitions(dinput PRIVATE
-    -DDIRECTINPUT_VERSION=0x0700
-)
-
 target_include_directories(dinput PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
