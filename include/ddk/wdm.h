@@ -1715,7 +1715,7 @@ typedef enum _MODE
 
 typedef void (WINAPI *PREQUEST_POWER_COMPLETE)(DEVICE_OBJECT *device, UCHAR minor, POWER_STATE state, void *ctx, IO_STATUS_BLOCK *iosb);
 
-#ifndef WINE_UNIX_LIB
+#if 1
 
 NTSTATUS  WINAPI DbgQueryDebugFilterState(ULONG, ULONG);
 

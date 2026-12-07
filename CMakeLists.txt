@@ -67,6 +67,12 @@ add_subdirectory(src/playground)
 add_subdirectory(src/server)
 add_subdirectory(src/winex11.drv)
 add_subdirectory(src/winewayland.drv)
+add_subdirectory(src/hidparse.sys)
+add_subdirectory(src/hidclass.sys)
+add_subdirectory(src/ntoskrnl.exe)
+add_subdirectory(src/winebus.sys)
+add_subdirectory(src/winehid.sys)
+add_subdirectory(src/winexinput.sys)
 
 # Copy Fonts directory to build directory for runtime font access
 file(COPY Fonts DESTINATION .)
