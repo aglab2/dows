@@ -8,3 +8,5 @@ To make it work, 2 main design choices are taken:
 3) No wineserver - it is completely stubbed so ntdll is reimplemented in src/dows.
 
 For cmake, use `build` folder. Never use `buildx` folder.
+
+When editing C++ files, prefer C++ to C. For example, use primitives like std::map, std::vector, std::unique_ptr instead of handwritten lists, manual memory management.

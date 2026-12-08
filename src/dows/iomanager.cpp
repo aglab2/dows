@@ -23,6 +23,10 @@
 #include <cfgmgr32.h>
 #include <wchar.h>
 
+#include <algorithm>
+#include <map>
+#include <vector>
+
 #include "dows.h"
 #include "wine/debug.h"
 
@@ -71,6 +75,16 @@ PIRP WINAPI IoAllocateIrp( CCHAR stack_size, BOOLEAN charge_quota )
     return irp;
 }
 
+/* IRP lifetime: an IRP is owned by whoever created it (IoAllocateIrp(),
+ * IoBuildDeviceIoControlRequest(), ...) until the first IoCompleteRequest(),
+ * which frees it. There is no reference counting: unlike Windows, where a
+ * STATUS_PENDING return hands IRP ownership to the receiver (who must call
+ * IoFreeIrp() later), dows drivers must follow the discipline that a driver
+ * either completes an IRP exactly once, or returns without completing it and
+ * never touches it again - in particular not after IoCallDriver() returned a
+ * non-pending status. Results must be taken from the IOSB (copied by
+ * IoCompleteRequest() before the IRP is freed) or from a completion routine's
+ * context. */
 void WINAPI IoFreeIrp( IRP *irp )
 {
     /* FIXME: free buffered I/O once that is implemented */
@@ -422,12 +436,309 @@ void WINAPI IoDetachDevice( DEVICE_OBJECT *device )
     device->AttachedDevice = NULL;
 }
 
-/* Bus relation invalidation. The child-device enumeration (QUERY_DEVICE_RELATIONS
- * -> install function driver -> START_DEVICE) is not implemented yet, so for
- * now this only acknowledges the invalidation. */
+/***********************************************************************
+ *              bus relation invalidation and child enumeration
+ *
+ * A bus driver calls IoInvalidateDeviceRelations() when the set of child
+ * devices of a device changed (a device was plugged in or unplugged). dows
+ * plays the role of the PnP manager here and re-enumerates synchronously:
+ *
+ *   1. send IRP_MN_QUERY_DEVICE_RELATIONS (BusRelations) to the top of the
+ *      stack of the invalidated device; the bus driver answers with a
+ *      DEVICE_RELATIONS array of its child PDOs,
+ *   2. for each child that is not known yet, find the function driver to
+ *      install: query the child's hardware and compatible IDs and look the
+ *      ID up in the registry under Enum\<id>\Service (the entries written by
+ *      dows_load_driver()), resolve the service to a DRIVER_OBJECT and call
+ *      its AddDevice(); then start the new stack with IRP_MN_START_DEVICE,
+ *   3. for each known child that the bus no longer reports, send
+ *      IRP_MN_SURPRISE_REMOVAL and IRP_MN_REMOVE_DEVICE down its stack.
+ *
+ * FIXME: there is no locking yet; invalidations from different bus threads
+ * would corrupt the child bookkeeping.
+ */
+
+static NTSTATUS query_device_id( DEVICE_OBJECT *device, BUS_QUERY_ID_TYPE type, WCHAR **ret );
+NTSTATUS dows_send_pnp_irp( DEVICE_OBJECT *device, UCHAR minor );
+
+/* Bookkeeping of the children the PnP manager has installed for a device:
+ * maps the device whose relation was queried to its child PDOs */
+
+static std::map<DEVICE_OBJECT *, std::vector<DEVICE_OBJECT *>> pnp_children;
+
+static bool is_pnp_child( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
+{
+    auto it = pnp_children.find( parent );
+    if (it == pnp_children.end()) return false;
+
+    auto &children = it->second;
+    return std::find( children.begin(), children.end(), child ) != children.end();
+}
+
+static void record_pnp_child( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
+{
+    pnp_children[parent].push_back( child );
+}
+
+static void forget_pnp_child( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
+{
+    auto it = pnp_children.find( parent );
+    if (it == pnp_children.end()) return;
+
+    auto &children = it->second;
+    children.erase( std::find( children.begin(), children.end(), child ) );
+    if (children.empty()) pnp_children.erase( it );
+}
+
+/* Returns the name of the service that handles the given hardware ID, as
+ * recorded by dows_load_driver() under Enum\<id>, or NULL. The returned
+ * string is ExAllocatePool()ed. */
+static WCHAR *find_service_for_hardware_id( const WCHAR *hardware_id )
+{
+    static const WCHAR enum_path[] = L"\\Registry\\Machine\\System\\CurrentControlSet\\Enum\\";
+    static const WCHAR service_name[] = L"Service";
+    WCHAR path[sizeof(enum_path) / sizeof(WCHAR) - 1 + MAX_DEVICE_ID_LEN + 1];
+    UNICODE_STRING key_name, value_name;
+    OBJECT_ATTRIBUTES attr = {0};
+    HANDLE key;
+    NTSTATUS status;
+    ULONG size = 0;
+    WCHAR *service = NULL;
+
+    wcscpy( path, enum_path );
+    wcscat( path, hardware_id );
+
+    RtlInitUnicodeString( &key_name, path );
+    RtlInitUnicodeString( &value_name, service_name );
+    attr.Length = sizeof(attr);
+    attr.ObjectName = &key_name;
+    attr.Attributes = OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE;
+
+    if ((status = NtOpenKey( &key, KEY_READ, &attr )))
+    {
+        TRACE( "no enum key for %ls: %#lx\n", debugstr_w( hardware_id ), status );
+        return NULL;
+    }
+
+    NtQueryValueKey( key, &value_name, KeyValuePartialInformation, NULL, 0, &size );
+    if (size)
+    {
+        KEY_VALUE_PARTIAL_INFORMATION *info;
+
+        if ((info = (KEY_VALUE_PARTIAL_INFORMATION *)ExAllocatePool( NonPagedPool, size )))
+        {
+            status = NtQueryValueKey( key, &value_name, KeyValuePartialInformation, info, size, &size );
+            if (!status && info->Type == REG_SZ && info->DataLength >= sizeof(WCHAR))
+            {
+                /* the stored value may not be NUL-terminated */
+                ULONG len = info->DataLength / sizeof(WCHAR);
+
+                if ((service = (WCHAR *)ExAllocatePool( NonPagedPool,
+                        (len + 1) * sizeof(WCHAR) )))
+                {
+                    memcpy( service, info->Data, len * sizeof(WCHAR) );
+                    service[len] = 0;
+                }
+            }
+            ExFreePool( info );
+        }
+    }
+
+    NtClose( key );
+    return service;
+}
+
+/* Finds the function driver to install on a child PDO: queries its hardware
+ * and compatible IDs and matches them against the services registered by
+ * dows_load_driver(). */
+static PDRIVER_OBJECT find_driver_for_device( DEVICE_OBJECT *device )
+{
+    static const BUS_QUERY_ID_TYPE id_types[] = { BusQueryHardwareIDs, BusQueryCompatibleIDs };
+    unsigned int i;
+
+    for (i = 0; i < ARRAYSIZE(id_types); i++)
+    {
+        WCHAR *ids;
+        const WCHAR *id;
+
+        if (query_device_id( device, id_types[i], &ids )) continue;
+
+        /* the IDs may be a MULTI_SZ list */
+        for (id = ids; *id; id += wcslen( id ) + 1)
+        {
+            WCHAR *service = find_service_for_hardware_id( id );
+            PDRIVER_OBJECT driver;
+
+            if (!service) continue;
+
+            TRACE( "child %p id %ls is handled by service %ls\n", device, id, service );
+            driver = dows_get_driver_object( service );
+            ExFreePool( service );
+
+            if (driver)
+            {
+                ExFreePool( ids );
+                return driver;
+            }
+
+            TRACE( "service %ls for id %ls is not loaded\n", service, id );
+        }
+
+        ExFreePool( ids );
+    }
+
+    return NULL;
+}
+
+/* Installs a function driver on a newly reported child PDO and starts the
+ * resulting device stack. The child is recorded so that it is not installed
+ * again on the next invalidation. */
+static void install_child_device( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
+{
+    PDRIVER_OBJECT driver = find_driver_for_device( child );
+    NTSTATUS status;
+
+    if (!driver)
+    {
+        TRACE( "no service installed for child %p, leaving it uninstalled\n", child );
+        return;
+    }
+
+    if (!driver->DriverExtension || !driver->DriverExtension->AddDevice)
+    {
+        ERR( "driver %p has no AddDevice for child %p\n", driver, child );
+        return;
+    }
+
+    TRACE( "installing child %p of %p with driver %p\n", child, parent, driver );
+
+    if ((status = driver->DriverExtension->AddDevice( driver, child )) != STATUS_SUCCESS)
+    {
+        ERR( "AddDevice of driver %p for child %p failed: %#lx\n", driver, child, status );
+        return;
+    }
+
+    record_pnp_child( parent, child );
+
+    /* start the new stack from its topmost device */
+    if ((status = dows_send_pnp_irp( child, IRP_MN_START_DEVICE )) != STATUS_SUCCESS)
+        ERR( "IRP_MN_START_DEVICE on child %p failed: %#lx\n", child, status );
+}
+
+/* Tears down a child PDO that the bus no longer reports. Like dows_shutdown_
+ * root_device(), the removal is left to the device stack itself. */
+static void remove_child_device( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
+{
+    TRACE( "removing child %p of %p\n", child, parent );
+
+    dows_send_pnp_irp( child, IRP_MN_SURPRISE_REMOVAL );
+    dows_send_pnp_irp( child, IRP_MN_REMOVE_DEVICE );
+
+    forget_pnp_child( parent, child );
+}
+
+struct relations_query
+{
+    NTSTATUS status;
+    ULONG_PTR information;
+};
+
+/* dows frees the IRP in IoCompleteRequest(), so its IoStatus cannot be read
+ * after IoCallDriver() returned: copy the result in the completion routine,
+ * which runs before the IRP is freed. */
+static NTSTATUS relations_query_complete( DEVICE_OBJECT *device, IRP *irp, void *context )
+{
+    relations_query *query = (relations_query *)context;
+
+    query->status = irp->IoStatus.Status;
+    query->information = irp->IoStatus.Information;
+    return STATUS_SUCCESS;
+}
+
+/* Sends IRP_MN_QUERY_DEVICE_RELATIONS (BusRelations) to the top of the stack
+ * of a device. On success *ret receives the ExAllocatePool()ed
+ * DEVICE_RELATIONS, which the caller must ExFreePool(). */
+static NTSTATUS query_bus_relations( DEVICE_OBJECT *device, DEVICE_RELATIONS **ret )
+{
+    relations_query query = { STATUS_NOT_SUPPORTED, 0 };
+    NTSTATUS status;
+    IRP *irp;
+    IO_STACK_LOCATION *irpsp;
+
+    device = IoGetAttachedDevice( device );
+
+    if (!(irp = IoAllocateIrp( 8, FALSE ))) return STATUS_NO_MEMORY;
+
+    irpsp = IoGetNextIrpStackLocation( irp );
+    irpsp->MajorFunction = IRP_MJ_PNP;
+    irpsp->MinorFunction = IRP_MN_QUERY_DEVICE_RELATIONS;
+    irpsp->Parameters.QueryDeviceRelations.Type = BusRelations;
+
+    IoSetCompletionRoutine( irp, relations_query_complete, &query, TRUE, TRUE, FALSE );
+
+    TRACE( "querying relations of %p\n", device );
+    if ((status = IoCallDriver( device, irp )) == STATUS_PENDING)
+    {
+        ERR( "device %p returned STATUS_PENDING for QUERY_DEVICE_RELATIONS\n", device );
+        status = STATUS_DEVICE_PROTOCOL_ERROR;
+    }
+    else status = query.status;
+
+    if (!status)
+    {
+        if (!query.information) status = STATUS_NO_SUCH_DEVICE;
+        else *ret = (DEVICE_RELATIONS *)query.information;
+    }
+    return status;
+}
+
 void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_TYPE type )
 {
-    FIXME( "device %p, relation %#x: not implemented, ignoring\n", device, type );
+    DEVICE_RELATIONS *relations = NULL;
+    std::vector<DEVICE_OBJECT *> stale_children;
+    NTSTATUS status;
+    ULONG i;
+
+    TRACE( "device %p, relation %#x\n", device, type );
+
+    if (type != BusRelations)
+    {
+        FIXME( "unsupported relation %#x on device %p\n", type, device );
+        return;
+    }
+
+    if ((status = query_bus_relations( device, &relations )))
+    {
+        ERR( "failed to query relations of device %p: %#lx\n", device, status );
+        return;
+    }
+
+    /* remove the children that are no longer reported by the bus */
+    auto it = pnp_children.find( device );
+    if (it != pnp_children.end())
+    {
+        for (DEVICE_OBJECT *child : it->second)
+        {
+            for (i = 0; i < relations->Count; i++)
+                if (relations->Objects[i] == child) break;
+
+            if (i == relations->Count) stale_children.push_back( child );
+        }
+
+        for (DEVICE_OBJECT *child : stale_children)
+            remove_child_device( device, child );
+    }
+
+    /* install the children that are not known yet */
+    for (i = 0; i < relations->Count; i++)
+    {
+        DEVICE_OBJECT *child = relations->Objects[i];
+
+        if (child && !is_pnp_child( device, child ))
+            install_child_device( device, child );
+    }
+
+    ExFreePool( relations );
 }
 
 /***********************************************************************

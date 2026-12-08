@@ -97,9 +97,13 @@ PVOID WINAPI ExAllocatePool(POOL_TYPE pt, SIZE_T sz)
     return malloc(sz);
 }
 
-void    FASTCALL ObfReferenceObject(void*)
+/* dows has no object manager: bus drivers reference the device objects they
+ * report in DEVICE_RELATIONS, but nothing ever releases them, so this just
+ * bumps the device reference count.
+ * FIXME: implement matching ObfDereferenceObject()/lifetime handling. */
+void    FASTCALL ObfReferenceObject(void *object)
 {
-    abort();
+    ((DEVICE_OBJECT *)object)->ReferenceCount++;
 }
 
 }  /* extern "C" */
@@ -384,8 +388,12 @@ NTSTATUS dows_load_driver( const char *path, const struct dows_driver_info *info
     /* root-enumerated device: remember the hardware id; the PDO is created,
      * AddDevice called and the device stack started by dows_boot_root_devices()
      * once all drivers have been loaded, mirroring the PnP manager which does
-     * not start devices before its dependent services are loaded */
-    if (info->hardware_id && driver->DriverExtension->AddDevice)
+     * not start devices before its dependent services are loaded. Only ids
+     * under the root enumerator are root-enumerated; e.g. winehid installs
+     * for WINEBUS\WINE_COMP_HID and is started later by the PnP manager when
+     * winebus reports the child device. */
+    if (info->hardware_id && driver->DriverExtension->AddDevice &&
+        !wcsnicmp( info->hardware_id, L"root\\", 5 ))
         loaded->set_pending_hardware_id( info->hardware_id );
 
     g_drivers.emplace( service_name, std::move( loaded ) );

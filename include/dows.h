@@ -31,17 +31,23 @@ struct dows_driver_info
 
     /* device installation data */
     const GUID *class_guid;          /* [Version] ClassGuid */
-    const wchar_t *hardware_id;      /* device hardware id, e.g. L"root\\winebus" */
+    const wchar_t *hardware_id;      /* device hardware id the service is
+                                      * installed for, e.g. L"root\\winebus"
+                                      * or L"WINEBUS\\WINE_COMP_HID" */
 };
 
 /* Loads the driver image located at the given filesystem path, creates the
  * service key under HKLM\System\CurrentControlSet\Services and, when the inf
  * provides a hardware id, the device-enumeration data under
  * HKLM\System\CurrentControlSet\Enum\<hardware_id>, instantiates a
- * DRIVER_OBJECT and invokes the image's DriverEntry. When the image provides
- * an AddDevice entry point and the inf provides a hardware id, the device is
- * treated as root-enumerated; its boot is deferred to dows_boot_root_devices()
- * so that all drivers are loaded before any device stack is started. */
+ * DRIVER_OBJECT and invokes the image's DriverEntry. Hardware ids under the
+ * root enumerator (root\...) make the device root-enumerated when the image
+ * provides an AddDevice entry point: its boot is deferred to
+ * dows_boot_root_devices() so that all drivers are loaded before any device
+ * stack is started. Other hardware ids (e.g. compatible ids reported by a
+ * bus for its child devices) are only recorded; the matching child devices
+ * are installed by the I/O manager when the bus invalidates its device
+ * relations. */
 NTSTATUS dows_load_driver( const char *path, const struct dows_driver_info *info );
 
 /* Starts the root-enumerated devices of all drivers previously loaded with

@@ -123,8 +123,9 @@ int main(int argc, const char* argv[]) {
                 L"WinePlugPlay",
                 1, 3, 1, 0,
                 &GUID_CLASS_HID,
-                nullptr,  /* minidriver: attaches to winebus child devices (WINE_COMP_HID),
-                           * not root-enumerated; DriverEntry registration is enough */
+                /* minidriver: the PnP manager installs it on winebus child
+                 * devices matching the WINE_COMP_HID compatible id */
+                L"WINEBUS\\WINE_COMP_HID",
             } },
             { "/lib/libwinexinput.so", {      /* winexinput.sys/winexinput.inf */
                 L"xinput",
@@ -134,8 +135,9 @@ int main(int argc, const char* argv[]) {
                 L"WinePlugPlay",
                 1, 3, 1, 0,
                 &GUID_CLASS_SYSTEM,
-                nullptr,  /* bus extender: attaches to winebus child devices
-                           * (WINE_COMP_XINPUT), not root-enumerated */
+                /* bus extender: installed on winebus child devices matching
+                 * the WINE_COMP_XINPUT compatible id */
+                L"WINEBUS\\WINE_COMP_XINPUT",
             } },
         };
 
