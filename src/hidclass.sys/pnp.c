@@ -165,7 +165,7 @@ static NTSTATUS WINAPI driver_add_device(DRIVER_OBJECT *driver, DEVICE_OBJECT *b
     fdo->base.hid.MiniDeviceExtension = fdo + 1;
     fdo->base.hid.PhysicalDeviceObject = bus_pdo;
     fdo->base.hid.NextDeviceObject = bus_pdo;
-    swprintf( fdo->base.device_id, ARRAY_SIZE(fdo->base.device_id), L"HID\\%s", wcsrchr( device_id, '\\' ) + 1 );
+    swprintf( fdo->base.device_id, ARRAY_SIZE(fdo->base.device_id), L"HID\\%ls", wcsrchr( device_id, '\\' ) + 1 );
     wcscpy( fdo->base.instance_id, instance_id );
 
     if (get_device_id( bus_pdo, BusQueryContainerID, fdo->base.container_id ))

@@ -2,6 +2,7 @@
 #include <commctrl.h>
 
 #include "dows.h"
+#include "dinput.h"
 
 extern "C"
 {
@@ -152,6 +153,43 @@ int main(int argc, const char* argv[]) {
         /* all drivers are loaded now: start the root-enumerated devices */
         NTSTATUS status = dows_boot_root_devices();
         fprintf(stderr, "dows_boot_root_devices(): 0x%08x\n", (unsigned) status);
+
+        /* check SDL device discovery: enumerate game controllers via DirectInput.
+         * The chain under test is bus_sdl.c (SDL3) -> winebus child devices ->
+         * winehid -> dinput joystick enumeration. */
+        {
+            Sleep(2000);  /* let the SDL bus thread create its child devices */
+
+            int count = 0;
+            IDirectInput8W *dinput = NULL;
+            HRESULT hr = DirectInput8Create( (HMODULE) &__ImageBase, DIRECTINPUT_VERSION,
+                                             IID_IDirectInput8W, (void **)&dinput, NULL );
+            printf("DirectInput8Create: hr=0x%08lx\n", (unsigned long) hr);
+            if (SUCCEEDED(hr))
+            {
+                struct enum_ctx
+                {
+                    int count;
+                } ctx = { 0 };
+
+                auto enum_callback = [](const DIDEVICEINSTANCEW *instance, void *ref) -> BOOL
+                {
+                    struct enum_ctx *ctx = (struct enum_ctx *) ref;
+                    printf("dinput device %d: instance='%ls' product='%ls' type=%#lx\n",
+                           ctx->count, instance->tszInstanceName, instance->tszProductName,
+                           (unsigned long) instance->dwDevType);
+                    ctx->count++;
+                    return DIENUM_CONTINUE;
+                };
+
+                hr = IDirectInput8_EnumDevices( dinput, DI8DEVCLASS_GAMECTRL, enum_callback, &ctx,
+                                                DIEDFL_ATTACHEDONLY );
+                printf("EnumDevices(GAMECTRL): hr=0x%08lx, %d controller(s) found\n",
+                       (unsigned long) hr, ctx.count);
+                fflush(stdout);
+                IDirectInput8_Release( dinput );
+            }
+        }
 
         Sleep(1000000);
 

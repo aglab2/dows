@@ -874,7 +874,7 @@ static NTSTATUS WINAPI add_device(DRIVER_OBJECT *driver, DEVICE_OBJECT *bus_devi
 
     fdo = device->DeviceExtension;
     fdo->base.is_fdo = TRUE;
-    swprintf(fdo->base.device_id, MAX_DEVICE_ID_LEN, L"WINEXINPUT\\%s", device_id);
+    swprintf(fdo->base.device_id, MAX_DEVICE_ID_LEN, L"WINEXINPUT\\%ls", device_id);
 
     fdo->bus_device = bus_device;
     wcscpy(fdo->instance_id, instance_id);

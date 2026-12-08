@@ -218,7 +218,7 @@ static const WCHAR *bus_type_str[] =
 static WCHAR *get_device_id(DEVICE_OBJECT *device)
 {
     static const WCHAR input_format[] = L"&MI_%02u";
-    static const WCHAR winebus_format[] = L"%s\\VID_%04X&PID_%04X";
+    static const WCHAR winebus_format[] = L"%ls\\VID_%04X&PID_%04X";
     struct device_extension *ext = (struct device_extension *)device->DeviceExtension;
     DWORD pos = 0, len = 0, input_len = 0, winebus_len = 18;
     const WCHAR *bus_str;

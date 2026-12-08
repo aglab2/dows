@@ -503,6 +503,11 @@ static void install_child_device( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
     if (!driver)
     {
         TRACE( "no service installed for child %p, leaving it uninstalled\n", child );
+        /* start the stack anyway: the PDOs created by hidclass.sys register
+         * their device interfaces from their IRP_MN_START_DEVICE handler */
+        record_pnp_child( parent, child );
+        if ((status = dows_send_pnp_irp( child, IRP_MN_START_DEVICE )) != STATUS_SUCCESS)
+            ERR( "IRP_MN_START_DEVICE on driverless child %p failed: %#lx\n", child, status );
         return;
     }
 
@@ -743,7 +748,7 @@ NTSTATUS WINAPI IoRegisterDeviceInterface( DEVICE_OBJECT *device, const GUID *cl
 
         len = swprintf( device_instance_id + prefix_len,
                         MAX_DEVICE_ID_LEN - prefix_len,
-                        L"#{%08lx-%04x-%04x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x}",
+                        L"#{%08lx-%04x-%04x-%02x%02x-%02x%02x%02x%02x}",
                         class_guid->Data1, class_guid->Data2, class_guid->Data3,
                         class_guid->Data4[0], class_guid->Data4[1], class_guid->Data4[2], class_guid->Data4[3],
                         class_guid->Data4[4], class_guid->Data4[5], class_guid->Data4[6], class_guid->Data4[7] );
@@ -794,7 +799,7 @@ NTSTATUS WINAPI IoRegisterDeviceInterface( DEVICE_OBJECT *device, const GUID *cl
         }
         else
         {
-            swprintf( buf, wcslen( device_instance_id ) + 5, L"\\??\\%s", device_instance_id );
+            swprintf( buf, wcslen( device_instance_id ) + 5, L"\\??\\%ls", device_instance_id );
             RtlInitUnicodeString( symbolic_link, buf );
         }
     }
@@ -811,15 +816,34 @@ NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable 
 {
     struct device_interface *iface;
     LIST_ENTRY *entry;
+    WCHAR *buffer;
+    ULONG length;
 
     TRACE( "interface %s, enable %u\n", debugstr_w( name->Buffer ), enable );
+
+    /* callers pass the symbolic link name built by IoRegisterDeviceInterface(),
+     * which may have the "\??\" prefix that is not part of the stored name */
+    buffer = name->Buffer;
+    length = name->Length;
+
+    {
+        static const WCHAR prefix[] = L"\\??\\";
+        ULONG prefix_len = sizeof(prefix) / sizeof(WCHAR) - 1;
+
+        if (length >= prefix_len * sizeof(WCHAR) &&
+            !memcmp( buffer, prefix, prefix_len * sizeof(WCHAR) ))
+        {
+            buffer += prefix_len;
+            length -= prefix_len * sizeof(WCHAR);
+        }
+    }
 
     for (entry = device_interfaces.Flink;
          entry != &device_interfaces; entry = entry->Flink)
     {
         iface = device_interface_from_entry( entry );
-        if (iface->link_name.Length == name->Length &&
-            !memcmp( iface->link_name.Buffer, name->Buffer, name->Length ))
+        if (iface->link_name.Length == length &&
+            !memcmp( iface->link_name.Buffer, buffer, length ))
             break;
     }
 
