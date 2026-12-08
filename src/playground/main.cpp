@@ -147,6 +147,10 @@ int main(int argc, const char* argv[]) {
             fprintf(stderr, "dows_load_driver(%s): 0x%08x\n", driver_path.c_str(), (unsigned) status);
         }
 
+        /* all drivers are loaded now: start the root-enumerated devices */
+        NTSTATUS status = dows_boot_root_devices();
+        fprintf(stderr, "dows_boot_root_devices(): 0x%08x\n", (unsigned) status);
+
         Sleep(1000000);
 
         /* exercise the PnP teardown path: SURPRISE_REMOVAL + REMOVE_DEVICE

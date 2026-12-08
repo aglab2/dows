@@ -8,7 +8,7 @@
  * the device attach semantics mirror Wine's ntoskrnl.exe implementation.
  *
  * This file implements the pieces needed to bring up root-enumerated devices
- * loaded with dows_load_driver():
+ * loaded with dows_load_driver() and started with dows_boot_root_devices():
  *
  *   1. a PDO is created for the root device (owned by a stand-in "PnP
  *      manager" driver object whose PnP dispatch answers the PDO's IRPs),
@@ -835,7 +835,7 @@ NTSTATUS WINAPI root_pnp_dispatch( DEVICE_OBJECT *device, IRP *irp )
 }
 
 /* Stand-in for the PnP manager: owns the root PDOs created by
- * dows_load_driver(). */
+ * dows_boot_root_device(). */
 DRIVER_OBJECT *get_pnp_manager_driver( void )
 {
     static DRIVER_OBJECT driver;

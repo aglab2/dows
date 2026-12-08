@@ -264,6 +264,28 @@ public:
     DEVICE_OBJECT *pdo() const { return m_pdo; }
     void set_pdo( DEVICE_OBJECT *pdo ) { m_pdo = pdo; }
 
+    /* hardware id of the pending root-enumerated device, if any; the device
+     * stack is started later by dows_boot_root_devices(), once all drivers
+     * have been loaded */
+    const std::wstring &pending_hardware_id() const { return m_pending_hardware_id; }
+    void set_pending_hardware_id( const std::wstring &id ) { m_pending_hardware_id = id; }
+
+    /* creates the PDO, calls AddDevice and starts the device stack;
+     * returns STATUS_SUCCESS when no boot is pending */
+    NTSTATUS boot_root_device()
+    {
+        if (m_pending_hardware_id.empty() || m_pdo) return STATUS_SUCCESS;
+
+        NTSTATUS status;
+        DEVICE_OBJECT *pdo = nullptr;
+        if ((status = dows_boot_root_device( m_driver.get(), m_pending_hardware_id.c_str(),
+                                             &pdo )) != STATUS_SUCCESS)
+            return status;
+
+        m_pdo = pdo;
+        return STATUS_SUCCESS;
+    }
+
     NTSTATUS start( PDRIVER_INITIALIZE entry )
     {
         m_driver->DriverInit = entry;
@@ -285,6 +307,7 @@ private:
     std::unique_ptr<DRIVER_EXTENSION> m_extension;
     std::wstring m_nt_path;  /* DriverName points here */
     DEVICE_OBJECT *m_pdo = nullptr;
+    std::wstring m_pending_hardware_id;
 };
 
 using LoadedDriverPtr = std::unique_ptr<LoadedDriver>;
@@ -358,23 +381,32 @@ NTSTATUS dows_load_driver( const char *path, const struct dows_driver_info *info
            driver->MajorFunction[IRP_MJ_INTERNAL_DEVICE_CONTROL],
            driver->DriverExtension->AddDevice );
 
-    /* root-enumerated device: create the PDO, call AddDevice and start the
-     * device stack (IRP_MN_START_DEVICE) */
+    /* root-enumerated device: remember the hardware id; the PDO is created,
+     * AddDevice called and the device stack started by dows_boot_root_devices()
+     * once all drivers have been loaded, mirroring the PnP manager which does
+     * not start devices before its dependent services are loaded */
     if (info->hardware_id && driver->DriverExtension->AddDevice)
-    {
-        DEVICE_OBJECT *pdo = nullptr;
-
-        if ((status = dows_boot_root_device( driver, info->hardware_id, &pdo )) != STATUS_SUCCESS)
-        {
-            ERR( "failed to boot root device %ls of %s: %#lx\n", info->hardware_id, path, status );
-            loaded->unload();
-            return status;
-        }
-        loaded->set_pdo( pdo );
-    }
+        loaded->set_pending_hardware_id( info->hardware_id );
 
     g_drivers.emplace( service_name, std::move( loaded ) );
     return STATUS_SUCCESS;
+}
+
+NTSTATUS dows_boot_root_devices( void )
+{
+    NTSTATUS last_error = STATUS_SUCCESS;
+
+    for (auto &entry : g_drivers)
+    {
+        NTSTATUS status = entry.second->boot_root_device();
+        if (status != STATUS_SUCCESS)
+        {
+            ERR( "failed to boot root device %ls of %ls: %#lx\n",
+                 entry.second->pending_hardware_id().c_str(), entry.first.c_str(), status );
+            last_error = status;
+        }
+    }
+    return last_error;
 }
 
 NTSTATUS dows_unload_driver( const wchar_t *service_name )
