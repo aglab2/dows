@@ -114,7 +114,8 @@ static NTSTATUS winebus_call(unsigned int code, void *args)
 #if 0
     return WINE_UNIX_CALL(code, args);
 #else
-    __wine_unix_call_funcs[code](args);
+    NTSTATUS s = __wine_unix_call_funcs[code](args);
+    return s;
 #endif
 }
 
@@ -1287,8 +1288,8 @@ static NTSTATUS fdo_pnp_dispatch(DEVICE_OBJECT *device, IRP *irp)
         keyboard_device_create();
 
         if (!sdl_driver_init()) options.disable_input = TRUE;
-        udev_driver_init();
-        iohid_driver_init();
+        // udev_driver_init();
+        // iohid_driver_init();
 
         irp->IoStatus.Status = STATUS_SUCCESS;
         break;

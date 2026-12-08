@@ -105,42 +105,17 @@ int main(int argc, const char* argv[]) {
         NTSTATUS status = dows_load_driver(driver_path.c_str(), &winebus_inf);
         fprintf(stderr, "dows_load_driver(%s): 0x%08x\n", driver_path.c_str(), (unsigned) status);
 
-        /* verify the device-enumeration data was recorded under Enum\<hardware_id>:
-         * Service and ClassGUID are what the SetupDi and CM_Get APIs resolve from */
-        HKEY enum_key;
-        if (!RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"System\\CurrentControlSet\\Enum\\root\\winebus",
-                           0, KEY_READ, &enum_key))
-        {
-            wchar_t buf[128];
-            DWORD len;
-            DWORD type = 0;
-
-            if (!RegQueryValueExW(enum_key, L"Service", NULL, &type, (BYTE *)buf, &len))
-                fprintf(stderr, "  Enum Service:   %ls\n", buf);
-            len = sizeof(buf);
-            if (!RegQueryValueExW(enum_key, L"ClassGUID", NULL, &type, (BYTE *)buf, &len))
-                fprintf(stderr, "  Enum ClassGUID: %ls\n", buf);
-            RegCloseKey(enum_key);
-        }
-        else fprintf(stderr, "  failed to re-open Enum\\root\\winebus key\n");
-
-        /* prove DriverEntry ran by inspecting the instantiated DRIVER_OBJECT */
-        if (PDRIVER_OBJECT driver = dows_get_driver_object(L"winebus"))
-        {
-            fprintf(stderr, "  DRIVER_OBJECT %p: DriverName=%ls\n", driver, driver->DriverName.Buffer);
-            fprintf(stderr, "  IRP_MJ_PNP dispatch:          %p\n", driver->MajorFunction[IRP_MJ_PNP]);
-            fprintf(stderr, "  IRP_MJ_INTERNAL_DEVICE_CONTROL: %p\n", driver->MajorFunction[IRP_MJ_INTERNAL_DEVICE_CONTROL]);
-            fprintf(stderr, "  AddDevice:                    %p\n", driver->DriverExtension->AddDevice);
-            fprintf(stderr, "  DriverUnload:                 %p\n", driver->DriverUnload);
-        }
+        Sleep(1000000);
 
         /* exercise the PnP teardown path: SURPRISE_REMOVAL + REMOVE_DEVICE
          * down the stack, then DriverUnload and image unload */
-        status = dows_unload_driver(L"winebus");
-        fprintf(stderr, "dows_unload_driver(winebus): 0x%08x\n", (unsigned) status);
-        fflush(stderr);
+        // status = dows_unload_driver(L"winebus");
+        // fprintf(stderr, "dows_unload_driver(winebus): 0x%08x\n", (unsigned) status);
+        // 
     }
 
+    fflush(stderr);
+    fflush(stdout);
     _Exit(0);
 
     // Load this library deferred, things explode if you dont
