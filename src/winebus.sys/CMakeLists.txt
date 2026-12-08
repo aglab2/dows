@@ -43,7 +43,26 @@ add_dependencies(winebus_res wrc)
 add_library(winebus SHARED ${COMMON_SOURCES} ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/winebus.res)
 set_target_properties(winebus PROPERTIES
     POSITION_INDEPENDENT_CODE ON
+    BUILD_RPATH "\$ORIGIN"
+    INSTALL_RPATH "\$ORIGIN"
 )
+
+# Bundle libSDL3 next to libwinebus.so so it is found via the $ORIGIN runpath:
+#   - libSDL3.so      (real file, name used by dlopen() in bus_sdl.c)
+#   - libSDL3.so.0    (soname symlink, needed for DT_NEEDED resolution)
+if(SDL_LIBRARY)
+    add_custom_command(TARGET winebus POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${SDL_LIBRARY}" "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libSDL3.so"
+        COMMAND ${CMAKE_COMMAND} -E rm -f
+            "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libSDL3.so.0"
+        COMMAND ${CMAKE_COMMAND} -E create_symlink
+            libSDL3.so "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libSDL3.so.0"
+        DEPENDS "${SDL_LIBRARY}"
+        COMMENT "Bundling libSDL3 next to libwinebus.so"
+        VERBATIM
+    )
+endif()
 
 target_link_options(winebus PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/winebus.sym")
 
@@ -62,7 +81,6 @@ target_compile_options(winebus PRIVATE
 
 target_link_libraries(winebus PRIVATE
     ${UDEV_LIBRARIES}
-    ${SDL_LIBRARY}
     Threads::Threads
     ${CMAKE_DL_LIBS}
     dows

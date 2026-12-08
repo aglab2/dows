@@ -39,6 +39,7 @@ set(COMMON_SOURCES
     thread.c
     services.cpp
     iomanager.cpp
+    kesync.c
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

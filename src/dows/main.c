@@ -2015,3 +2015,15 @@ NTSYSAPI NTSTATUS  WINAPI RtlFindCharInUnicodeString(int,const UNICODE_STRING*,c
 {
     abort();
 }
+
+#include "ddk/wdm.h"
+
+PRKTHREAD WINAPI KeGetCurrentThread(void)
+{
+    return NULL;
+}
+
+NTSTATUS WINAPI ObOpenObjectByPointer(void*,ULONG,PACCESS_STATE,ACCESS_MASK,POBJECT_TYPE,KPROCESSOR_MODE,HANDLE*)
+{
+    abort();
+}

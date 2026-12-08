@@ -182,6 +182,7 @@ void WINAPI KeInitializeEvent( PRKEVENT event, EVENT_TYPE type, BOOLEAN state )
     event->Header.WaitListHead.Flink = NULL;
 }
 
+#if 0
 static void *create_event_object( HANDLE handle )
 {
     EVENT_BASIC_INFORMATION info;
@@ -255,6 +256,7 @@ PKEVENT WINAPI IoCreateNotificationEvent( UNICODE_STRING *name, HANDLE *ret_hand
     *ret_handle = handle;
     return event;
 }
+#endif
 
 /***********************************************************************
  *           KeSetEvent   (NTOSKRNL.EXE.@)
@@ -326,6 +328,7 @@ void WINAPI KeClearEvent( PRKEVENT event )
     KeResetEvent( event );
 }
 
+#if 0
 /***********************************************************************
  *           KeReadStateEvent (NTOSKRNL.EXE.@)
  */
@@ -586,6 +589,7 @@ BOOLEAN WINAPI KeCancelTimer( KTIMER *timer )
 
     return ret;
 }
+#endif
 
 /***********************************************************************
  *           KeDelayExecutionThread  (NTOSKRNL.EXE.@)
@@ -720,6 +724,7 @@ void WINAPI KeReleaseInStackQueuedSpinLock( KLOCK_QUEUE_HANDLE *queue )
 }
 #endif
 
+#if 0
 /***********************************************************************
  *           KeInitializeApc (NTOSKRNL.EXE.@)
  */
@@ -770,6 +775,8 @@ BOOLEAN WINAPI KeAlertThread(PKTHREAD thread, KPROCESSOR_MODE mode)
     return TRUE;
 }
 
+#endif
+
 static KSPIN_LOCK cancel_lock;
 
 /***********************************************************************
@@ -789,6 +796,8 @@ void WINAPI IoReleaseCancelSpinLock( KIRQL irql )
     TRACE("irql %u.\n", irql);
     KeReleaseSpinLock( &cancel_lock, irql );
 }
+
+#if 0
 
 /***********************************************************************
  *           ExfInterlockedRemoveHeadList  (NTOSKRNL.EXE.@)
@@ -1489,3 +1498,4 @@ KDEVICE_QUEUE_ENTRY *WINAPI KeRemoveDeviceQueue( KDEVICE_QUEUE *queue )
 
     return entry;
 }
+#endif
