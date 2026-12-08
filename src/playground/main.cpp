@@ -133,6 +133,11 @@ int main(int argc, const char* argv[]) {
             fprintf(stderr, "  AddDevice:                    %p\n", driver->DriverExtension->AddDevice);
             fprintf(stderr, "  DriverUnload:                 %p\n", driver->DriverUnload);
         }
+
+        /* exercise the PnP teardown path: SURPRISE_REMOVAL + REMOVE_DEVICE
+         * down the stack, then DriverUnload and image unload */
+        status = dows_unload_driver(L"winebus");
+        fprintf(stderr, "dows_unload_driver(winebus): 0x%08x\n", (unsigned) status);
         fflush(stderr);
     }
 

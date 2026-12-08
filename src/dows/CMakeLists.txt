@@ -38,6 +38,7 @@ set(COMMON_SOURCES
     file_kb.c
     thread.c
     services.cpp
+    iomanager.cpp
 )
 
 add_library(dows SHARED ${COMMON_SOURCES})

@@ -38,7 +38,10 @@ struct dows_driver_info
  * service key under HKLM\System\CurrentControlSet\Services and, when the inf
  * provides a hardware id, the device-enumeration data under
  * HKLM\System\CurrentControlSet\Enum\<hardware_id>, instantiates a
- * DRIVER_OBJECT and invokes the image's DriverEntry. */
+ * DRIVER_OBJECT and invokes the image's DriverEntry. When the image provides
+ * an AddDevice entry point and the inf provides a hardware id, the device is
+ * treated as root-enumerated: a PDO is created for it, AddDevice is called
+ * with the PDO and the device stack is started with IRP_MN_START_DEVICE. */
 NTSTATUS dows_load_driver( const char *path, const struct dows_driver_info *info );
 
 /* Unloads a driver previously loaded with dows_load_driver(): invokes

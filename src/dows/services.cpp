@@ -80,21 +80,6 @@ CONFIGRET WINAPI CM_Get_Device_Interface_List_SizeW(ULONG *len, GUID *class_, DE
     return -1;
 }
 
-void WINAPI IoDetachDevice(PDEVICE_OBJECT pdo)
-{
-    abort();
-}
-
-void WINAPI IoInvalidateDeviceRelations(PDEVICE_OBJECT,DEVICE_RELATION_TYPE)
-{
-    abort();
-}
-
-PDEVICE_OBJECT WINAPI IoAttachDeviceToDeviceStack(PDEVICE_OBJECT,PDEVICE_OBJECT)
-{
-    abort();
-}
-
 PVOID WINAPI RtlReAllocateHeap(HANDLE hndl, ULONG flags, PVOID ptr, SIZE_T size)
 {
     if (flags) abort();
@@ -110,26 +95,6 @@ void WINAPI ExFreePool(PVOID ptr)
 PVOID WINAPI ExAllocatePool(POOL_TYPE pt, SIZE_T sz)
 {
     return malloc(sz);
-}
-
-VOID      WINAPI IoCompleteRequest(IRP*,UCHAR)
-{
-    abort();
-}
-
-NTSTATUS  WINAPI IoCreateDevice(DRIVER_OBJECT*,ULONG,UNICODE_STRING*,DEVICE_TYPE,ULONG,BOOLEAN,DEVICE_OBJECT**)
-{
-    abort();
-}
-
-void      WINAPI IoDeleteDevice(DEVICE_OBJECT*)
-{
-    abort();
-}
-
-NTSTATUS  WINAPI IoCallDriver(DEVICE_OBJECT*,IRP*)
-{
-    abort();
 }
 
 void    FASTCALL ObfReferenceObject(void*)
@@ -264,6 +229,13 @@ NTSTATUS register_device_values( const struct dows_driver_info &info )
     return status;
 }
 
+extern "C"
+{
+NTSTATUS dows_boot_root_device( PDRIVER_OBJECT driver, const wchar_t *hardware_id,
+                                DEVICE_OBJECT **pdo );
+NTSTATUS dows_shutdown_root_device( DEVICE_OBJECT *pdo );
+}
+
 /* An image loaded with DriverEntry invoked and a DRIVER_OBJECT instantiated */
 class LoadedDriver
 {
@@ -288,6 +260,10 @@ public:
 
     PDRIVER_OBJECT driver() const { return m_driver.get(); }
 
+    /* PDO of the root-enumerated device, if the driver was booted */
+    DEVICE_OBJECT *pdo() const { return m_pdo; }
+    void set_pdo( DEVICE_OBJECT *pdo ) { m_pdo = pdo; }
+
     NTSTATUS start( PDRIVER_INITIALIZE entry )
     {
         m_driver->DriverInit = entry;
@@ -296,6 +272,10 @@ public:
 
     void unload()
     {
+        /* tear the device stack down before unloading the driver image */
+        if (m_pdo) dows_shutdown_root_device( m_pdo );
+        m_pdo = nullptr;
+
         if (m_driver->DriverUnload) m_driver->DriverUnload( m_driver.get() );
     }
 
@@ -304,6 +284,7 @@ private:
     std::unique_ptr<DRIVER_OBJECT> m_driver;
     std::unique_ptr<DRIVER_EXTENSION> m_extension;
     std::wstring m_nt_path;  /* DriverName points here */
+    DEVICE_OBJECT *m_pdo = nullptr;
 };
 
 using LoadedDriverPtr = std::unique_ptr<LoadedDriver>;
@@ -376,6 +357,21 @@ NTSTATUS dows_load_driver( const char *path, const struct dows_driver_info *info
            driver->MajorFunction[IRP_MJ_PNP],
            driver->MajorFunction[IRP_MJ_INTERNAL_DEVICE_CONTROL],
            driver->DriverExtension->AddDevice );
+
+    /* root-enumerated device: create the PDO, call AddDevice and start the
+     * device stack (IRP_MN_START_DEVICE) */
+    if (info->hardware_id && driver->DriverExtension->AddDevice)
+    {
+        DEVICE_OBJECT *pdo = nullptr;
+
+        if ((status = dows_boot_root_device( driver, info->hardware_id, &pdo )) != STATUS_SUCCESS)
+        {
+            ERR( "failed to boot root device %ls of %s: %#lx\n", info->hardware_id, path, status );
+            loaded->unload();
+            return status;
+        }
+        loaded->set_pdo( pdo );
+    }
 
     g_drivers.emplace( service_name, std::move( loaded ) );
     return STATUS_SUCCESS;
