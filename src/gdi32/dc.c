@@ -228,7 +228,7 @@ static driver_entry_point load_driver( LPCWSTR name )
         WCHAR path[MAX_PATH];
 
         GetSystemDirectoryW( path, MAX_PATH );
-        swprintf( path + wcslen(path), MAX_PATH - wcslen(path), L"\\spool\\drivers\\%s\\3\\%s",
+        swprintf( path + wcslen(path), MAX_PATH - wcslen(path), L"\\spool\\drivers\\%ls\\3\\%ls",
                   printer_env, name );
         if (!(module = LoadLibraryW( path ))) return NULL;
     }

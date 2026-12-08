@@ -332,7 +332,7 @@ int dinput_device_object_index_from_id( IDirectInputDevice8W *iface, DWORD id )
  */
 static HKEY get_mapping_key( const WCHAR *device, const WCHAR *username, const WCHAR *guid, BOOL delete )
 {
-    static const WCHAR format[] = L"Software\\Wine\\DirectInput\\Mappings\\%s\\%s\\%s";
+    static const WCHAR format[] = L"Software\\Wine\\DirectInput\\Mappings\\%ls\\%ls\\%ls";
     SIZE_T len = wcslen( format ) + wcslen( username ) + wcslen( device ) + wcslen( guid ) + 1;
     WCHAR *keyname;
     HKEY hkey;

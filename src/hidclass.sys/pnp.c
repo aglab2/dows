@@ -286,9 +286,9 @@ static NTSTATUS create_child_pdos( minidriver *minidriver, DEVICE_OBJECT *device
 
         if (fdo->device_desc.CollectionDescLength > 1)
         {
-            swprintf( pdo->base.device_id, ARRAY_SIZE(pdo->base.device_id), L"%s&Col%02d",
+            swprintf( pdo->base.device_id, ARRAY_SIZE(pdo->base.device_id), L"%ls&Col%02d",
                       fdo->base.device_id, pdo->collection_desc->CollectionNumber );
-            swprintf( pdo->base.instance_id, ARRAY_SIZE(pdo->base.instance_id), L"%u&%s&%x&%u&%04u",
+            swprintf( pdo->base.instance_id, ARRAY_SIZE(pdo->base.instance_id), L"%u&%ls&%x&%u&%04u",
                       fdo->attrs.VersionNumber, fdo->serial, 0, 0, i );
         }
         else
