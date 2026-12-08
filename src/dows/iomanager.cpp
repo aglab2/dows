@@ -73,8 +73,81 @@ PIRP WINAPI IoAllocateIrp( CCHAR stack_size, BOOLEAN charge_quota )
 
 void WINAPI IoFreeIrp( IRP *irp )
 {
-    /* FIXME: free the MDL chain and buffered I/O once those are implemented */
+    /* FIXME: free buffered I/O once that is implemented */
+    MDL *mdl;
+
+    while ((mdl = irp->MdlAddress))
+    {
+        irp->MdlAddress = mdl->Next;
+        free( mdl );
+    }
+
     free( irp );
+}
+
+/* MDLs: dows has no paging, so an MDL just wraps a caller-supplied buffer. */
+
+MDL *WINAPI IoAllocateMdl( void *virtual_address, ULONG length, BOOLEAN secondary,
+                           BOOLEAN irq_buffer, IRP *irp )
+{
+    MDL *mdl;
+
+    TRACE( "%p, %lu, %u, %u, %p\n", virtual_address, length, secondary, irq_buffer, irp );
+
+    if (!(mdl = (MDL *)calloc( 1, sizeof(MDL) ))) return NULL;
+
+    mdl->Size = sizeof(MDL);
+    mdl->StartVa = virtual_address;
+    mdl->MappedSystemVa = virtual_address;
+    mdl->MdlFlags = MDL_MAPPED_TO_SYSTEM_VA;
+    mdl->ByteCount = length;
+
+    if (irp)
+    {
+        mdl->Next = irp->MdlAddress;
+        irp->MdlAddress = mdl;
+    }
+
+    return mdl;
+}
+
+void WINAPI IoFreeMdl( MDL *mdl )
+{
+    free( mdl );
+}
+
+PVOID WINAPI MmMapLockedPagesSpecifyCache( PMDLX mdl, KPROCESSOR_MODE access_mode,
+                                           MEMORY_CACHING_TYPE cache_type,
+                                           PVOID requested_address, ULONG fixup,
+                                           MM_PAGE_PRIORITY priority )
+{
+    /* nothing is paged, so the MDL is already mapped to system VA */
+    return mdl->MappedSystemVa;
+}
+
+/***********************************************************************
+ *              kernel synchronization
+ *
+ * dows has no kernel, so kernel objects are plain flag variables. IRPs
+ * dispatched through IoCallDriver() complete synchronously on the caller's
+ * thread, but bus threads also complete IRPs asynchronously, so waits poll
+ * the signal state.
+ * FIXME: implement proper waiter bookkeeping like Wine's sync.c.
+ */
+
+void WINAPI KeInitializeEvent( PRKEVENT event, EVENT_TYPE type, BOOLEAN state )
+{
+    TRACE( "event %p, type %u, state %u\n", event, type, state );
+
+    RtlZeroMemory( event, sizeof(*event) );
+    event->Header.SignalState = state;
+    InitializeListHead( &event->Header.WaitListHead );
+}
+
+void WINAPI KeClearEvent( PRKEVENT event )
+{
+    TRACE( "event %p\n", event );
+    event->Header.SignalState = FALSE;
 }
 
 /* Minimal event signaling; the waiter bookkeeping of Wine's sync.c is not
@@ -83,6 +156,207 @@ LONG WINAPI KeSetEvent( PRKEVENT event, KPRIORITY increment, BOOLEAN wait )
 {
     TRACE( "event %p, increment %ld, wait %u\n", event, increment, wait );
     return InterlockedExchange( &event->Header.SignalState, TRUE );
+}
+
+// TODO: This looks very broken, move to sync.c
+static NTSTATUS ke_wait_for_events( ULONG count, void **objects, WAIT_TYPE wait_type,
+                                    LARGE_INTEGER *timeout )
+{
+    ULONGLONG start = GetTickCount64();
+
+    for (;;)
+    {
+        ULONG i, signaled = 0;
+
+        for (i = 0; i < count; i++)
+            signaled += ((PRKEVENT)objects[i])->Header.SignalState != FALSE;
+
+        if (wait_type == WaitAll ? signaled == count : signaled != 0)
+            return STATUS_SUCCESS;
+
+        if (timeout)
+        {
+            /* timeouts are negative 100ns intervals */
+            ULONGLONG ms = (ULONGLONG)(timeout->QuadPart / -10000);
+            if (GetTickCount64() - start >= ms) return STATUS_TIMEOUT;
+        }
+
+        Sleep( 0 );
+    }
+}
+
+NTSTATUS WINAPI KeWaitForMultipleObjects( ULONG count, void **objects, WAIT_TYPE wait_type,
+                                          KWAIT_REASON reason, KPROCESSOR_MODE mode,
+                                          BOOLEAN alertable, LARGE_INTEGER *timeout,
+                                          KWAIT_BLOCK *wait_block )
+{
+    TRACE( "%u, %p, %u\n", count, objects, wait_type );
+    return ke_wait_for_events( count, objects, wait_type, timeout );
+}
+
+NTSTATUS WINAPI KeWaitForSingleObject( void *obj, KWAIT_REASON reason,
+                                       KPROCESSOR_MODE mode, BOOLEAN alertable,
+                                       LARGE_INTEGER *timeout )
+{
+    return ke_wait_for_events( 1, &obj, WaitAny, timeout );
+}
+
+/* dows does not dispatch on multiple processors yet, so spin locks are no-ops.
+ * FIXME: add real locking once driver code actually runs concurrently. */
+
+KIRQL WINAPI KeAcquireSpinLockRaiseToDpc( KSPIN_LOCK *lock )
+{
+    return 0;  /* PASSIVE_LEVEL */
+}
+
+void WINAPI KeReleaseSpinLock( KSPIN_LOCK *lock, KIRQL old_irql )
+{
+}
+
+void WINAPI IoReleaseCancelSpinLock( KIRQL irql )
+{
+}
+
+PKTHREAD WINAPI KeGetCurrentThread( void )
+{
+    FIXME( "stub: no kernel threads in dows\n" );
+    return NULL;
+}
+
+/***********************************************************************
+ *              synchronous IRP builders
+ *
+ * Ports of Wine's ntoskrnl implementations, adapted to dows' IRP layout.
+ */
+
+PIRP WINAPI IoBuildDeviceIoControlRequest( ULONG code, PDEVICE_OBJECT device,
+                                           PVOID in_buff, ULONG in_len,
+                                           PVOID out_buff, ULONG out_len,
+                                           BOOLEAN internal, PKEVENT event,
+                                           PIO_STATUS_BLOCK iosb )
+{
+    PIRP irp;
+    PIO_STACK_LOCATION irpsp;
+    MDL *mdl;
+
+    TRACE( "%lx, %p, %p, %lu, %p, %lu, %u, %p, %p\n",
+           code, device, in_buff, in_len, out_buff, out_len, internal, event, iosb );
+
+    if (!device) return NULL;
+
+    if (!(irp = IoAllocateIrp( device->StackSize, FALSE ))) return NULL;
+
+    irpsp = IoGetNextIrpStackLocation( irp );
+    irpsp->MajorFunction = internal ? IRP_MJ_INTERNAL_DEVICE_CONTROL : IRP_MJ_DEVICE_CONTROL;
+    irpsp->Parameters.DeviceIoControl.IoControlCode = code;
+    irpsp->Parameters.DeviceIoControl.InputBufferLength = in_len;
+    irpsp->Parameters.DeviceIoControl.OutputBufferLength = out_len;
+    irpsp->DeviceObject = NULL;
+    irpsp->CompletionRoutine = NULL;
+
+    switch (code & 3)
+    {
+    case METHOD_BUFFERED:
+        irp->AssociatedIrp.SystemBuffer = in_buff;
+        break;
+
+    case METHOD_IN_DIRECT:
+    case METHOD_OUT_DIRECT:
+        irp->AssociatedIrp.SystemBuffer = in_buff;
+
+        if (!(mdl = IoAllocateMdl( out_buff, out_len, FALSE, FALSE, irp )))
+        {
+            IoFreeIrp( irp );
+            return NULL;
+        }
+
+        mdl->MdlFlags |= MDL_MAPPED_TO_SYSTEM_VA;
+        mdl->MappedSystemVa = out_buff;
+        break;
+
+    case METHOD_NEITHER:
+        irpsp->Parameters.DeviceIoControl.Type3InputBuffer = in_buff;
+        break;
+    }
+
+    irp->RequestorMode = KernelMode;
+    irp->UserBuffer = out_buff;
+    irp->UserIosb = iosb;
+    irp->UserEvent = event;
+    irp->Tail.Overlay.Thread = (PETHREAD)KeGetCurrentThread();
+    return irp;
+}
+
+PIRP WINAPI IoBuildAsynchronousFsdRequest( ULONG major_function, DEVICE_OBJECT *device,
+                                           void *buffer, ULONG length,
+                                           LARGE_INTEGER *start_offset,
+                                           IO_STATUS_BLOCK *iosb )
+{
+    PIRP irp;
+    PIO_STACK_LOCATION irpsp;
+
+    TRACE( "%lu, %p, %p, %lu, %p, %p\n",
+           major_function, device, buffer, length, start_offset, iosb );
+
+    if (!(irp = IoAllocateIrp( device->StackSize, FALSE ))) return NULL;
+
+    irpsp = IoGetNextIrpStackLocation( irp );
+    irpsp->MajorFunction = major_function;
+    irpsp->DeviceObject = NULL;
+    irpsp->CompletionRoutine = NULL;
+
+    irp->AssociatedIrp.SystemBuffer = buffer;
+
+    if (device->Flags & DO_DIRECT_IO)
+    {
+        MDL *mdl = IoAllocateMdl( buffer, length, FALSE, FALSE, irp );
+        if (!mdl)
+        {
+            IoFreeIrp( irp );
+            return NULL;
+        }
+
+        mdl->MdlFlags |= MDL_MAPPED_TO_SYSTEM_VA;
+        mdl->MappedSystemVa = buffer;
+    }
+
+    switch (major_function)
+    {
+    case IRP_MJ_READ:
+        irpsp->Parameters.Read.Length = length;
+        irpsp->Parameters.Read.ByteOffset.QuadPart = start_offset ? start_offset->QuadPart : 0;
+        break;
+
+    case IRP_MJ_WRITE:
+        irpsp->Parameters.Write.Length = length;
+        irpsp->Parameters.Write.ByteOffset.QuadPart = start_offset ? start_offset->QuadPart : 0;
+        break;
+    }
+
+    irp->RequestorMode = KernelMode;
+    irp->UserIosb = iosb;
+    irp->UserEvent = NULL;
+    irp->UserBuffer = buffer;
+    irp->Tail.Overlay.Thread = (PETHREAD)KeGetCurrentThread();
+    return irp;
+}
+
+PIRP WINAPI IoBuildSynchronousFsdRequest( ULONG major_function, PDEVICE_OBJECT device,
+                                          PVOID buffer, ULONG length,
+                                          PLARGE_INTEGER start_offset, PKEVENT event,
+                                          PIO_STATUS_BLOCK iosb )
+{
+    PIRP irp;
+
+    TRACE( "%lu, %p, %p, %lu, %p, %p\n",
+           major_function, device, buffer, length, start_offset, iosb );
+
+    if (!(irp = IoBuildAsynchronousFsdRequest( major_function, device, buffer, length,
+                                               start_offset, iosb )))
+        return NULL;
+
+    irp->UserEvent = event;
+    return irp;
 }
 
 /***********************************************************************
@@ -154,6 +428,203 @@ void WINAPI IoDetachDevice( DEVICE_OBJECT *device )
 void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_TYPE type )
 {
     FIXME( "device %p, relation %#x: not implemented, ignoring\n", device, type );
+}
+
+/***********************************************************************
+ *              device interfaces
+ *
+ * Wine's ntoskrnl keeps a red-black tree of device interfaces, creates
+ * registry entries and symlinks and broadcasts device change notifications.
+ * dows only records the registered interfaces, which is enough for class
+ * drivers to bring their device stacks up.
+ * FIXME: expose registered interfaces to the user-mode SetupDi/CM APIs and
+ * send the arrival/removal broadcasts.
+ */
+
+struct device_interface
+{
+    LIST_ENTRY entry;
+    DEVICE_OBJECT *device;
+    GUID class_guid;
+    UNICODE_STRING link_name;
+    BOOLEAN enabled;
+};
+
+static LIST_ENTRY device_interfaces;
+
+static void init_device_interfaces( void )
+{
+    static bool initialized;
+
+    if (!initialized)
+    {
+        InitializeListHead( &device_interfaces );
+        initialized = true;
+    }
+}
+
+/* Sends a synchronous BusQueryDeviceID/BusQueryInstanceID request down the
+ * stack of a device and returns the ExAllocatePool()ed id. */
+static NTSTATUS query_device_id( DEVICE_OBJECT *device, BUS_QUERY_ID_TYPE type, WCHAR **ret )
+{
+    IRP *irp;
+    IO_STACK_LOCATION *irpsp;
+    IO_STATUS_BLOCK io;
+    KEVENT event;
+
+    KeInitializeEvent( &event, NotificationEvent, FALSE );
+
+    if (!(irp = IoBuildSynchronousFsdRequest( IRP_MJ_PNP, device, NULL, 0, NULL, &event, &io )))
+        return STATUS_NO_MEMORY;
+
+    irpsp = IoGetNextIrpStackLocation( irp );
+    irpsp->MinorFunction = IRP_MN_QUERY_ID;
+    irpsp->Parameters.QueryId.IdType = type;
+
+    if (IoCallDriver( device, irp ) == STATUS_PENDING)
+        KeWaitForSingleObject( &event, Executive, KernelMode, FALSE, NULL );
+
+    if (io.Status != STATUS_SUCCESS || !io.Information)
+        return io.Status ? io.Status : STATUS_NO_MEMORY;
+
+    *ret = (WCHAR *)io.Information;
+    return STATUS_SUCCESS;
+}
+
+NTSTATUS WINAPI IoRegisterDeviceInterface( DEVICE_OBJECT *device, const GUID *class_guid,
+                                           UNICODE_STRING *refstr, UNICODE_STRING *symbolic_link )
+{
+    struct device_interface *iface;
+    WCHAR device_instance_id[MAX_DEVICE_ID_LEN];
+    WCHAR *id;
+    int len;
+    NTSTATUS status;
+
+    TRACE( "device %p, class_guid %s, refstr %s, symbolic_link %p\n",
+           device, debugstr_guid( class_guid ), debugstr_us( refstr ), symbolic_link );
+
+    init_device_interfaces();
+
+    /* build "<device id>\<instance id>" like Wine does */
+    if ((status = query_device_id( device, BusQueryDeviceID, &id )))
+    {
+        ERR( "failed to get device id, status %#lx\n", status );
+        return status;
+    }
+    wcscpy( device_instance_id, id );
+    ExFreePool( id );
+
+    len = wcslen( device_instance_id );
+    if ((status = query_device_id( device, BusQueryInstanceID, &id )))
+    {
+        ERR( "failed to get instance id, status %#lx\n", status );
+        return status;
+    }
+    device_instance_id[len] = '\\';
+    wcscpy( device_instance_id + len + 1, id );
+    ExFreePool( id );
+
+    /* append "#{class guid}" */
+    {
+        size_t prefix_len = wcslen( device_instance_id );
+
+        len = swprintf( device_instance_id + prefix_len,
+                        MAX_DEVICE_ID_LEN - prefix_len,
+                        L"#{%08lx-%04x-%04x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x}",
+                        class_guid->Data1, class_guid->Data2, class_guid->Data3,
+                        class_guid->Data4[0], class_guid->Data4[1], class_guid->Data4[2], class_guid->Data4[3],
+                        class_guid->Data4[4], class_guid->Data4[5], class_guid->Data4[6], class_guid->Data4[7] );
+        if (len < 0 || (size_t)len >= MAX_DEVICE_ID_LEN - prefix_len)
+            return STATUS_BUFFER_TOO_SMALL;
+    }
+
+    if (refstr)
+    {
+        if (wcslen( device_instance_id ) + refstr->Length / sizeof(WCHAR) + 2 >= MAX_DEVICE_ID_LEN)
+            return STATUS_BUFFER_TOO_SMALL;
+        wcscat( device_instance_id, L"\\" );
+        wcscat( device_instance_id, refstr->Buffer );
+    }
+
+    TRACE( "interface %s\n", debugstr_w( device_instance_id ) );
+
+    iface = (struct device_interface *)calloc( 1, sizeof(*iface) );
+    if (!iface) return STATUS_NO_MEMORY;
+
+    iface->device = device;
+    iface->class_guid = *class_guid;
+
+    /* the link name lives in heap memory so that the caller can free it with
+     * RtlFreeUnicodeString() */
+    {
+        WCHAR *buf = (WCHAR *)RtlAllocateHeap( GetProcessHeap(), 0,
+                                               (wcslen( device_instance_id ) + 1) * sizeof(WCHAR) );
+        if (!buf)
+        {
+            free( iface );
+            return STATUS_NO_MEMORY;
+        }
+        wcscpy( buf, device_instance_id );
+        RtlInitUnicodeString( &iface->link_name, buf );
+    }
+
+    InsertTailList( &device_interfaces, &iface->entry );
+
+    if (symbolic_link)
+    {
+        WCHAR *buf = (WCHAR *)RtlAllocateHeap( GetProcessHeap(), 0,
+                                               (wcslen( device_instance_id ) + 5) * sizeof(WCHAR) );
+        if (!buf)
+        {
+            /* the interface stays registered, like Wine does */
+            FIXME( "out of memory duplicating interface link name\n" );
+        }
+        else
+        {
+            swprintf( buf, wcslen( device_instance_id ) + 5, L"\\??\\%s", device_instance_id );
+            RtlInitUnicodeString( symbolic_link, buf );
+        }
+    }
+
+    return STATUS_SUCCESS;
+}
+
+static struct device_interface *device_interface_from_entry( LIST_ENTRY *entry )
+{
+    return (struct device_interface *)((char *)entry - offsetof( struct device_interface, entry ));
+}
+
+NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable )
+{
+    struct device_interface *iface;
+    LIST_ENTRY *entry;
+
+    TRACE( "interface %s, enable %u\n", debugstr_w( name->Buffer ), enable );
+
+    for (entry = device_interfaces.Flink;
+         entry != &device_interfaces; entry = entry->Flink)
+    {
+        iface = device_interface_from_entry( entry );
+        if (iface->link_name.Length == name->Length &&
+            !memcmp( iface->link_name.Buffer, name->Buffer, name->Length ))
+            break;
+    }
+
+    if (entry == &device_interfaces)
+    {
+        ERR( "interface %s not found\n", debugstr_w( name->Buffer ) );
+        return STATUS_OBJECT_NAME_NOT_FOUND;
+    }
+
+    if (iface->enabled == enable)
+        return enable ? STATUS_OBJECT_NAME_EXISTS : STATUS_OBJECT_NAME_NOT_FOUND;
+
+    iface->enabled = enable;
+
+    /* FIXME: create/remove the device symlink and broadcast
+     * DBT_DEVICEARRIVAL/DBT_DEVICEREMOVECOMPLETE like Wine does */
+
+    return STATUS_SUCCESS;
 }
 
 /***********************************************************************

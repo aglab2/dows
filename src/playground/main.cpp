@@ -82,28 +82,70 @@ extern "C" void dows_init(HMODULE hm);
 int main(int argc, const char* argv[]) {
     dows_init((HMODULE) &__ImageBase);
 
-    /* Load the Wine HID bus driver, with all the inf data baked in */
     {
         static const GUID GUID_CLASS_SYSTEM =
             { 0x4d36e97d, 0xe325, 0x11ce, { 0x8b, 0xcf, 0x08, 0x00, 0x2b, 0xe1, 0x03, 0x18 } };
+        static const GUID GUID_CLASS_HID =
+            { 0x745a17a0, 0x74d3, 0x11d0, { 0xb6, 0xfe, 0x00, 0xa0, 0xc9, 0x0f, 0x57, 0xda } };
 
-        struct dows_driver_info winebus_inf = {
-            L"winebus",                 /* service_name */
-            L"Wine HID bus driver",     /* description */
-            L"Wine HID bus",            /* display_name */
-            L"%12%\\winebus.sys",       /* service_binary */
-            L"WinePlugPlay",            /* load_order_group */
-            1,                          /* service_type: SERVICE_KERNEL_DRIVER */
-            3,                          /* start_type: SERVICE_DEMAND_START */
-            1,                          /* error_control: SERVICE_ERROR_NORMAL */
-            0,                          /* tag */
-            &GUID_CLASS_SYSTEM,         /* class_guid */
-            L"root\\winebus",           /* hardware_id */
+        struct driver_entry
+        {
+            const char *lib;                    /* library, relative to the bin dir */
+            struct dows_driver_info inf;        /* .inf data, see the .inf files */
         };
 
-        std::string driver_path = std::string(get_bindir(*argv)) + "/lib/libwinebus.so";
-        NTSTATUS status = dows_load_driver(driver_path.c_str(), &winebus_inf);
-        fprintf(stderr, "dows_load_driver(%s): 0x%08x\n", driver_path.c_str(), (unsigned) status);
+        static const driver_entry drivers[] = {
+            { "/lib/libhidclass.so", {        /* hidclass.sys/input.inf */
+                L"hidclass",
+                L"Human Interface Device Class Driver",
+                L"HIDClass Driver",
+                L"%12%\\hidclass.sys",
+                L"WinePlugPlay",
+                1, 3, 1, 0,
+                &GUID_CLASS_HID,
+                nullptr,  /* input.inf installs no service for HID_DEVICE */
+            } },
+            { "/lib/libwinebus.so", {         /* winebus.sys/winebus.inf */
+                L"winebus",
+                L"Wine HID bus driver",
+                L"Wine HID bus",
+                L"%12%\\winebus.sys",
+                L"WinePlugPlay",
+                1, 3, 1, 0,
+                &GUID_CLASS_SYSTEM,
+                L"root\\winebus",
+            } },
+            { "/lib/libwinehid.so", {         /* winehid.sys/winehid.inf */
+                L"winehid",
+                L"Wine HID Minidriver",
+                L"Wine HID",
+                L"%12%\\winehid.sys",
+                L"WinePlugPlay",
+                1, 3, 1, 0,
+                &GUID_CLASS_HID,
+                nullptr,  /* minidriver: attaches to winebus child devices (WINE_COMP_HID),
+                           * not root-enumerated; DriverEntry registration is enough */
+            } },
+            { "/lib/libwinexinput.so", {      /* winexinput.sys/winexinput.inf */
+                L"xinput",
+                L"Wine XInput device driver",
+                L"Wine XInput",
+                L"%12%\\winexinput.sys",
+                L"WinePlugPlay",
+                1, 3, 1, 0,
+                &GUID_CLASS_SYSTEM,
+                nullptr,  /* bus extender: attaches to winebus child devices
+                           * (WINE_COMP_XINPUT), not root-enumerated */
+            } },
+        };
+
+        std::string bindir = get_bindir(*argv);
+        for (const driver_entry &drv : drivers)
+        {
+            std::string driver_path = bindir + drv.lib;
+            NTSTATUS status = dows_load_driver(driver_path.c_str(), &drv.inf);
+            fprintf(stderr, "dows_load_driver(%s): 0x%08x\n", driver_path.c_str(), (unsigned) status);
+        }
 
         Sleep(1000000);
 
