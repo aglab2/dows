@@ -1,6 +1,5 @@
 #include <windows.h>
 
-#include <cfgmgr32.h>
 #include <setupapi.h>
 #include <winternl.h>
 
@@ -60,24 +59,6 @@ BOOL WINAPI SetupDiDestroyDeviceInfoList(HDEVINFO)
 {
     printf("%s\n", __func__);
     return TRUE;
-}
-
-CONFIGRET WINAPI CM_Get_Device_Interface_PropertyW(const WCHAR *iface, const DEVPROPKEY *key, DEVPROPTYPE *type, BYTE *buffer, ULONG *size, ULONG flags)
-{
-    printf("%s\n", __func__);
-    abort();
-}
-
-CONFIGRET WINAPI CM_Get_Device_Interface_ListW(GUID *class_, DEVINSTID_W interface_id, WCHAR *buffer, ULONG len, ULONG flags)
-{
-    printf("%s\n", __func__);
-    abort();
-}
-
-CONFIGRET WINAPI CM_Get_Device_Interface_List_SizeW(ULONG *len, GUID *class_, DEVINSTID_W interface_id, ULONG flags)
-{
-    printf("%s\n", __func__);
-    return -1;
 }
 
 PVOID WINAPI RtlReAllocateHeap(HANDLE hndl, ULONG flags, PVOID ptr, SIZE_T size)

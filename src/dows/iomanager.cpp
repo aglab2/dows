@@ -17,10 +17,13 @@
  *      the bus driver (e.g. winebus starts its bus threads there).
  */
 
+#define INITGUID
+
 #include <windows.h>
 #include <winioctl.h>
 #include <winternl.h>
 #include <cfgmgr32.h>
+#include <devpkey.h>
 #include <wchar.h>
 
 #include <algorithm>
@@ -862,6 +865,153 @@ NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable 
      * DBT_DEVICEARRIVAL/DBT_DEVICEREMOVECOMPLETE like Wine does */
 
     return STATUS_SUCCESS;
+}
+
+/***********************************************************************
+ *              device interface enumeration (cfgmgr32)
+ *
+ * Exposes the interfaces registered above to user-mode consumers through
+ * the CM_Get_Device_Interface_*() APIs. dinput's joystick enumeration,
+ * for example, lists the GUID_DEVINTERFACE_HID interfaces this way.
+ */
+
+/* Whether a registered interface passes a CM_Get_Device_Interface_List*()
+ * filter. */
+static BOOL interface_matches_filter( const struct device_interface *iface, const GUID *class_guid,
+                                      const WCHAR *instance_id, ULONG flags )
+{
+    /* CM_GET_DEVICE_INTERFACE_LIST_PRESENT only reports interfaces that
+     * are currently enabled */
+    if (!(flags & CM_GET_DEVICE_INTERFACE_LIST_ALL_DEVICES) && !iface->enabled) return FALSE;
+    if (!IsEqualGUID( *class_guid, iface->class_guid )) return FALSE;
+
+    /* instance_id, when given, must be a prefix of the link name, i.e. of
+     * the "<device id>\<instance id>" portion of the interface path */
+    if (instance_id && *instance_id &&
+        wcsncmp( iface->link_name.Buffer, instance_id, wcslen( instance_id ) ))
+        return FALSE;
+
+    return TRUE;
+}
+
+/* Size in characters of the multi-string buffer that CM_Get_Device_Interface_ListW()
+ * produces for the interfaces matching the filter, including the trailing
+ * double null terminator. */
+static ULONG device_interface_list_size( const GUID *class_guid, const WCHAR *instance_id,
+                                         ULONG flags )
+{
+    ULONG size = 1;
+    LIST_ENTRY *entry;
+
+    init_device_interfaces();
+
+    for (entry = device_interfaces.Flink; entry != &device_interfaces; entry = entry->Flink)
+    {
+        struct device_interface *iface = device_interface_from_entry( entry );
+
+        if (interface_matches_filter( iface, class_guid, instance_id, flags ))
+            size += wcslen( iface->link_name.Buffer ) + 1;
+    }
+    return size + 1;
+}
+
+static struct device_interface *find_device_interface( const WCHAR *name )
+{
+    LIST_ENTRY *entry;
+
+    init_device_interfaces();
+
+    for (entry = device_interfaces.Flink; entry != &device_interfaces; entry = entry->Flink)
+    {
+        struct device_interface *iface = device_interface_from_entry( entry );
+
+        if (!wcscmp( iface->link_name.Buffer, name )) return iface;
+    }
+    return NULL;
+}
+
+CONFIGRET WINAPI CM_Get_Device_Interface_List_SizeW( ULONG *size, GUID *class_guid,
+                                                     DEVINSTID_W instance_id, ULONG flags )
+{
+    TRACE( "%p, %s, %s, %#lx\n", size, debugstr_guid( class_guid ),
+           debugstr_w( instance_id ), flags );
+
+    if (!size || !class_guid) return CR_INVALID_POINTER;
+    if (flags & ~CM_GET_DEVICE_INTERFACE_LIST_BITS) return CR_INVALID_FLAG;
+
+    *size = device_interface_list_size( class_guid, instance_id, flags );
+    return CR_SUCCESS;
+}
+
+CONFIGRET WINAPI CM_Get_Device_Interface_ListW( GUID *class_guid, DEVINSTID_W instance_id,
+                                                WCHAR *buffer, ULONG size, ULONG flags )
+{
+    ULONG used = 0;
+    LIST_ENTRY *entry;
+
+    TRACE( "%s, %s, %p, %lu, %#lx\n", debugstr_guid( class_guid ), debugstr_w( instance_id ),
+           buffer, size, flags );
+
+    if (!class_guid || !buffer) return CR_INVALID_POINTER;
+    if (flags & ~CM_GET_DEVICE_INTERFACE_LIST_BITS) return CR_INVALID_FLAG;
+
+    init_device_interfaces();
+
+    for (entry = device_interfaces.Flink; entry != &device_interfaces; entry = entry->Flink)
+    {
+        struct device_interface *iface = device_interface_from_entry( entry );
+        ULONG len;
+
+        if (!interface_matches_filter( iface, class_guid, instance_id, flags )) continue;
+
+        len = wcslen( iface->link_name.Buffer );
+        if (used + len + 2 > size) return CR_BUFFER_SMALL;
+
+        wmemcpy( buffer + used, iface->link_name.Buffer, len + 1 );
+        used += len + 1;
+    }
+
+    buffer[used] = 0;  /* terminate the (possibly empty) list */
+    return CR_SUCCESS;
+}
+
+CONFIGRET WINAPI CM_Get_Device_Interface_PropertyW( const WCHAR *iface, const DEVPROPKEY *key,
+                                                    DEVPROPTYPE *type, BYTE *buffer, ULONG *size,
+                                                    ULONG flags )
+{
+    struct device_interface *found;
+    const WCHAR *start;
+    ULONG len;
+
+    TRACE( "%s, %s, %p, %p, %lu, %#lx\n", debugstr_w( iface ), debugstr_guid( (const GUID *)key ),
+           type, buffer, size ? *size : 0, flags );
+
+    if (!iface || !key || !type || !size) return CR_INVALID_POINTER;
+
+    if (!IsEqualDevPropKey( *key, DEVPKEY_Device_InstanceId ))
+    {
+        FIXME( "interface property %s not implemented\n", debugstr_guid( (const GUID *)key ) );
+        return CR_NO_SUCH_VALUE;
+    }
+
+    if (!(found = find_device_interface( iface ))) return CR_INVALID_RESOURCEID;
+
+    /* the instance id is the "<device id>\<instance id>" part of the link
+     * name, i.e. everything before the "#{class guid}" suffix */
+    start = found->link_name.Buffer;
+    len = wcschr( start, L'#' ) ? wcschr( start, L'#' ) - start : wcslen( start );
+
+    if (*size < len + 1)
+    {
+        *size = len + 1;
+        return CR_BUFFER_SMALL;
+    }
+
+    wmemcpy( (WCHAR *)buffer, start, len );
+    ((WCHAR *)buffer)[len] = 0;
+    *type = DEVPROP_TYPE_STRING;
+    *size = len + 1;
+    return CR_SUCCESS;
 }
 
 /***********************************************************************
