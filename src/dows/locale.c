@@ -406,7 +406,7 @@ NTSTATUS WINAPI NtInitializeNlsFiles(void **output, LCID *locale, LARGE_INTEGER 
     }
     return STATUS_SUCCESS;
 #else
-    abort();
+    return -1;
 #endif
 }
 

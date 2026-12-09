@@ -644,11 +644,6 @@ NTSTATUS WINAPI NtCompareObjects(HANDLE Object1, HANDLE Object2)
     abort();
 }
 
-NTSTATUS WINAPI NtUnmapViewOfSection(HANDLE ProcessHandle, PVOID BaseAddress)
-{
-    abort();
-}
-
 NTSTATUS WINAPI NtQueryPerformanceCounter(LARGE_INTEGER *counter, LARGE_INTEGER *frequency)
 {
     counter->QuadPart = monotonic_counter();

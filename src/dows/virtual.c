@@ -1637,3 +1637,71 @@ NTSTATUS WINAPI NtCreateSection( HANDLE *handle, ACCESS_MASK access, const OBJEC
     free( objattr );
     return ret;
 }
+
+/***********************************************************************
+ *             unmap_view_of_section
+ *
+ * NtUnmapViewOfSection[Ex] implementation.
+ */
+static NTSTATUS unmap_view_of_section( HANDLE process, PVOID addr, ULONG flags )
+{
+    struct file_view *view;
+    unsigned int status = STATUS_NOT_MAPPED_VIEW;
+    sigset_t sigset;
+
+    if (process != NtCurrentProcess())
+    {
+        abort();
+    }
+
+    server_enter_uninterrupted_section( &virtual_mutex, &sigset );
+    if (!(view = find_view( addr, 0 )) || is_view_valloc( view )) goto done;
+
+    if (flags & MEM_PRESERVE_PLACEHOLDER && !(view->protect & VPROT_PLACEHOLDER))
+    {
+        status = STATUS_CONFLICTING_ADDRESSES;
+        goto done;
+    }
+    if (view->protect & VPROT_SYSTEM)
+    {
+#if 0
+        struct builtin_module *builtin = get_builtin_module( view->base );
+
+        if (builtin && builtin->refcount > 1)
+        {
+            TRACE( "not freeing in-use builtin %p\n", view->base );
+            builtin->refcount--;
+            server_leave_uninterrupted_section( &virtual_mutex, &sigset );
+            return STATUS_SUCCESS;
+        }
+#else
+        abort();
+#endif
+    }
+
+    SERVER_START_REQ( unmap_view )
+    {
+        req->base = wine_server_client_ptr( view->base );
+        status = wine_server_call( req );
+    }
+    SERVER_END_REQ;
+    if (!status)
+    {
+        if (view->protect & SEC_IMAGE) abort(); //release_builtin_module( view->base );
+        if (flags & MEM_PRESERVE_PLACEHOLDER) free_pages_preserve_placeholder( view, view->base, view->size );
+        else delete_view( view );
+    }
+    else FIXME( "failed to unmap %p %x\n", view->base, status );
+done:
+    server_leave_uninterrupted_section( &virtual_mutex, &sigset );
+    return status;
+}
+
+/***********************************************************************
+ *             NtUnmapViewOfSection   (NTDLL.@)
+ *             ZwUnmapViewOfSection   (NTDLL.@)
+ */
+NTSTATUS WINAPI NtUnmapViewOfSection( HANDLE process, PVOID addr )
+{
+    return unmap_view_of_section( process, addr, 0 );
+}

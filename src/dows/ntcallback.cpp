@@ -1,17 +1,20 @@
 #include <windows.h>
 
 #include <winternl.h>
-#include <ntuser.h>
 
 #include <stdlib.h>
 
+#include <vector>
+#include <stdint.h>
+
+#define NtUserCallCount 256
+
 typedef NTSTATUS (WINAPI *KERNEL_CALLBACK_PROC)(void *args, ULONG size);
 
-_Thread_local char callback_result_buffer[1024];
-_Thread_local ULONG callback_result_len;
-_Thread_local NTSTATUS callback_result_status;
+thread_local std::vector<uint8_t> callback_result_buffer;
+thread_local NTSTATUS callback_result_status;
 
-NTSTATUS WINAPI KeUserModeCallback(ULONG FunctionIndex, const void *args, ULONG len, void **ret_ptr, ULONG *ret_len)
+extern "C" NTSTATUS WINAPI KeUserModeCallback(ULONG FunctionIndex, const void *args, ULONG len, void **ret_ptr, ULONG *ret_len)
 {
     KERNEL_CALLBACK_PROC func;
 
@@ -33,19 +36,15 @@ NTSTATUS WINAPI KeUserModeCallback(ULONG FunctionIndex, const void *args, ULONG 
     }
 
     if (ret_ptr) {
-        *ret_ptr = callback_result_buffer;
-        *ret_len = callback_result_len;
+        *ret_ptr = callback_result_buffer.data();
+        *ret_len = callback_result_buffer.size();
     }
     return callback_result_status;
 }
 
 NTSTATUS WINAPI NtCallbackReturn(PVOID RecoveryContext, ULONG RecoveryContextSize, NTSTATUS Status)
 {
-    if (RecoveryContextSize > sizeof(callback_result_buffer))
-        abort();
-
-    memcpy(callback_result_buffer, RecoveryContext, RecoveryContextSize);
-    callback_result_len = RecoveryContextSize;
+    callback_result_buffer.assign((uint8_t*) RecoveryContext, (uint8_t*) RecoveryContext + RecoveryContextSize);
     callback_result_status = Status;
     return 0;
 }

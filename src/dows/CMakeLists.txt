@@ -17,7 +17,7 @@ set(COMMON_SOURCES
     error.c
     modules.cpp
     rsrc.cpp
-    ntcallback.c
+    ntcallback.cpp
     sync.c
     sync_unix.c
     registry.c
