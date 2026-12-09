@@ -1,0 +1,14 @@
+[ERROR] call_hook: Unknown hook id 131370
+[ERROR] call_hook: Unknown hook id 131370
+[ERROR] call_hook: Unknown hook id 131370
+[WARN] xrenderdrv_ExtEscape: Format not found for drawable visual.
+[WARN] xrenderdrv_ExtEscape: Format not found for drawable visual.
+[WARN] handle_state_change: unexpected _NET_ACTIVE_WINDOW 0x10020/200003 serial 165 time 18154881
+[WARN] handle_entry: invalid handle 0x170101b0
+[WARN] handle_entry: invalid handle 0x170101b0
+[WARN] get_window_pixel_format: getting format on win (nil) not supported
+[WARN] win32u_wglMakeContextCurrentARB: Invalid draw_hdc 0x170101b0 format 4294967295
+[WARN] handle_state_change: unexpected _NET_ACTIVE_WINDOW 0x10020/200003 serial 109 time 18154881
+[WARN] handle_entry: invalid handle 0x170101b0
+[WARN] handle_state_change: unexpected _NET_ACTIVE_WINDOW 0x10020/200003 serial 2180 time 18154881
+

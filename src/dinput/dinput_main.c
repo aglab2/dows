@@ -505,7 +505,8 @@ void check_dinput_events(void)
      * - some games do not explicitly poll for keyboard events
      *   (for example Morrowind in its key binding page)
      */
-    MsgWaitForMultipleObjectsEx(0, NULL, 0, QS_ALLINPUT, 0);
+    // For dows this causes deadlocks. Good idea to take a look at maybe.
+    // MsgWaitForMultipleObjectsEx(0, NULL, 0, QS_ALLINPUT, 0);
 }
 
 BOOL WINAPI DllMain( HINSTANCE inst, DWORD reason, void *reserved )

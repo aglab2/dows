@@ -356,7 +356,10 @@ HANDLE WINAPI CreateFileMappingA(HANDLE hFile, LPSECURITY_ATTRIBUTES lpAttribute
 
 VOID WINAPI Sleep(DWORD dwMilliseconds)
 {
-    sleep(dwMilliseconds / 1000);
+    if (!dwMilliseconds)
+        sched_yield();
+
+    usleep(dwMilliseconds * 1000);
 }
 
 DWORD WINAPI GetEnvironmentVariableW(LPCWSTR lpName, LPWSTR lpBuffer, DWORD nSize)
