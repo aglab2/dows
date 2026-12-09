@@ -18,16 +18,7 @@ extern "C" {
  * when the corresponding .inf entry is absent. */
 struct dows_driver_info
 {
-    /* [Service] / AddService */
     const wchar_t *service_name;     /* service key name, e.g. L"winebus" (required) */
-    const wchar_t *description;      /* svc_section Description */
-    const wchar_t *display_name;     /* svc_section DisplayName */
-    const wchar_t *service_binary;   /* svc_section ServiceBinary, used as ImagePath */
-    const wchar_t *load_order_group; /* svc_section LoadOrderGroup */
-    DWORD service_type;              /* svc_section ServiceType */
-    DWORD start_type;                /* svc_section StartType */
-    DWORD error_control;             /* svc_section ErrorControl */
-    DWORD tag;                       /* svc_section Tag */
 
     /* device installation data */
     const GUID *class_guid;          /* [Version] ClassGuid */
