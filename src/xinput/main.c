@@ -38,6 +38,7 @@
 #include "devpkey.h"
 #include "hidusage.h"
 #include "ddk/hidsdi.h"
+#include "dows.h"
 #include "initguid.h"
 #include "devguid.h"
 #include "xinput.h"
@@ -352,7 +353,7 @@ static void controller_enable(struct xinput_controller *controller)
 
     memset(&controller->hid.read_ovl, 0, sizeof(controller->hid.read_ovl));
     controller->hid.read_ovl.hEvent = controller->hid.read_event;
-    ret = ReadFile(controller->device, report_buf, report_len, NULL, &controller->hid.read_ovl);
+    ret = dows_ReadFile(controller->device, report_buf, report_len, NULL, &controller->hid.read_ovl);
     if (!ret && GetLastError() != ERROR_IO_PENDING) controller_destroy(controller, TRUE);
     else SetEvent(update_event);
 }
@@ -365,7 +366,7 @@ static void controller_disable(struct xinput_controller *controller)
     if (controller->caps.Flags & XINPUT_CAPS_FFB_SUPPORTED) HID_set_state(controller, &state);
     controller->enabled = FALSE;
 
-    CancelIoEx(controller->device, &controller->hid.read_ovl);
+    dows_CancelIoEx(controller->device, &controller->hid.read_ovl);
     WaitForSingleObject(controller->hid.read_ovl.hEvent, INFINITE);
     SetEvent(update_event);
 }
@@ -465,7 +466,7 @@ static BOOL try_add_device(const WCHAR *device_path)
     if (find_opened_device(device_path, &i)) return TRUE; /* already opened */
     if (i == XUSER_MAX_COUNT) return FALSE; /* no more slots */
 
-    device = CreateFileW(device_path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+    device = dows_CreateFileW(device_path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                          NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED | FILE_FLAG_NO_BUFFERING, NULL);
     if (device == INVALID_HANDLE_VALUE) return TRUE;
 
@@ -486,7 +487,7 @@ static BOOL try_add_device(const WCHAR *device_path)
     else
         return TRUE;
 
-    CloseHandle(device);
+    dows_CloseHandle(device);
     HidD_FreePreparsedData(preparsed);
     return TRUE;
 }
@@ -532,7 +533,7 @@ static void controller_destroy(struct xinput_controller *controller, BOOL alread
     if (controller->device)
     {
         if (!already_removed) controller_disable(controller);
-        CloseHandle(controller->device);
+        dows_CloseHandle(controller->device);
         controller->device = NULL;
 
         free(controller->hid.input_report_buf);
@@ -570,7 +571,7 @@ static void read_controller_state(struct xinput_controller *controller)
     ULONG i, button_length, value;
     BOOL ret;
 
-    if (!GetOverlappedResult(controller->device, &controller->hid.read_ovl, &read_len, TRUE))
+    if (!dows_GetOverlappedResult(controller->device, &controller->hid.read_ovl, &read_len, TRUE))
     {
         if (GetLastError() == ERROR_OPERATION_ABORTED) return;
         if (GetLastError() == ERROR_ACCESS_DENIED || GetLastError() == ERROR_INVALID_HANDLE ||
@@ -658,7 +659,7 @@ static void read_controller_state(struct xinput_controller *controller)
         controller->state = state;
         memset(&controller->hid.read_ovl, 0, sizeof(controller->hid.read_ovl));
         controller->hid.read_ovl.hEvent = controller->hid.read_event;
-        ret = ReadFile(controller->device, report_buf, report_len, NULL, &controller->hid.read_ovl);
+        ret = dows_ReadFile(controller->device, report_buf, report_len, NULL, &controller->hid.read_ovl);
         if (!ret && GetLastError() != ERROR_IO_PENDING) controller_destroy(controller, TRUE);
     }
     LeaveCriticalSection(&controller->crit);

@@ -78,6 +78,7 @@ extern "C" void dows_thread_init()
 
     gTls.init(&gTeb);
     gTeb.Tib.Self = &gTeb.Tib;
+    gTeb.StaticUnicodeString.Buffer = gTeb.StaticUnicodeBuffer;
     syscall(SYS_arch_prctl, ARCH_SET_GS, &gTeb);
 
     dows_foreach_dll(DLL_THREAD_ATTACH);

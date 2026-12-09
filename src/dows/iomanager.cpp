@@ -27,7 +27,9 @@
 #include <wchar.h>
 
 #include <algorithm>
+#include <list>
 #include <map>
+#include <mutex>
 #include <vector>
 
 #include "dows.h"
@@ -176,7 +178,10 @@ PIRP WINAPI IoBuildDeviceIoControlRequest( ULONG code, PDEVICE_OBJECT device,
     switch (code & 3)
     {
     case METHOD_BUFFERED:
-        irp->AssociatedIrp.SystemBuffer = in_buff;
+        /* dows does not allocate a system buffer and copy into it: drivers
+         * use the caller buffers directly, like the MDLs below. Output-only
+         * requests pass a NULL input buffer, so fall back to the output. */
+        irp->AssociatedIrp.SystemBuffer = in_buff ? in_buff : out_buff;
         break;
 
     case METHOD_IN_DIRECT:
@@ -1294,6 +1299,635 @@ NTSTATUS dows_shutdown_root_device( DEVICE_OBJECT *root_pdo )
 
     IoDeleteDevice( root_pdo );
     return STATUS_SUCCESS;
+}
+
+}  /* extern "C" */
+/***********************************************************************
+ *              File handle detours for device I/O
+ *
+ * The HID consumers (dinput's joystick_hid.c, xinput's main.c and the hid
+ * library) open device interface paths - the symbolic links returned by
+ * CM_Get_Device_Interface_ListW() - with CreateFileW(), then issue
+ * overlapped reads, synchronous writes, ioctls, cancels and closes
+ * against them. The same files also use ordinary win32 handles (events,
+ * threads, mutexes), so the entry points below must only detour handles
+ * that were created by dows_CreateFileW() for a device interface path;
+ * every other handle is passed through to the original implementation.
+ *
+ * A detoured handle is the address of a heap-allocated device_file: the
+ * class driver (hidclass.sys) treats the FILE_OBJECT as an opaque queue
+ * context, so each open creates its own hid_queue via IRP_MJ_CREATE.
+ * Overlapped reads leave STATUS_PENDING in OVERLAPPED->Internal, matching
+ * the convention dows_GetOverlappedResult() uses, and signal hEvent from
+ * the IRP completion routine running in the device thread.
+ */
+
+namespace {
+
+struct device_file;
+
+/* An in-flight IRP against a device file. The result is copied into the
+ * IOSB (the caller's OVERLAPPED viewed as one for overlapped requests, or
+ * the caller's stack block for synchronous ones). Overlapped records are
+ * freed by the completion routine, which owns them; synchronous records
+ * wait on the record's event and are freed by the completion routine too,
+ * once the last reference (held by concurrent cancels) is dropped. */
+struct device_io_record
+{
+    IRP *irp;
+    device_file *file;
+    OVERLAPPED *overlapped;    /* NULL for synchronous requests */
+    IO_STATUS_BLOCK *iosb;
+    HANDLE event;              /* auto-reset, signalled on completion */
+    HANDLE user_event;         /* overlapped->hEvent, signalled on completion */
+    bool sync;
+    bool done;
+    LONG ref;                  /* one for the record list, one for the submitter while it runs,
+                                * plus one per in-progress cancel */
+};
+
+struct device_file
+{
+    DEVICE_OBJECT *device;     /* PDO the interface was registered on */
+    FILE_OBJECT file_object;   /* zeroed; the class driver stores its queue in FsContext */
+    LONG outstanding;          /* in-flight IRPs, decremented by the completion routine */
+};
+
+std::mutex g_device_io_cs;
+std::map<HANDLE, device_file *> g_device_files;
+std::list<device_io_record *> g_device_io_records;
+
+/* Completion routine of a device IRP: copies the result into the IOSB,
+ * removes the record from the global list and signals the waiters. Runs
+ * inside IoCompleteRequest(), before the IRP is freed. Only stack-local
+ * data is touched once the lock is dropped, so the record may be freed by
+ * the last reference drop while this function is still unwinding. */
+NTSTATUS WINAPI device_io_complete( DEVICE_OBJECT *device, IRP *irp, void *context )
+{
+    device_io_record *record = (device_io_record *)context;
+    IO_STATUS_BLOCK *iosb;
+    HANDLE event, user_event;
+    bool sync, last_ref;
+
+    {
+        std::lock_guard<std::mutex> lock( g_device_io_cs );
+        iosb = record->iosb;
+        event = record->event;
+        user_event = record->user_event;
+        sync = record->sync;
+        if (iosb) *iosb = irp->IoStatus;
+        g_device_io_records.remove( record );
+        record->file->outstanding--;
+        record->done = true;
+        last_ref = !--record->ref;
+    }
+
+    if (user_event) SetEvent( user_event );
+    if (sync) SetEvent( event );
+    CloseHandle( event );
+    if (last_ref) delete record;
+    return STATUS_SUCCESS;
+}
+
+/* Issues an IRP against a device file. For overlapped requests the result
+ * is copied into the OVERLAPPED by the completion routine, which also owns
+ * the record; synchronous requests wait for completion and take the result
+ * from *local_io. Returns the status IoCallDriver() returned. */
+NTSTATUS device_io_submit( device_file *file, IRP *irp, OVERLAPPED *overlapped,
+                           IO_STATUS_BLOCK *local_io )
+{
+    device_io_record *record = new device_io_record;
+    NTSTATUS status;
+
+    record->irp = irp;
+    record->file = file;
+    record->overlapped = overlapped;
+    record->iosb = overlapped ? (IO_STATUS_BLOCK *)overlapped : local_io;
+    record->event = CreateEventW( NULL, FALSE, FALSE, NULL );
+    record->user_event = (overlapped && (ULONG_PTR)overlapped->hEvent > 1) ? overlapped->hEvent : NULL;
+    record->sync = !overlapped;
+    record->done = false;
+    record->ref = 2;   /* one for the record list, one for this call */
+
+    {
+        std::lock_guard<std::mutex> lock( g_device_io_cs );
+        file->outstanding++;
+        g_device_io_records.push_back( record );
+    }
+
+    IoSetCompletionRoutine( irp, device_io_complete, record, TRUE, TRUE, TRUE );
+
+    if (overlapped)
+    {
+        overlapped->Internal = STATUS_PENDING;
+        overlapped->InternalHigh = 0;
+    }
+
+    status = IoCallDriver( file->device, irp );
+
+    if (status == STATUS_PENDING && !overlapped)
+        WaitForSingleObject( record->event, INFINITE );
+
+    {
+        std::lock_guard<std::mutex> lock( g_device_io_cs );
+        if (!record->done && status != STATUS_PENDING)
+        {
+            /* The driver failed without calling IoCompleteRequest(): discard
+             * the record ourselves, nobody else will ever touch it again. */
+            g_device_io_records.remove( record );
+            file->outstanding--;
+            CloseHandle( record->event );
+        }
+        if (!--record->ref) delete record;
+    }
+    return status;
+}
+
+/* Cancels an IRP the way the kernel's IoCancelIrp() does: marks it
+ * cancelled and invokes the driver's cancel routine under the cancel
+ * spinlock, if it still has one. */
+void device_io_cancel_irp( DEVICE_OBJECT *device, IRP *irp )
+{
+    KIRQL irql;
+    PDRIVER_CANCEL routine;
+
+    IoAcquireCancelSpinLock( &irql );
+    irp->Cancel = TRUE;
+    routine = (PDRIVER_CANCEL)IoSetCancelRoutine( irp, NULL );
+    if (routine)
+    {
+        irp->CancelIrql = irql;
+        routine( device, irp );
+    }
+    else IoReleaseCancelSpinLock( irql );
+}
+
+/* Takes a reference on the in-flight requests of a device file, optionally
+ * only the one associated with an overlapped structure, so that the
+ * records survive their completion while their IRPs are cancelled. */
+std::vector<device_io_record *> device_io_collect_pending( device_file *file, LPOVERLAPPED overlapped )
+{
+    std::vector<device_io_record *> records;
+    std::lock_guard<std::mutex> lock( g_device_io_cs );
+
+    for (device_io_record *record : g_device_io_records)
+    {
+        if (record->file != file) continue;
+        if (overlapped && record->overlapped != overlapped) continue;
+        record->ref++;
+        records.push_back( record );
+    }
+    return records;
+}
+
+/* Cancels the collected records and drops the references. */
+void device_io_release_cancelled( std::vector<device_io_record *> &records )
+{
+    for (device_io_record *record : records)
+    {
+        device_io_cancel_irp( record->file->device, record->irp );
+        std::lock_guard<std::mutex> lock( g_device_io_cs );
+        if (!--record->ref) delete record;
+    }
+}
+
+/* Strips the "\??\" / "\\?\" prefix that NT object paths may carry. */
+const WCHAR *strip_nt_prefix( const WCHAR *path )
+{
+    if (!wcsncmp( path, L"\\??\\", 4 )) return path + 4;
+    if (!wcsncmp( path, L"\\\\?\\", 4 )) return path + 4;
+    return path;
+}
+
+/* Case-insensitive comparison of two device interface paths. */
+bool interface_paths_equal( const WCHAR *a, const WCHAR *b )
+{
+    for (;; a++, b++)
+    {
+        WCHAR ca = towupper( *a ), cb = towupper( *b );
+
+        if (ca != cb) return false;
+        if (!ca) return true;
+    }
+}
+
+/* Returns the PDO of the enabled device interface with the given path, or
+ * NULL if the path does not name a registered device interface. Only such
+ * paths may be detoured; everything else goes to the real CreateFileW(). */
+DEVICE_OBJECT *find_interface_device( const WCHAR *path )
+{
+    const WCHAR *name = strip_nt_prefix( path );
+    LIST_ENTRY *entry;
+
+    init_device_interfaces();
+
+    for (entry = device_interfaces.Flink; entry != &device_interfaces; entry = entry->Flink)
+    {
+        struct device_interface *iface = device_interface_from_entry( entry );
+
+        if (iface->enabled && interface_paths_equal( name, strip_nt_prefix( iface->link_name.Buffer )))
+            return IoGetAttachedDevice( iface->device );
+    }
+    return NULL;
+}
+
+/* Opens a device interface path: creates the FILE_OBJECT the class driver
+ * turns into a queue context with IRP_MJ_CREATE and registers the handle. */
+device_file *device_file_create( DEVICE_OBJECT *device )
+{
+    device_file *file = new device_file();
+    IO_STATUS_BLOCK io = { STATUS_PENDING, 0 };
+    IRP *irp;
+    NTSTATUS status;
+
+    file->device = device;
+
+    if (!(irp = IoBuildSynchronousFsdRequest( IRP_MJ_CREATE, device, NULL, 0, NULL, NULL, NULL )))
+        goto error;
+    irp->Tail.Overlay.OriginalFileObject = &file->file_object;
+
+    status = device_io_submit( file, irp, NULL, &io );
+    if (status != STATUS_SUCCESS || io.Status != STATUS_SUCCESS)
+    {
+        ERR( "IRP_MJ_CREATE on device failed: %#lx (%#lx)\n", status, io.Status );
+        goto error;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock( g_device_io_cs );
+        g_device_files[(HANDLE)file] = file;
+    }
+    return file;
+
+error:
+    delete file;
+    return NULL;
+}
+
+device_file *get_device_file( HANDLE handle )
+{
+    std::lock_guard<std::mutex> lock( g_device_io_cs );
+
+    auto it = g_device_files.find( handle );
+    return it == g_device_files.end() ? NULL : it->second;
+}
+
+}  /* anonymous namespace */
+
+extern "C" {
+
+/*****************************************************************************
+ *              dows_CreateFileW detour
+ */
+HANDLE WINAPI dows_CreateFileW( LPCWSTR filename, DWORD access, DWORD sharing,
+                                LPSECURITY_ATTRIBUTES sa, DWORD creation, DWORD flags,
+                                HANDLE template_file )
+{
+    DEVICE_OBJECT *device;
+    device_file *file;
+
+    if (!filename || !(device = find_interface_device( filename )))
+        return CreateFileW( filename, access, sharing, sa, creation, flags, template_file );
+
+    TRACE( "opening device interface %ls\n", debugstr_w( filename ) );
+
+    if (!(file = device_file_create( device )))
+    {
+        SetLastError( ERROR_ACCESS_DENIED );
+        return INVALID_HANDLE_VALUE;
+    }
+    return (HANDLE)file;
+}
+
+/*****************************************************************************
+ *              dows_CreateFileA detour
+ */
+HANDLE WINAPI dows_CreateFileA( LPCSTR filename, DWORD access, DWORD sharing,
+                                LPSECURITY_ATTRIBUTES sa, DWORD creation, DWORD flags,
+                                HANDLE template_file )
+{
+    WCHAR buffer[MAX_PATH * 2];
+    int len;
+
+    if (!filename) return CreateFileA( filename, access, sharing, sa, creation, flags, template_file );
+
+    if ((len = MultiByteToWideChar( CP_ACP, 0, filename, -1, buffer, ARRAYSIZE(buffer) )) &&
+        find_interface_device( buffer ))
+        return dows_CreateFileW( buffer, access, sharing, sa, creation, flags, template_file );
+
+    return CreateFileA( filename, access, sharing, sa, creation, flags, template_file );
+}
+
+/*****************************************************************************
+ *              dows_ReadFile detour
+ */
+BOOL WINAPI dows_ReadFile( HANDLE file, LPVOID buffer, DWORD count, LPDWORD result,
+                           LPOVERLAPPED overlapped )
+{
+    device_file *df = get_device_file( file );
+    IO_STATUS_BLOCK io = { STATUS_PENDING, 0 };
+    PIO_STATUS_BLOCK iosb;
+    NTSTATUS status;
+    IRP *irp;
+
+    if (!df) return ReadFile( file, buffer, count, result, overlapped );
+
+    if (result) *result = 0;
+
+    if (!(irp = IoBuildSynchronousFsdRequest( IRP_MJ_READ, df->device, buffer, count,
+                                              NULL, NULL, NULL )))
+    {
+        SetLastError( ERROR_NOT_ENOUGH_MEMORY );
+        return FALSE;
+    }
+    irp->Tail.Overlay.OriginalFileObject = &df->file_object;
+
+    /* overlapped requests return as soon as the IRP is queued; the class
+     * driver signals hEvent from the IRP completion routine */
+    status = device_io_submit( df, irp, overlapped, &io );
+
+    if (overlapped)
+    {
+        status = overlapped->Internal;  /* copied by the completion routine if it ran inline */
+        if (status == STATUS_PENDING)
+        {
+            SetLastError( ERROR_IO_PENDING );
+            return FALSE;
+        }
+        iosb = (PIO_STATUS_BLOCK)overlapped;
+    }
+    else
+    {
+        /* a failed dispatch never completes the IRP, so io.Status is still
+         * STATUS_PENDING and the IoCallDriver() status is the real one */
+        status = io.Status != STATUS_PENDING ? io.Status : status;
+        iosb = &io;
+    }
+
+    if (result && NT_SUCCESS(status)) *result = iosb->Information;
+    if (NT_SUCCESS(status)) return TRUE;
+
+    SetLastError( RtlNtStatusToDosError( status ));
+    return FALSE;
+}
+
+/*****************************************************************************
+ *              dows_WriteFile detour
+ */
+BOOL WINAPI dows_WriteFile( HANDLE file, LPCVOID buffer, DWORD count, LPDWORD result,
+                            LPOVERLAPPED overlapped )
+{
+    device_file *df = get_device_file( file );
+    IO_STATUS_BLOCK io = { STATUS_PENDING, 0 };
+    PIO_STATUS_BLOCK iosb;
+    NTSTATUS status;
+    IRP *irp;
+
+    if (!df) return WriteFile( file, buffer, count, result, overlapped );
+
+    if (result) *result = 0;
+
+    if (!(irp = IoBuildSynchronousFsdRequest( IRP_MJ_WRITE, df->device, (PVOID)buffer, count,
+                                              NULL, NULL, NULL )))
+    {
+        SetLastError( ERROR_NOT_ENOUGH_MEMORY );
+        return FALSE;
+    }
+    irp->Tail.Overlay.OriginalFileObject = &df->file_object;
+
+    status = device_io_submit( df, irp, overlapped, &io );
+
+    if (overlapped)
+    {
+        status = overlapped->Internal;
+        if (status == STATUS_PENDING)
+        {
+            SetLastError( ERROR_IO_PENDING );
+            return FALSE;
+        }
+        iosb = (PIO_STATUS_BLOCK)overlapped;
+    }
+    else
+    {
+        status = io.Status != STATUS_PENDING ? io.Status : status;
+        iosb = &io;
+    }
+
+    if (result && NT_SUCCESS(status)) *result = iosb->Information;
+    if (NT_SUCCESS(status)) return TRUE;
+
+    SetLastError( RtlNtStatusToDosError( status ));
+    return FALSE;
+}
+
+/*****************************************************************************
+ *              dows_DeviceIoControl detour
+ */
+BOOL WINAPI dows_DeviceIoControl( HANDLE file, DWORD code, LPVOID in_buffer, DWORD in_size,
+                                  LPVOID out_buffer, DWORD out_size, LPDWORD returned,
+                                  LPOVERLAPPED overlapped )
+{
+    device_file *df = get_device_file( file );
+    IO_STATUS_BLOCK io = { STATUS_PENDING, 0 };
+    NTSTATUS status;
+    IRP *irp;
+
+    if (!df) return DeviceIoControl( file, code, in_buffer, in_size, out_buffer, out_size,
+                                     returned, overlapped );
+
+    if (!(irp = IoBuildDeviceIoControlRequest( code, df->device, in_buffer, in_size,
+                                               out_buffer, out_size, FALSE, NULL, NULL )))
+    {
+        SetLastError( ERROR_NOT_ENOUGH_MEMORY );
+        return FALSE;
+    }
+    irp->Tail.Overlay.OriginalFileObject = &df->file_object;
+
+    /* Run the IRP to completion even if the caller asked for overlapped I/O:
+     * hidclass reports requests that go down to the minidriver complete
+     * asynchronously, but the caller (hid's sync_ioctl()) only waits on
+     * hEvent afterwards, so blocking here is equivalent. */
+    device_io_submit( df, irp, NULL, &io );
+    status = io.Status;
+
+    if (returned && NT_SUCCESS(status)) *returned = io.Information;
+
+    if (overlapped)
+    {
+        overlapped->Internal = status;
+        overlapped->InternalHigh = io.Information;
+        if ((ULONG_PTR)overlapped->hEvent > 1) SetEvent( overlapped->hEvent );
+    }
+
+    if (NT_SUCCESS(status)) return TRUE;
+
+    SetLastError( RtlNtStatusToDosError( status ));
+    return FALSE;
+}
+
+/*****************************************************************************
+ *              dows_GetOverlappedResult detour
+ */
+BOOL WINAPI dows_GetOverlappedResult( HANDLE file, LPOVERLAPPED overlapped,
+                                      LPDWORD result, BOOL wait )
+{
+    NTSTATUS status;
+    DWORD ret;
+
+    if (!get_device_file( file ))
+        return GetOverlappedResult( file, overlapped, result, wait );
+
+    /* dows_ReadFile() leaves STATUS_PENDING in overlapped->Internal until
+     * the completion routine runs, then signals overlapped->hEvent; the
+     * fake handle itself is not waitable, so hEvent is required */
+    status = ReadAcquire( (LONG *)&overlapped->Internal );
+
+    if (status == STATUS_PENDING)
+    {
+        if (!wait || (ULONG_PTR)overlapped->hEvent <= 1)
+        {
+            SetLastError( ERROR_IO_INCOMPLETE );
+            return FALSE;
+        }
+        if ((ret = WaitForSingleObject( overlapped->hEvent, INFINITE )))
+        {
+            if (ret != WAIT_FAILED) SetLastError( ret );
+            return FALSE;
+        }
+        status = overlapped->Internal;
+    }
+
+    if (result) *result = overlapped->InternalHigh;
+    SetLastError( RtlNtStatusToDosError( status ));
+    return !status;
+}
+
+/*****************************************************************************
+ *              dows_GetOverlappedResultEx detour
+ */
+BOOL WINAPI dows_GetOverlappedResultEx( HANDLE file, LPOVERLAPPED overlapped,
+                                        LPDWORD result, DWORD timeout, BOOL alertable )
+{
+    NTSTATUS status;
+    DWORD ret;
+
+    if (!get_device_file( file ))
+        return GetOverlappedResultEx( file, overlapped, result, timeout, alertable );
+
+    if (!timeout || (ULONG_PTR)overlapped->hEvent <= 1)
+    {
+        SetLastError( ERROR_IO_INCOMPLETE );
+        return FALSE;
+    }
+    if ((ret = WaitForSingleObjectEx( overlapped->hEvent, timeout, alertable )) == WAIT_TIMEOUT)
+    {
+        SetLastError( ERROR_IO_INCOMPLETE );
+        return FALSE;
+    }
+    if (ret == WAIT_FAILED) return FALSE;
+    if (ret)
+    {
+        SetLastError( ret );
+        return FALSE;
+    }
+    status = overlapped->Internal;
+    if (result) *result = overlapped->InternalHigh;
+    SetLastError( RtlNtStatusToDosError( status ));
+    return !status;
+}
+
+/*****************************************************************************
+ *              dows_CancelIoEx detour
+ */
+BOOL WINAPI dows_CancelIoEx( HANDLE file, LPOVERLAPPED overlapped )
+{
+    std::vector<device_io_record *> records;
+    device_file *df = get_device_file( file );
+
+    if (!df) return CancelIoEx( file, overlapped );
+
+    /* CancelIoEx(handle, NULL) cancels every in-flight request; a specific
+     * overlapped structure cancels only the request issued with it. */
+    records = device_io_collect_pending( df, overlapped );
+    device_io_release_cancelled( records );
+    return TRUE;
+}
+
+/*****************************************************************************
+ *              dows_CancelIo detour
+ */
+BOOL WINAPI dows_CancelIo( HANDLE file )
+{
+    return dows_CancelIoEx( file, NULL );
+}
+
+/*****************************************************************************
+ *              dows_CloseHandle detour
+ */
+BOOL WINAPI dows_CloseHandle( HANDLE handle )
+{
+    std::vector<device_io_record *> records;
+    device_file *file = NULL;
+    IO_STATUS_BLOCK io = { STATUS_PENDING, 0 };
+    IRP *irp;
+    int spins;
+
+    {
+        std::lock_guard<std::mutex> lock( g_device_io_cs );
+
+        auto it = g_device_files.find( handle );
+        if (it != g_device_files.end())
+        {
+            file = it->second;
+            g_device_files.erase( it );
+        }
+    }
+
+    /* not a detoured handle: real kernel handles pass through unchanged */
+    if (!file) return CloseHandle( handle );
+
+    /* Cancel in-flight requests first: hid_queue_destroy() below completes
+     * the queued ones and frees their IRPs, so cancelling afterwards would
+     * touch dangling pointers. The references keep the records alive
+     * meanwhile. */
+    records = device_io_collect_pending( file, NULL );
+    device_io_release_cancelled( records );
+
+    /* tell the class driver to destroy the queue, completing any request
+     * that raced with the cancel pass above */
+    if ((irp = IoBuildSynchronousFsdRequest( IRP_MJ_CLOSE, file->device, NULL, 0,
+                                             NULL, NULL, NULL )))
+    {
+        irp->Tail.Overlay.OriginalFileObject = &file->file_object;
+        device_io_submit( file, irp, NULL, &io );
+    }
+
+    /* wait for the completion routines to drain the record list; the
+     * records themselves are freed once our references are dropped */
+    for (spins = 0; spins < 5000; spins++)
+    {
+        bool idle;
+
+        {
+            std::lock_guard<std::mutex> lock( g_device_io_cs );
+            idle = !file->outstanding;
+        }
+        if (idle) break;
+        Sleep( 1 );
+    }
+
+    {
+        std::lock_guard<std::mutex> lock( g_device_io_cs );
+        if (file->outstanding)
+        {
+            /* a completion routine may still dereference the file later on;
+             * leak it rather than risk a use-after-free */
+            ERR( "leaking device file %p with %d outstanding requests\n", file, file->outstanding );
+            return TRUE;
+        }
+    }
+    delete file;
+    return TRUE;
 }
 
 }  /* extern "C" */

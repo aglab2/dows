@@ -64,6 +64,34 @@ NTSTATUS dows_unload_driver( const wchar_t *service_name );
 /* Returns the DRIVER_OBJECT of a loaded driver, or NULL if not loaded. */
 struct _DRIVER_OBJECT *dows_get_driver_object( const wchar_t *service_name );
 
+/* Detours of the Win32 file/device I/O entry points used by the HID
+ * consumers (dinput's joystick_hid.c, xinput's main.c and the hid library).
+ * Handles created by dows_CreateFileW() for a registered device interface
+ * path are fake handles owned by the I/O manager: the operations below
+ * dispatch IRPs through the device stack of that interface. Every other
+ * handle (events, threads, mutexes, real files) is passed through to the
+ * original implementation unchanged. */
+HANDLE dows_CreateFileW( LPCWSTR filename, DWORD access, DWORD sharing,
+                         LPSECURITY_ATTRIBUTES sa, DWORD creation, DWORD flags,
+                         HANDLE template_file );
+HANDLE dows_CreateFileA( LPCSTR filename, DWORD access, DWORD sharing,
+                         LPSECURITY_ATTRIBUTES sa, DWORD creation, DWORD flags,
+                         HANDLE template_file );
+BOOL dows_ReadFile( HANDLE file, LPVOID buffer, DWORD count, LPDWORD result,
+                    LPOVERLAPPED overlapped );
+BOOL dows_WriteFile( HANDLE file, LPCVOID buffer, DWORD count, LPDWORD result,
+                     LPOVERLAPPED overlapped );
+BOOL dows_DeviceIoControl( HANDLE file, DWORD code, LPVOID in_buffer, DWORD in_size,
+                           LPVOID out_buffer, DWORD out_size, LPDWORD returned,
+                           LPOVERLAPPED overlapped );
+BOOL dows_GetOverlappedResult( HANDLE file, LPOVERLAPPED overlapped,
+                               LPDWORD result, BOOL wait );
+BOOL dows_GetOverlappedResultEx( HANDLE file, LPOVERLAPPED overlapped,
+                                 LPDWORD result, DWORD timeout, BOOL alertable );
+BOOL dows_CancelIoEx( HANDLE file, LPOVERLAPPED overlapped );
+BOOL dows_CancelIo( HANDLE file );
+BOOL dows_CloseHandle( HANDLE handle );
+
 #ifdef __cplusplus
 }  /* extern "C" */
 #endif

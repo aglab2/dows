@@ -32,6 +32,7 @@
 #include "winioctl.h"
 
 #include "ddk/hidclass.h"
+#include "dows.h"
 #include "ddk/hidsdi.h"
 #include "cfgmgr32.h"
 #include "dinput.h"
@@ -1018,7 +1019,7 @@ static void hid_joystick_destroy( IDirectInputDevice8W *iface )
     free( impl->input_report_buf );
     HidD_FreePreparsedData( impl->preparsed );
     CloseHandle( impl->base.read_event );
-    CloseHandle( impl->device );
+    dows_CloseHandle( impl->device );
 }
 
 static HRESULT hid_joystick_get_property( IDirectInputDevice8W *iface, DWORD property,
@@ -1123,7 +1124,7 @@ static HRESULT hid_joystick_send_device_gain( IDirectInputDevice8W *iface, LONG 
     device_gain = scale_to_logical_value( device_gain, report->device_gain_caps );
     set_report_value( impl, report_buf, report->device_gain_caps, device_gain );
 
-    if (!WriteFile( impl->device, report_buf, report_len, NULL, NULL )) return DIERR_INPUTLOST;
+    if (!dows_WriteFile( impl->device, report_buf, report_len, NULL, NULL )) return DIERR_INPUTLOST;
     return DI_OK;
 }
 
@@ -1135,17 +1136,17 @@ static HRESULT hid_joystick_acquire( IDirectInputDevice8W *iface )
 
     if (impl->device == INVALID_HANDLE_VALUE)
     {
-        impl->device = CreateFileW( impl->device_path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        impl->device = dows_CreateFileW( impl->device_path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                     NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED | FILE_FLAG_NO_BUFFERING, 0 );
         if (impl->device == INVALID_HANDLE_VALUE) return DIERR_UNPLUGGED;
     }
 
     memset( &impl->read_ovl, 0, sizeof(impl->read_ovl) );
     impl->read_ovl.hEvent = impl->base.read_event;
-    ret = ReadFile( impl->device, impl->input_report_buf, report_len, NULL, &impl->read_ovl );
+    ret = dows_ReadFile( impl->device, impl->input_report_buf, report_len, NULL, &impl->read_ovl );
     if (!ret && GetLastError() != ERROR_IO_PENDING)
     {
-        CloseHandle( impl->device );
+        dows_CloseHandle( impl->device );
         impl->device = INVALID_HANDLE_VALUE;
         return DIERR_UNPLUGGED;
     }
@@ -1163,7 +1164,7 @@ static HRESULT hid_joystick_unacquire( IDirectInputDevice8W *iface )
 
     if (impl->device == INVALID_HANDLE_VALUE) return DI_NOEFFECT;
 
-    ret = CancelIoEx( impl->device, &impl->read_ovl );
+    ret = dows_CancelIoEx( impl->device, &impl->read_ovl );
     if (!ret) WARN( "CancelIoEx failed, last error %lu\n", GetLastError() );
     else WaitForSingleObject( impl->base.read_event, INFINITE );
 
@@ -1340,7 +1341,7 @@ static HRESULT hid_joystick_send_force_feedback_command( IDirectInputDevice8W *i
                              &count, impl->preparsed, report_buf, report_len );
     if (status != HIDP_STATUS_SUCCESS) return status;
 
-    if (!WriteFile( impl->device, report_buf, report_len, NULL, NULL )) return DIERR_INPUTLOST;
+    if (!dows_WriteFile( impl->device, report_buf, report_len, NULL, NULL )) return DIERR_INPUTLOST;
     if (!unacquire && command == DISFFC_RESET)
     {
         if (impl->base.autocenter == DIPROPAUTOCENTER_OFF)
@@ -1497,7 +1498,7 @@ static HRESULT hid_joystick_read( IDirectInputDevice8W *iface )
     HRESULT hr;
     BOOL ret;
 
-    ret = GetOverlappedResult( impl->device, &impl->read_ovl, &count, FALSE );
+    ret = dows_GetOverlappedResult( impl->device, &impl->read_ovl, &count, FALSE );
 
     EnterCriticalSection( &impl->base.crit );
     while (ret)
@@ -1586,14 +1587,14 @@ static HRESULT hid_joystick_read( IDirectInputDevice8W *iface )
 
         memset( &impl->read_ovl, 0, sizeof(impl->read_ovl) );
         impl->read_ovl.hEvent = impl->base.read_event;
-        ret = ReadFile( impl->device, report_buf, report_len, &count, &impl->read_ovl );
+        ret = dows_ReadFile( impl->device, report_buf, report_len, &count, &impl->read_ovl );
     }
 
     if (GetLastError() == ERROR_IO_PENDING || GetLastError() == ERROR_OPERATION_ABORTED) hr = DI_OK;
     else
     {
         WARN( "GetOverlappedResult/ReadFile failed, error %lu\n", GetLastError() );
-        CloseHandle(impl->device);
+        dows_CloseHandle(impl->device);
         impl->device = INVALID_HANDLE_VALUE;
         hr = DIERR_INPUTLOST;
     }
@@ -1709,7 +1710,7 @@ static HRESULT hid_joystick_device_try_open( WCHAR *path, HANDLE *device, PHIDP_
     BOOL override;
     USHORT count;
 
-    device_file = CreateFileW( path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+    device_file = dows_CreateFileW( path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED | FILE_FLAG_NO_BUFFERING, 0 );
     if (device_file == INVALID_HANDLE_VALUE)
     {
@@ -1737,7 +1738,7 @@ static HRESULT hid_joystick_device_try_open( WCHAR *path, HANDLE *device, PHIDP_
     if (override && !wcsstr( path, L"&XI_" ) && SUCCEEDED(get_winexinput_interfaces( path, &override_paths )))
     {
         HidD_FreePreparsedData( preparsed_data );
-        CloseHandle( device_file );
+        dows_CloseHandle( device_file );
 
         TRACE( "Overriding %s device path with %s\n", debugstr_w(path), debugstr_w(override_paths) );
         wcscpy( path, override_paths );
@@ -1857,7 +1858,7 @@ static HRESULT hid_joystick_device_try_open( WCHAR *path, HANDLE *device, PHIDP_
     return DI_OK;
 
 failed:
-    CloseHandle( device_file );
+    dows_CloseHandle( device_file );
     HidD_FreePreparsedData( preparsed_data );
     return DIERR_DEVICENOTREG;
 }
@@ -1900,7 +1901,7 @@ HRESULT hid_joystick_refresh_devices(void)
         if (FAILED(hid_joystick_device_try_open( path, &device, &preparsed, &attrs, &caps, &instance, 0x0800 ))) continue;
         hr = insert_cache_entry( &instance, MAX_JOY_ID + 1, path );
         HidD_FreePreparsedData( preparsed );
-        CloseHandle( device );
+        dows_CloseHandle( device );
     }
     free( paths );
 
@@ -3013,7 +3014,7 @@ static HRESULT WINAPI hid_joystick_effect_Start( IDirectInputEffect *iface, DWOR
                                           iterations, preparsed, impl->effect_control_buf, report_len );
 
         if (status != HIDP_STATUS_SUCCESS) hr = status;
-        else if (WriteFile( device, impl->effect_control_buf, report_len, NULL, NULL )) hr = DI_OK;
+        else if (dows_WriteFile( device, impl->effect_control_buf, report_len, NULL, NULL )) hr = DI_OK;
         else hr = DIERR_INPUTLOST;
 
         if (SUCCEEDED(hr)) impl->status |= DIEGES_PLAYING;
@@ -3062,7 +3063,7 @@ static HRESULT WINAPI hid_joystick_effect_Stop( IDirectInputEffect *iface )
                                           0, preparsed, impl->effect_control_buf, report_len );
 
         if (status != HIDP_STATUS_SUCCESS) hr = status;
-        else if (WriteFile( device, impl->effect_control_buf, report_len, NULL, NULL )) hr = DI_OK;
+        else if (dows_WriteFile( device, impl->effect_control_buf, report_len, NULL, NULL )) hr = DI_OK;
         else hr = DIERR_INPUTLOST;
 
         impl->status &= ~DIEGES_PLAYING;
@@ -3212,7 +3213,7 @@ static HRESULT WINAPI hid_joystick_effect_Download( IDirectInputEffect *iface )
             set_parameter_value_clamp( impl, impl->type_specific_buf, set_periodic->offset_caps,
                                        impl->periodic.lOffset );
 
-            if (!WriteFile( device, impl->type_specific_buf, report_len, NULL, NULL )) hr = DIERR_INPUTLOST;
+            if (!dows_WriteFile( device, impl->type_specific_buf, report_len, NULL, NULL )) hr = DIERR_INPUTLOST;
             else impl->modified &= ~DIEP_TYPESPECIFICPARAMS;
             break;
         case PID_USAGE_ET_SPRING:
@@ -3243,7 +3244,7 @@ static HRESULT WINAPI hid_joystick_effect_Download( IDirectInputEffect *iface )
                 set_parameter_value_clamp( impl, impl->type_specific_buf, set_condition->dead_band_caps,
                                            impl->condition[i].lDeadBand );
 
-                if (!WriteFile( device, impl->type_specific_buf, report_len, NULL, NULL )) hr = DIERR_INPUTLOST;
+                if (!dows_WriteFile( device, impl->type_specific_buf, report_len, NULL, NULL )) hr = DIERR_INPUTLOST;
                 else impl->modified &= ~DIEP_TYPESPECIFICPARAMS;
             }
             break;
@@ -3253,7 +3254,7 @@ static HRESULT WINAPI hid_joystick_effect_Download( IDirectInputEffect *iface )
             set_parameter_value_clamp( impl, impl->type_specific_buf, set_constant_force->magnitude_caps,
                                        impl->constant_force.lMagnitude );
 
-            if (!WriteFile( device, impl->type_specific_buf, report_len, NULL, NULL )) hr = DIERR_INPUTLOST;
+            if (!dows_WriteFile( device, impl->type_specific_buf, report_len, NULL, NULL )) hr = DIERR_INPUTLOST;
             else impl->modified &= ~DIEP_TYPESPECIFICPARAMS;
             break;
         case PID_USAGE_ET_RAMP:
@@ -3264,7 +3265,7 @@ static HRESULT WINAPI hid_joystick_effect_Download( IDirectInputEffect *iface )
             set_parameter_value_clamp( impl, impl->type_specific_buf, set_ramp_force->end_caps,
                                        impl->ramp_force.lEnd );
 
-            if (!WriteFile( device, impl->type_specific_buf, report_len, NULL, NULL )) hr = DIERR_INPUTLOST;
+            if (!dows_WriteFile( device, impl->type_specific_buf, report_len, NULL, NULL )) hr = DIERR_INPUTLOST;
             else impl->modified &= ~DIEP_TYPESPECIFICPARAMS;
             break;
         }
@@ -3293,7 +3294,7 @@ static HRESULT WINAPI hid_joystick_effect_Download( IDirectInputEffect *iface )
             set_parameter_value_us( impl, impl->set_envelope_buf, set_envelope->fade_time_caps,
                                     impl->envelope.dwFadeTime );
 
-            if (!WriteFile( device, impl->set_envelope_buf, report_len, NULL, NULL )) hr = DIERR_INPUTLOST;
+            if (!dows_WriteFile( device, impl->set_envelope_buf, report_len, NULL, NULL )) hr = DIERR_INPUTLOST;
             else impl->modified &= ~DIEP_ENVELOPE;
             break;
         }
@@ -3338,7 +3339,7 @@ static HRESULT WINAPI hid_joystick_effect_Download( IDirectInputEffect *iface )
                                      impl->effect_update_buf, report_len );
         if (status != HIDP_STATUS_SUCCESS) WARN( "HidP_SetUsageValue returned %#lx\n", status );
 
-        if (!WriteFile( device, impl->effect_update_buf, report_len, NULL, NULL )) hr = DIERR_INPUTLOST;
+        if (!dows_WriteFile( device, impl->effect_update_buf, report_len, NULL, NULL )) hr = DIERR_INPUTLOST;
         else impl->modified = 0;
 
         if (SUCCEEDED(hr)) impl->joystick->base.force_feedback_state &= ~DIGFFS_EMPTY;
@@ -3385,7 +3386,7 @@ static HRESULT WINAPI hid_joystick_effect_Unload( IDirectInputEffect *iface )
                                               impl->index, joystick->preparsed, joystick->output_report_buf, report_len );
 
             if (status != HIDP_STATUS_SUCCESS) hr = status;
-            else if (WriteFile( joystick->device, joystick->output_report_buf, report_len, NULL, NULL )) hr = DI_OK;
+            else if (dows_WriteFile( joystick->device, joystick->output_report_buf, report_len, NULL, NULL )) hr = DI_OK;
             else hr = DIERR_INPUTLOST;
         }
 

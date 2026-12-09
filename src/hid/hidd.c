@@ -30,6 +30,7 @@
 #include "winternl.h"
 #include "winioctl.h"
 #include "ddk/wdm.h"
+#include "dows.h"
 
 #include "hidusage.h"
 #include "initguid.h"
@@ -47,9 +48,9 @@ static BOOL sync_ioctl(HANDLE file, DWORD code, void *in_buf, DWORD in_len, void
     BOOL ret;
 
     ovl.hEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
-    ret = DeviceIoControl(file, code, in_buf, in_len, out_buf, out_len, &ret_len, &ovl);
+    ret = dows_DeviceIoControl(file, code, in_buf, in_len, out_buf, out_len, &ret_len, &ovl);
     if (!ret && GetLastError() == ERROR_IO_PENDING)
-        ret = GetOverlappedResult(file, &ovl, &ret_len, TRUE);
+        ret = dows_GetOverlappedResult(file, &ovl, &ret_len, TRUE);
     CloseHandle(ovl.hEvent);
     return ret;
 }
