@@ -2,6 +2,7 @@
 
 #include "ntstatus.h"
 #include "rsrc.h"
+#include "dows.h"
 
 #include <dlfcn.h>
 #include <stdio.h>
@@ -256,6 +257,70 @@ void dows_init(HMODULE hm)
     });
     g_explorer_thread.detach();
     promise.get_future().wait();
+
+    static const GUID GUID_CLASS_SYSTEM =
+        { 0x4d36e97d, 0xe325, 0x11ce, { 0x8b, 0xcf, 0x08, 0x00, 0x2b, 0xe1, 0x03, 0x18 } };
+    static const GUID GUID_CLASS_HID =
+        { 0x745a17a0, 0x74d3, 0x11d0, { 0xb6, 0xfe, 0x00, 0xa0, 0xc9, 0x0f, 0x57, 0xda } };
+
+    struct driver_entry
+    {
+        const char *lib;
+        struct dows_driver_info inf;
+    };
+
+    static const driver_entry drivers[] = {
+        { "libhidclass.so", {
+            L"hidclass",
+            L"Human Interface Device Class Driver",
+            L"HIDClass Driver",
+            L"%12%\\hidclass.sys",
+            L"WinePlugPlay",
+            1, 3, 1, 0,
+            &GUID_CLASS_HID,
+            nullptr,
+        } },
+        { "libwinebus.so", {
+            L"winebus",
+            L"Wine HID bus driver",
+            L"Wine HID bus",
+            L"%12%\\winebus.sys",
+            L"WinePlugPlay",
+            1, 3, 1, 0,
+            &GUID_CLASS_SYSTEM,
+            L"root\\winebus",
+        } },
+        { "libwinehid.so", {
+            L"winehid",
+            L"Wine HID Minidriver",
+            L"Wine HID",
+            L"%12%\\winehid.sys",
+            L"WinePlugPlay",
+            1, 3, 1, 0,
+            &GUID_CLASS_HID,
+            L"WINEBUS\\WINE_COMP_HID",
+        } },
+        { "libwinexinput.so", {
+            L"xinput",
+            L"Wine XInput device driver",
+            L"Wine XInput",
+            L"%12%\\winexinput.sys",
+            L"WinePlugPlay",
+            1, 3, 1, 0,
+            &GUID_CLASS_SYSTEM,
+            L"WINEBUS\\WINE_COMP_XINPUT",
+        } },
+    };
+
+    for (const driver_entry &drv : drivers)
+    {
+        NTSTATUS status = dows_load_driver(drv.lib, &drv.inf);
+        fprintf(stderr, "dows_load_driver(%s): 0x%08x\n", drv.lib, (unsigned) status);
+    }
+
+    NTSTATUS status = dows_boot_root_devices();
+    fprintf(stderr, "dows_boot_root_devices(): 0x%08x\n", (unsigned) status);
+
 }
 
 static std::string wide_to_string(const wchar_t* w, size_t len = (size_t)-1)
