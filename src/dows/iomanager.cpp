@@ -1670,6 +1670,8 @@ BOOL WINAPI dows_ReadFile( HANDLE file, LPVOID buffer, DWORD count, LPDWORD resu
             SetLastError( ERROR_IO_PENDING );
             return FALSE;
         }
+
+        ResetEvent(overlapped->hEvent);
         iosb = (PIO_STATUS_BLOCK)overlapped;
     }
     else
