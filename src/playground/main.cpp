@@ -217,7 +217,7 @@ static void poll_device( IDirectInput8W *dinput, const DIDEVICEINSTANCEW &target
             printf("\n");
             fflush(stdout);
         }
-        Sleep( 10 );
+        Sleep( 1000 );
     }
 
     IDirectInputDevice8_Unacquire( device );
@@ -357,7 +357,7 @@ int main(int argc, const char* argv[]) {
                 if (target)
                 {
                     GUID guid = target->guidInstance;
-                    LPWSTR guid_str = (LPWSTR) malloc( 64 );
+                    LPWSTR guid_str = (LPWSTR) malloc( 64 * sizeof(WCHAR) );
                     StringFromGUID2( guid, guid_str, 64 );
                     printf("opening device '%ls' (%ls)\n", target->tszInstanceName, guid_str);
                     free( guid_str );

@@ -1375,7 +1375,22 @@ NTSTATUS WINAPI device_io_complete( DEVICE_OBJECT *device, IRP *irp, void *conte
         event = record->event;
         user_event = record->user_event;
         sync = record->sync;
-        if (iosb) *iosb = irp->IoStatus;
+        if (iosb)
+        {
+            if (record->overlapped)
+            {
+                /* Publish the result so the lock-free ReadAcquire() of
+                 * overlapped->Internal in dows_GetOverlappedResult() can
+                 * safely pair with a release store: InternalHigh first,
+                 * then Internal as the last store. */
+                record->overlapped->InternalHigh = irp->IoStatus.Information;
+                WriteRelease( (LONG volatile *)&record->overlapped->Internal,
+                              irp->IoStatus.Status );
+            }
+            else
+                *iosb = irp->IoStatus;
+        }
+
         g_device_io_records.remove( record );
         record->file->outstanding--;
         record->done = true;
@@ -1648,7 +1663,8 @@ BOOL WINAPI dows_ReadFile( HANDLE file, LPVOID buffer, DWORD count, LPDWORD resu
 
     if (overlapped)
     {
-        status = overlapped->Internal;  /* copied by the completion routine if it ran inline */
+        /* pairs with the WriteRelease() in device_io_complete() */
+        status = ReadAcquire( (LONG *)&overlapped->Internal );
         if (status == STATUS_PENDING)
         {
             SetLastError( ERROR_IO_PENDING );
@@ -1699,7 +1715,8 @@ BOOL WINAPI dows_WriteFile( HANDLE file, LPCVOID buffer, DWORD count, LPDWORD re
 
     if (overlapped)
     {
-        status = overlapped->Internal;
+        /* pairs with the WriteRelease() in device_io_complete() */
+        status = ReadAcquire( (LONG *)&overlapped->Internal );
         if (status == STATUS_PENDING)
         {
             SetLastError( ERROR_IO_PENDING );
