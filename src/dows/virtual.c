@@ -1583,3 +1583,57 @@ BOOL WINAPI DECLSPEC_HOTPATCH VirtualProtectEx( HANDLE process, void *addr, SIZE
     if (!old_prot && (GetVersion() & 0x80000000)) old_prot = &prot;
     return set_ntstatus( NtProtectVirtualMemory( process, &addr, &size, new_prot, old_prot ));
 }
+
+/***********************************************************************
+ *             NtCreateSection (NTDLL.@)
+ */
+NTSTATUS WINAPI NtCreateSection( HANDLE *handle, ACCESS_MASK access, const OBJECT_ATTRIBUTES *attr,
+                                 const LARGE_INTEGER *size, ULONG protect,
+                                 ULONG sec_flags, HANDLE file )
+{
+    unsigned int ret;
+    unsigned int file_access;
+    data_size_t len;
+    struct object_attributes *objattr;
+
+    *handle = 0;
+
+    switch (protect & 0xff)
+    {
+    case PAGE_READONLY:
+    case PAGE_EXECUTE_READ:
+    case PAGE_WRITECOPY:
+    case PAGE_EXECUTE_WRITECOPY:
+        file_access = FILE_READ_DATA;
+        break;
+    case PAGE_READWRITE:
+    case PAGE_EXECUTE_READWRITE:
+        if (sec_flags & SEC_IMAGE) file_access = FILE_READ_DATA;
+        else file_access = FILE_READ_DATA | FILE_WRITE_DATA;
+        break;
+    case PAGE_EXECUTE:
+    case PAGE_NOACCESS:
+        file_access = 0;
+        break;
+    default:
+        return STATUS_INVALID_PAGE_PROTECTION;
+    }
+
+    if ((ret = alloc_object_attributes( attr, &objattr, &len ))) return ret;
+
+    SERVER_START_REQ( create_mapping )
+    {
+        req->access      = access;
+        req->flags       = sec_flags;
+        req->file_handle = wine_server_obj_handle( file );
+        req->file_access = file_access;
+        req->size        = size ? size->QuadPart : 0;
+        wine_server_add_data( req, objattr, len );
+        ret = wine_server_call( req );
+        *handle = wine_server_ptr_handle( reply->handle );
+    }
+    SERVER_END_REQ;
+
+    free( objattr );
+    return ret;
+}

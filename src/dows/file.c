@@ -7939,3 +7939,19 @@ NTSTATUS WINAPI NtSetInformationObject( HANDLE handle, OBJECT_INFORMATION_CLASS 
     }
     return status;
 }
+
+/***********************************************************************
+ *           wine_server_handle_to_fd (NTDLL.@)
+ */
+NTSTATUS CDECL wine_server_handle_to_fd( HANDLE handle, unsigned int access, int *unix_fd,
+                                         unsigned int *options )
+{
+    int needs_close;
+    NTSTATUS ret = server_get_unix_fd( handle, access, unix_fd, &needs_close, NULL, options );
+
+    if (!ret && !needs_close)
+    {
+        if ((*unix_fd = dup(*unix_fd)) == -1) ret = STATUS_TOO_MANY_OPENED_FILES;
+    }
+    return ret;
+}

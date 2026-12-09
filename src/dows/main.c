@@ -2013,3 +2013,9 @@ NTSTATUS WINAPI ObOpenObjectByPointer(void*,ULONG,PACCESS_STATE,ACCESS_MASK,POBJ
 {
     abort();
 }
+
+WINBASEAPI BOOL        WINAPI SwitchToThread(void)
+{
+    sched_yield();
+    return TRUE;
+}

@@ -60,7 +60,6 @@ static LRESULT CALLBACK clipboard_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM
 
 static DWORD WINAPI clipboard_thread(void *arg)
 {
-    Sleep(100000);
     static const WCHAR clipboard_classname[] = L"__winewayland_clipboard_manager";
     WNDCLASSW class;
     ATOM atom;

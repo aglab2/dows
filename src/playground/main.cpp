@@ -227,6 +227,7 @@ static void poll_device( IDirectInput8W *dinput, const DIDEVICEINSTANCEW &target
 int main(int argc, const char* argv[]) {
     dows_init((HMODULE) &__ImageBase);
 
+#if 0
     {
         /* check SDL device discovery: enumerate game controllers via DirectInput.
          * The chain under test is bus_sdl.c (SDL3) -> winebus child devices ->
@@ -310,6 +311,7 @@ int main(int argc, const char* argv[]) {
     fflush(stderr);
     fflush(stdout);
     _Exit(0);
+#endif
 
     // Load this library deferred, things explode if you dont
     HMODULE comctl32 = LoadLibraryA("comctl32.dll");
