@@ -1786,7 +1786,7 @@ BOOL WINAPI dows_GetOverlappedResult( HANDLE file, LPOVERLAPPED overlapped,
     {
         if (!wait || (ULONG_PTR)overlapped->hEvent <= 1)
         {
-            SetLastError( ERROR_IO_INCOMPLETE );
+            SetLastError( ERROR_IO_PENDING );
             return FALSE;
         }
         if ((ret = WaitForSingleObject( overlapped->hEvent, INFINITE )))

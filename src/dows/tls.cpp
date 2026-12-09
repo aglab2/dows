@@ -66,21 +66,38 @@ public:
 
 private:
     struct _TEB* teb = NULL;
-    int tid = 0;
 };
 
 static thread_local TebTls gTls;
 
-extern "C" void dows_thread_init()
+static int gPid;
+extern "C" void dows_pid_register(int pid)
 {
-    if (gTls)
-        return;
+    gPid = pid;
+}
 
+extern "C" void dows_server_thread_init_with_tid(int tid)
+{
     gTls.init(&gTeb);
     gTeb.Tib.Self = &gTeb.Tib;
+    gTeb.ClientId.UniqueProcess = (HANDLE) gPid;
+    gTeb.ClientId.UniqueThread = (HANDLE) tid;
     gTeb.StaticUnicodeString.Buffer = gTeb.StaticUnicodeBuffer;
     syscall(SYS_arch_prctl, ARCH_SET_GS, &gTeb);
 
     dows_foreach_dll(DLL_THREAD_ATTACH);
 }
+
+extern "C" struct thread* dows_server_get_thread();
+extern "C" int dows_server_get_thread_id(struct thread* thread);
+extern "C" void dows_thread_init()
+{
+    if (gTls)
+        return;
+
+    struct thread* thr = dows_server_get_thread();
+    int tid = dows_server_get_thread_id(thr);
+    dows_server_thread_init_with_tid(tid);
+}
+
 #endif

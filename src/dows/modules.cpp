@@ -215,14 +215,14 @@ static std::string get_exe_path() {
 extern void dows_thread_init();
 void dows_init(HMODULE hm)
 {
+    dows_server_init();
+    dows_pid_register(dows_server_process_create());
     dows_thread_init();
 
     dows_dirs_init();
     install_fonts();
-    dows_server_init();
-    int pid = dows_server_process_create();
-    dows_pid_register(pid);
     init_files();
+
     auto dlls = drain_dlls();
 
     start_dll(g_dlls_name["win32u"]);

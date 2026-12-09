@@ -90,10 +90,10 @@ struct thread* dows_server_get_thread()
     return thr;
 }
 
-extern "C" void dows_thread_init();
+extern "C" void dows_server_thread_init_with_tid(DWORD tid);
 extern "C" void dows_server_donate_thread(DWORD tid, int pipe)
 {
-    dows_thread_init();
+    dows_server_thread_init_with_tid(tid);
     dows_server_get_wait_fds()[2] = pipe;
 
     dows_server_lock();

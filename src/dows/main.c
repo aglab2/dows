@@ -719,24 +719,6 @@ BOOL WINAPI open_winstation_desktop(void)
     abort();
 }
 
-extern struct thread* dows_server_get_thread();
-HANDLE WINAPI PsGetCurrentThreadId(void)
-{
-    struct thread* thr = dows_server_get_thread();
-    return (HANDLE) (uintptr_t) thr->id;
-}
-
-static int gPid;
-void dows_pid_register(int pid)
-{
-    gPid = pid;
-}
-
-HANDLE WINAPI PsGetCurrentProcessId(void)
-{
-    return (HANDLE) (uintptr_t) gPid;
-}
-
 BOOL WINAPI WDML_NotifyThreadDetach(void)
 {
     return TRUE;

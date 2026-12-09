@@ -12,8 +12,12 @@ extern "C"
 #include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <wctype.h>
 
+#include <clocale>
 #include <string>
+#include <utility>
+#include <vector>
 
 typedef int (*WinMainFn)(HMODULE, int argc, char **argv);
 
@@ -79,6 +83,146 @@ static inline char *get_bindir( const char *argv0 )
 
 __attribute__((visibility("hidden"))) IMAGE_DOS_HEADER __ImageBase;
 extern "C" void dows_init(HMODULE hm);
+
+/* Convert a narrow (UTF-8) string to the native wide (UTF-32) string */
+static std::wstring widen( const char *str )
+{
+    static bool locale_set = false;
+    if (!locale_set) { locale_set = true; std::setlocale( LC_ALL, "" ); }
+
+    size_t len = mbstowcs( NULL, str, 0 );
+    if (len == (size_t) -1) return std::wstring();
+    std::wstring out( len, L'\0' );
+    mbstowcs( out.data(), str, len + 1 );
+    return out;
+}
+
+static std::wstring lower( const std::wstring &str )
+{
+    std::wstring out( str.size(), L'\0' );
+    for (size_t i = 0; i < str.size(); i++) out[i] = towlower( str[i] );
+    return out;
+}
+
+static bool icontains( const WCHAR *haystack, const std::wstring &needle )
+{
+    if (needle.empty()) return false;
+    std::wstring hay = lower( haystack );
+    return hay.find( lower( needle ) ) != std::wstring::npos;
+}
+
+/* Open a device, acquire it and log input events until the device is gone */
+static void poll_device( IDirectInput8W *dinput, const DIDEVICEINSTANCEW &target )
+{
+    IDirectInputDevice8W *device = NULL;
+    HRESULT hr = IDirectInput8_CreateDevice( dinput, target.guidInstance, &device, NULL );
+    printf("CreateDevice('%ls'): hr=0x%08lx\n", target.tszInstanceName, (unsigned long) hr);
+    if (FAILED(hr)) return;
+
+    /* enumerate the device objects and build a data format that covers all of them,
+     * keeping an offset -> name map so events can be logged readably */
+    typedef std::pair<std::vector<DIOBJECTDATAFORMAT>,
+                      std::vector<std::pair<DWORD, std::wstring>>> object_list;
+    object_list state;
+
+    auto enum_objects_callback = [](const DIDEVICEOBJECTINSTANCEW *instance, void *ref) -> BOOL
+    {
+        object_list *state = (object_list *) ref;
+        if (instance->dwType & DIDFT_NODATA) return DIENUM_CONTINUE;
+        DIOBJECTDATAFORMAT odf = {};
+        odf.dwOfs = state->first.size() * sizeof(LONG);
+        odf.dwType = instance->dwType;
+        state->first.push_back( odf );
+        state->second.push_back( { odf.dwOfs, instance->tszName } );
+        return DIENUM_CONTINUE;
+    };
+
+    hr = IDirectInputDevice8_EnumObjects( device, enum_objects_callback, &state, DIDFT_ALL );
+    printf("EnumObjects: hr=0x%08lx, %zu object(s)\n", (unsigned long) hr, state.first.size());
+    for (const auto &odf : state.first)
+    {
+        const std::wstring *name = nullptr;
+        for (const auto &entry : state.second)
+            if (entry.first == odf.dwOfs) name = &entry.second;
+        printf("  object ofs=%lu type=%#lx name=%ls\n",
+               (unsigned long) odf.dwOfs, (unsigned long) odf.dwType, name ? name->c_str() : L"?");
+    }
+    if (!state.first.empty())
+    {
+        DIDATAFORMAT format = {};
+        format.dwSize = sizeof(format);
+        format.dwObjSize = sizeof(DIOBJECTDATAFORMAT);
+        format.dwFlags = DIDF_ABSAXIS;
+        format.dwDataSize = state.first.size() * sizeof(LONG);
+        format.dwNumObjs = state.first.size();
+        format.rgodf = state.first.data();
+        hr = IDirectInputDevice8_SetDataFormat( device, &format );
+        printf("SetDataFormat: hr=0x%08lx\n", (unsigned long) hr);
+    }
+
+    /* enable the buffered event queue (must be done before acquiring) */
+    DIPROPDWORD buffer_prop = {};
+    buffer_prop.diph.dwSize = sizeof(buffer_prop);
+    buffer_prop.diph.dwHeaderSize = sizeof(buffer_prop.diph);
+    buffer_prop.diph.dwHow = DIPH_DEVICE;
+    buffer_prop.diph.dwObj = 0;
+    buffer_prop.dwData = 128;
+    hr = IDirectInputDevice8_SetProperty( device, DIPROP_BUFFERSIZE, &buffer_prop.diph );
+    printf("SetProperty(BUFFERSIZE): hr=0x%08lx\n", (unsigned long) hr);
+
+    hr = IDirectInputDevice8_SetCooperativeLevel( device, NULL, DISCL_NONEXCLUSIVE | DISCL_BACKGROUND );
+    printf("SetCooperativeLevel: hr=0x%08lx\n", (unsigned long) hr);
+    if (FAILED(hr)) { IDirectInputDevice8_Release( device ); return; }
+
+    hr = IDirectInputDevice8_Acquire( device );
+    printf("Acquire: hr=0x%08lx\n", (unsigned long) hr);
+    if (FAILED(hr) && hr != DIERR_INPUTLOST) { IDirectInputDevice8_Release( device ); return; }
+
+    printf("polling inputs (Ctrl-C to stop)\n");
+    fflush(stdout);
+
+    std::vector<DIDEVICEOBJECTDATA> events( 128 );
+    while (1)
+    {
+        DWORD count = events.size();
+        hr = IDirectInputDevice8_GetDeviceData( device, sizeof(DIDEVICEOBJECTDATA), events.data(),
+                                                &count, 0 );
+        if (hr == DIERR_INPUTLOST)
+        {
+            printf("input lost, trying to reacquire\n");
+            Sleep(1000);
+            fflush(stdout);
+            if (FAILED(hr = IDirectInputDevice8_Acquire( device ))) break;
+            continue;
+        }
+        if (FAILED(hr))
+        {
+            printf("GetDeviceData failed: hr=0x%08lx\n", (unsigned long) hr);
+            break;
+        }
+
+        for (DWORD i = 0; i < count; i++)
+        {
+            const DIDEVICEOBJECTDATA &event = events[i];
+            const std::wstring *name = nullptr;
+            for (const auto &entry : state.second)
+                if (entry.first == event.dwOfs) name = &entry.second;
+            printf("input: ofs=%lu value=%ld (0x%08x) time=%lu seq=%lu name=%ls\n",
+                   (unsigned long) event.dwOfs, (long) event.dwData,
+                   (unsigned) event.dwData, (unsigned long) event.dwTimeStamp,
+                   (unsigned long) event.dwSequence, name ? name->c_str() : L"?");
+        }
+        if (count)
+        {
+            printf("\n");
+            fflush(stdout);
+        }
+        Sleep( 10 );
+    }
+
+    IDirectInputDevice8_Unacquire( device );
+    IDirectInputDevice8_Release( device );
+}
 
 int main(int argc, const char* argv[]) {
     dows_init((HMODULE) &__ImageBase);
@@ -167,26 +311,59 @@ int main(int argc, const char* argv[]) {
             printf("DirectInput8Create: hr=0x%08lx\n", (unsigned long) hr);
             if (SUCCEEDED(hr))
             {
-                struct enum_ctx
-                {
-                    int count;
-                } ctx = { 0 };
+                std::vector<DIDEVICEINSTANCEW> instances;
 
                 auto enum_callback = [](const DIDEVICEINSTANCEW *instance, void *ref) -> BOOL
                 {
-                    struct enum_ctx *ctx = (struct enum_ctx *) ref;
-                    printf("dinput device %d: instance='%ls' product='%ls' type=%#lx\n",
-                           ctx->count, instance->tszInstanceName, instance->tszProductName,
+                    std::vector<DIDEVICEINSTANCEW> *instances = (std::vector<DIDEVICEINSTANCEW> *) ref;
+                    printf("dinput device %zu: instance='%ls' product='%ls' type=%#lx\n",
+                           instances->size(), instance->tszInstanceName, instance->tszProductName,
                            (unsigned long) instance->dwDevType);
-                    ctx->count++;
+                    instances->push_back( *instance );
                     return DIENUM_CONTINUE;
                 };
 
-                hr = IDirectInput8_EnumDevices( dinput, DI8DEVCLASS_GAMECTRL, enum_callback, &ctx,
+                hr = IDirectInput8_EnumDevices( dinput, DI8DEVCLASS_GAMECTRL, enum_callback, &instances,
                                                 DIEDFL_ATTACHEDONLY );
-                printf("EnumDevices(GAMECTRL): hr=0x%08lx, %d controller(s) found\n",
-                       (unsigned long) hr, ctx.count);
+                printf("EnumDevices(GAMECTRL): hr=0x%08lx, %zu controller(s) found\n",
+                       (unsigned long) hr, instances.size());
                 fflush(stdout);
+
+                /* open the requested device (argv[1]: case-insensitive substring of the
+                 * instance or product name) and log its inputs; fall back to the
+                 * first device if no name is given */
+                const DIDEVICEINSTANCEW *target = instances.empty() ? nullptr : &instances.front();
+                if (argc > 1 && target)
+                {
+                    std::wstring want = widen( "GameCube" );
+                    if (want.empty())
+                        printf("warning: could not convert '%s' to wide string\n", "GameCube");
+                    else
+                    {
+                        for (size_t i = 0; i < instances.size(); i++)
+                        {
+                            if (icontains( instances[i].tszInstanceName, want ) ||
+                                icontains( instances[i].tszProductName, want ))
+                            {
+                                target = &instances[i];
+                                break;
+                            }
+                        }
+                        if (!icontains( target->tszInstanceName, want ) &&
+                            !icontains( target->tszProductName, want ))
+                            printf("warning: no device matched '%s'\n", "GameCube");
+                    }
+                }
+                if (target)
+                {
+                    GUID guid = target->guidInstance;
+                    LPWSTR guid_str = (LPWSTR) malloc( 64 );
+                    StringFromGUID2( guid, guid_str, 64 );
+                    printf("opening device '%ls' (%ls)\n", target->tszInstanceName, guid_str);
+                    free( guid_str );
+                    poll_device( dinput, *target );
+                }
+
                 IDirectInput8_Release( dinput );
             }
         }

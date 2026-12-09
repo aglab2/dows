@@ -219,7 +219,7 @@ WINBASEAPI LPVOID      WINAPI TlsGetValue(DWORD);
 WINBASEAPI BOOL        WINAPI TlsSetValue(DWORD,LPVOID);
 WINBASEAPI BOOL        WINAPI UpdateProcThreadAttribute(struct _PROC_THREAD_ATTRIBUTE_LIST*,DWORD,DWORD_PTR,void*,SIZE_T,void*,SIZE_T*);
 
-#ifdef WINE_UNIX_LIB
+#if 0
 
 NTSYSAPI HANDLE    WINAPI PsGetCurrentProcessId(void);
 NTSYSAPI HANDLE    WINAPI PsGetCurrentThreadId(void);
