@@ -19,6 +19,7 @@
 
 #define INITGUID
 
+#include <assert.h>
 #include <windows.h>
 #include <winioctl.h>
 #include <winternl.h>
@@ -36,6 +37,56 @@
 #include "wine/debug.h"
 
 WINE_DEFAULT_DEBUG_CHANNEL(pnp);
+
+template<typename T>
+struct ObCnt
+{
+public:
+    ObCnt() : inner_(nullptr) {}
+    ObCnt(std::nullptr_t) : inner_(nullptr) {}
+    explicit ObCnt(T* i) : inner_(i) { if (i) ObfReferenceObject(i); }
+    ObCnt(const ObCnt& o) : inner_(o.inner_) { if (inner_) ObfReferenceObject(inner_); }
+    ObCnt(ObCnt&& o) : inner_(o.inner_) { o.inner_ = nullptr; }
+    ~ObCnt() { release(); }
+
+    ObCnt &operator=(const ObCnt& o)
+    {
+        T *i = o.inner_;
+        if (i != inner_)
+        {
+            release();
+            inner_ = i;
+            if (inner_) ObfReferenceObject(inner_);
+        }
+        return *this;
+    }
+
+    ObCnt &operator=(ObCnt&& o)
+    {
+        if (this != &o)
+        {
+            release();
+            inner_ = o.inner_;
+            o.inner_ = nullptr;
+        }
+        return *this;
+    }
+
+    T *get() const { return inner_; }
+    operator T *() const { return inner_; }
+    T *operator->() const { return inner_; }
+    explicit operator bool() const { return inner_ != nullptr; }
+
+private:
+    void release()
+    {
+        T *i = inner_;
+        inner_ = nullptr;
+        ObDereferenceObject( i );
+    }
+
+    T *inner_;
+};
 
 extern "C"
 {
@@ -383,15 +434,18 @@ void WINAPI IoDetachDevice( DEVICE_OBJECT *device )
  */
 
 static NTSTATUS query_device_id( DEVICE_OBJECT *device, BUS_QUERY_ID_TYPE type, WCHAR **ret );
-NTSTATUS dows_send_pnp_irp( DEVICE_OBJECT *device, UCHAR minor );
+static NTSTATUS dows_send_pnp_irp( DEVICE_OBJECT *device, UCHAR minor );
 static NTSTATUS query_bus_relations( DEVICE_OBJECT *device, DEVICE_RELATIONS **ret );
 
 /* Bookkeeping of the children the PnP manager has installed for a device:
- * maps the device whose relation was queried to its child PDOs */
+ * maps the device whose relation was queried to its child PDOs. The map is
+ * only an index - a const, borrowed key that is never dereferenced; every
+ * recorded child is held by reference in the vector, so a child cannot die
+ * while it is still part of the bookkeeping. */
 
-static std::map<DEVICE_OBJECT *, std::vector<DEVICE_OBJECT *>> pnp_children;
+static std::map<const DEVICE_OBJECT *, std::vector<ObCnt<DEVICE_OBJECT>>> pnp_children;
 
-static bool is_pnp_child( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
+static bool is_pnp_child( const DEVICE_OBJECT *parent, const DEVICE_OBJECT *child )
 {
     auto it = pnp_children.find( parent );
     if (it == pnp_children.end()) return false;
@@ -400,9 +454,9 @@ static bool is_pnp_child( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
     return std::find( children.begin(), children.end(), child ) != children.end();
 }
 
-static void record_pnp_child( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
+static void record_pnp_child( const DEVICE_OBJECT *parent, const ObCnt<DEVICE_OBJECT> &child )
 {
-    pnp_children[parent].push_back( child );
+    pnp_children[ parent ].push_back( child );
 }
 
 /* Collects the devices of the subtree rooted at a device that is going away,
@@ -422,9 +476,9 @@ static void free_device_relations( DEVICE_RELATIONS *relations )
     ExFreePool( relations );
 }
 
-static void collect_device_subtree( DEVICE_OBJECT *device, std::vector<DEVICE_OBJECT *> &devices )
+static void collect_device_subtree( DEVICE_OBJECT *device, std::vector<ObCnt<DEVICE_OBJECT>> &devices )
 {
-    std::vector<DEVICE_OBJECT *> children;
+    std::vector<ObCnt<DEVICE_OBJECT>> children;
 
     auto it = pnp_children.find( device );
     if (it != pnp_children.end()) children = it->second;
@@ -436,16 +490,19 @@ static void collect_device_subtree( DEVICE_OBJECT *device, std::vector<DEVICE_OB
             for (ULONG i = 0; i < relations->Count; i++)
             {
                 DEVICE_OBJECT *child = relations->Objects[i];
-                if (child && !is_pnp_child( device, child )) children.push_back( child );
+                if (child && !is_pnp_child( device, child ))
+                    children.push_back( ObCnt<DEVICE_OBJECT>( child ) );
             }
             free_device_relations( relations );
         }
     }
 
-    for (DEVICE_OBJECT *child : children)
+    for (const ObCnt<DEVICE_OBJECT> &child : children)
         collect_device_subtree( child, devices );
 
-    devices.push_back( device );
+    /* ownership begins here: *devices* keeps the subtree alive while it is
+     * torn down */
+    devices.emplace_back( device );
 }
 
 /* Tears down the device subtree rooted at a device that is going away,
@@ -456,15 +513,15 @@ static void collect_device_subtree( DEVICE_OBJECT *device, std::vector<DEVICE_OB
  * bookkeeping for every device of the subtree. */
 static void remove_device_subtree( DEVICE_OBJECT *device )
 {
-    std::vector<DEVICE_OBJECT *> devices;
+    std::vector<ObCnt<DEVICE_OBJECT>> devices;
 
     collect_device_subtree( device, devices );
-    for (DEVICE_OBJECT *dev : devices) pnp_children.erase( dev );
+    for (const ObCnt<DEVICE_OBJECT> &dev : devices) pnp_children.erase( dev.get() );
 
-    for (DEVICE_OBJECT *dev : devices)
+    for (const ObCnt<DEVICE_OBJECT> &dev : devices)
         dows_send_pnp_irp( dev, IRP_MN_SURPRISE_REMOVAL );
 
-    for (DEVICE_OBJECT *dev : devices)
+    for (const ObCnt<DEVICE_OBJECT> &dev : devices)
         dows_send_pnp_irp( dev, IRP_MN_REMOVE_DEVICE );
 }
 
@@ -570,8 +627,9 @@ static PDRIVER_OBJECT find_driver_for_device( DEVICE_OBJECT *device )
 
 /* Installs a function driver on a newly reported child PDO and starts the
  * resulting device stack. The child is recorded so that it is not installed
- * again on the next invalidation. */
-static void install_child_device( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
+ * again on the next invalidation. Takes ownership of a reference on the
+ * child. */
+static void install_child_device( const DEVICE_OBJECT *parent, const ObCnt<DEVICE_OBJECT>& child )
 {
     PDRIVER_OBJECT driver = find_driver_for_device( child );
     NTSTATUS status;
@@ -583,21 +641,21 @@ static void install_child_device( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
          * their device interfaces from their IRP_MN_START_DEVICE handler */
         record_pnp_child( parent, child );
         if ((status = dows_send_pnp_irp( child, IRP_MN_START_DEVICE )) != STATUS_SUCCESS)
-            ERR( "IRP_MN_START_DEVICE on driverless child %p failed: %#lx\n", child, status );
+            ERR( "IRP_MN_START_DEVICE on driverless child %p failed: %#lx\n", child.get(), status );
         return;
     }
 
     if (!driver->DriverExtension || !driver->DriverExtension->AddDevice)
     {
-        ERR( "driver %p has no AddDevice for child %p\n", driver, child );
+        ERR( "driver %p has no AddDevice for child %p\n", driver, child.get() );
         return;
     }
 
     TRACE( "installing child %p of %p with driver %p\n", child, parent, driver );
 
-    if ((status = driver->DriverExtension->AddDevice( driver, child )) != STATUS_SUCCESS)
+    if ((status = driver->DriverExtension->AddDevice( driver, child.get() )) != STATUS_SUCCESS)
     {
-        ERR( "AddDevice of driver %p for child %p failed: %#lx\n", driver, child, status );
+        ERR( "AddDevice of driver %p for child %p failed: %#lx\n", driver, child.get(), status );
         return;
     }
 
@@ -605,7 +663,7 @@ static void install_child_device( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
 
     /* start the new stack from its topmost device */
     if ((status = dows_send_pnp_irp( child, IRP_MN_START_DEVICE )) != STATUS_SUCCESS)
-        ERR( "IRP_MN_START_DEVICE on child %p failed: %#lx\n", child, status );
+        ERR( "IRP_MN_START_DEVICE on child %p failed: %#lx\n", child.get(), status );
 }
 
 struct relations_query
@@ -636,7 +694,7 @@ static NTSTATUS query_bus_relations( DEVICE_OBJECT *device, DEVICE_RELATIONS **r
     IRP *irp;
     IO_STACK_LOCATION *irpsp;
 
-    device = IoGetAttachedDevice( device );
+    ObCnt top( IoGetAttachedDevice( device ) );
 
     if (!(irp = IoAllocateIrp( 8, FALSE ))) return STATUS_NO_MEMORY;
 
@@ -648,7 +706,7 @@ static NTSTATUS query_bus_relations( DEVICE_OBJECT *device, DEVICE_RELATIONS **r
     IoSetCompletionRoutine( irp, relations_query_complete, &query, TRUE, TRUE, FALSE );
 
     TRACE( "querying relations of %p\n", device );
-    if ((status = IoCallDriver( device, irp )) == STATUS_PENDING)
+    if ((status = IoCallDriver( top, irp )) == STATUS_PENDING)
     {
         ERR( "device %p returned STATUS_PENDING for QUERY_DEVICE_RELATIONS\n", device );
         status = STATUS_DEVICE_PROTOCOL_ERROR;
@@ -665,6 +723,7 @@ static NTSTATUS query_bus_relations( DEVICE_OBJECT *device, DEVICE_RELATIONS **r
 
 void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_TYPE type )
 {
+    ObCnt top( IoGetAttachedDevice( device ) );
     DEVICE_RELATIONS *relations = NULL;
     NTSTATUS status;
     ULONG i;
@@ -677,7 +736,7 @@ void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_
         return;
     }
 
-    if ((status = query_bus_relations( device, &relations )))
+    if ((status = query_bus_relations( top, &relations )))
     {
         ERR( "failed to query relations of device %p: %#lx\n", device, status );
         return;
@@ -686,14 +745,14 @@ void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_
     /* remove the children that are no longer reported by the bus, reaping
      * their whole device subtrees. Iterate over a copy: reaping drops the
      * bookkeeping entries as it goes. */
-    std::vector<DEVICE_OBJECT *> children;
-    auto it = pnp_children.find( device );
+    std::vector<ObCnt<DEVICE_OBJECT>> children;
+    auto it = pnp_children.find( top.get() );
     if (it != pnp_children.end()) children = it->second;
 
-    for (DEVICE_OBJECT *child : children)
+    for (const ObCnt<DEVICE_OBJECT> &child : children)
     {
         for (i = 0; i < relations->Count; i++)
-            if (relations->Objects[i] == child) break;
+            if (relations->Objects[i] == child.get()) break;
 
         if (i == relations->Count)
         {
@@ -712,7 +771,7 @@ void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_
         DEVICE_OBJECT *child = relations->Objects[i];
 
         if (child && !is_pnp_child( device, child ))
-            install_child_device( device, child );
+            install_child_device( device, ObCnt<DEVICE_OBJECT>( child ) );
     }
 
     free_device_relations( relations );
@@ -732,7 +791,7 @@ void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_
 struct device_interface
 {
     LIST_ENTRY entry;
-    DEVICE_OBJECT *device;
+    ObCnt<DEVICE_OBJECT> device;  /* the interface list holds a reference on it */
     GUID class_guid;
     UNICODE_STRING link_name;
     BOOLEAN enabled;
@@ -839,7 +898,9 @@ NTSTATUS WINAPI IoRegisterDeviceInterface( DEVICE_OBJECT *device, const GUID *cl
     iface = (struct device_interface *)calloc( 1, sizeof(*iface) );
     if (!iface) return STATUS_NO_MEMORY;
 
-    iface->device = device;
+    /* the interface list keeps the device alive for as long as the interface
+     * is registered: assigning an ObCnt to the member takes a reference */
+    iface->device = ObCnt<DEVICE_OBJECT>( device );
     iface->class_guid = *class_guid;
 
     /* the link name lives in heap memory so that the caller can free it with
@@ -1164,13 +1225,14 @@ VOID WINAPI IoCompleteRequest( IRP *irp, UCHAR priority_boost )
 
 /* Sends a PnP minor-function IRP to the top of a device stack and returns
  * its (synchronous) status. The IRP is freed by IoCompleteRequest(). */
-NTSTATUS dows_send_pnp_irp( DEVICE_OBJECT *device, UCHAR minor )
+static NTSTATUS dows_send_pnp_irp( DEVICE_OBJECT *device, UCHAR minor )
 {
     NTSTATUS status;
     IRP *irp;
     IO_STACK_LOCATION *irpsp;
 
-    device = IoGetAttachedDevice( device );
+    /* hold a reference on the device the IRP is sent to for the duration */
+    ObCnt top( IoGetAttachedDevice( device ) );
 
     if (!(irp = IoAllocateIrp( 8, FALSE ))) return STATUS_NO_MEMORY;
 
@@ -1181,7 +1243,7 @@ NTSTATUS dows_send_pnp_irp( DEVICE_OBJECT *device, UCHAR minor )
     irp->IoStatus.Status = STATUS_NOT_SUPPORTED;
 
     TRACE( "sending PnP minor %#x to %p\n", minor, device );
-    if ((status = IoCallDriver( device, irp )) == STATUS_PENDING)
+    if ((status = IoCallDriver( top, irp )) == STATUS_PENDING)
     {
         ERR( "device %p returned STATUS_PENDING for synchronous minor %#x\n", device, minor );
         status = STATUS_DEVICE_PROTOCOL_ERROR;
@@ -1396,6 +1458,7 @@ struct device_file;
 struct device_io_record
 {
     IRP *irp;
+    ObCnt<DEVICE_OBJECT> device; /* holds a reference on the PDO the IRP goes to */
     device_file *file;
     OVERLAPPED *overlapped;    /* NULL for synchronous requests */
     IO_STATUS_BLOCK *iosb;
@@ -1409,7 +1472,7 @@ struct device_io_record
 
 struct device_file
 {
-    DEVICE_OBJECT *device;     /* PDO the interface was registered on */
+    ObCnt<DEVICE_OBJECT> device; /* PDO the interface was registered on */
     FILE_OBJECT file_object;   /* zeroed; the class driver stores its queue in FsContext */
     LONG outstanding;          /* in-flight IRPs, decremented by the completion routine */
 };
@@ -1458,8 +1521,12 @@ NTSTATUS WINAPI device_io_complete( DEVICE_OBJECT *device, IRP *irp, void *conte
         last_ref = !--record->ref;
     }
 
-    if (user_event) SetEvent( user_event );
-    if (sync) SetEvent( event );
+    if (user_event)
+        SetEvent( user_event );
+
+    if (sync)
+        SetEvent( event );
+
     CloseHandle( event );
     if (last_ref) delete record;
     return STATUS_SUCCESS;
@@ -1476,6 +1543,7 @@ NTSTATUS device_io_submit( device_file *file, IRP *irp, OVERLAPPED *overlapped,
     NTSTATUS status;
 
     record->irp = irp;
+    record->device = file->device;
     record->file = file;
     record->overlapped = overlapped;
     record->iosb = overlapped ? (IO_STATUS_BLOCK *)overlapped : local_io;
@@ -1499,7 +1567,7 @@ NTSTATUS device_io_submit( device_file *file, IRP *irp, OVERLAPPED *overlapped,
         overlapped->InternalHigh = 0;
     }
 
-    status = IoCallDriver( file->device, irp );
+    status = IoCallDriver( record->device.get(), irp );
 
     if (status == STATUS_PENDING && !overlapped)
         WaitForSingleObject( record->event, INFINITE );
@@ -1561,7 +1629,7 @@ void device_io_release_cancelled( std::vector<device_io_record *> &records )
 {
     for (device_io_record *record : records)
     {
-        device_io_cancel_irp( record->file->device, record->irp );
+        device_io_cancel_irp( record->device, record->irp );
         std::lock_guard<std::mutex> lock( g_device_io_cs );
         if (!--record->ref) delete record;
     }
@@ -1587,10 +1655,11 @@ bool interface_paths_equal( const WCHAR *a, const WCHAR *b )
     }
 }
 
-/* Returns the PDO of the enabled device interface with the given path, or
- * NULL if the path does not name a registered device interface. Only such
- * paths may be detoured; everything else goes to the real CreateFileW(). */
-DEVICE_OBJECT *find_interface_device( const WCHAR *path )
+/* Returns a handle on the PDO of the enabled device interface with the
+ * given path, or an empty handle if the path does not name a registered
+ * device interface. Only such paths may be detoured; everything else goes
+ * to the real CreateFileW(). The caller owns the returned reference. */
+ObCnt<DEVICE_OBJECT> find_interface_device( const WCHAR *path )
 {
     const WCHAR *name = strip_nt_prefix( path );
     LIST_ENTRY *entry;
@@ -1602,23 +1671,28 @@ DEVICE_OBJECT *find_interface_device( const WCHAR *path )
         struct device_interface *iface = device_interface_from_entry( entry );
 
         if (iface->enabled && interface_paths_equal( name, strip_nt_prefix( iface->link_name.Buffer )))
-            return IoGetAttachedDevice( iface->device );
+        {
+            /* the caller keeps a reference on the PDO for as long as it uses
+             * the device; it is released when the file handle is closed */
+            return ObCnt<DEVICE_OBJECT>( IoGetAttachedDevice( iface->device ));
+        }
     }
-    return NULL;
+    return nullptr;
 }
 
 /* Opens a device interface path: creates the FILE_OBJECT the class driver
- * turns into a queue context with IRP_MJ_CREATE and registers the handle. */
-device_file *device_file_create( DEVICE_OBJECT *device )
+ * turns into a queue context with IRP_MJ_CREATE and registers the handle.
+ * Takes ownership of the PDO reference held by *device. */
+device_file *device_file_create( ObCnt<DEVICE_OBJECT> &&device )
 {
     device_file *file = new device_file();
     IO_STATUS_BLOCK io = { STATUS_PENDING, 0 };
     IRP *irp;
     NTSTATUS status;
 
-    file->device = device;
+    file->device = std::move( device );
 
-    if (!(irp = IoBuildSynchronousFsdRequest( IRP_MJ_CREATE, device, NULL, 0, NULL, NULL, NULL )))
+    if (!(irp = IoBuildSynchronousFsdRequest( IRP_MJ_CREATE, file->device, NULL, 0, NULL, NULL, NULL )))
         goto error;
     irp->Tail.Overlay.OriginalFileObject = &file->file_object;
 
@@ -1659,15 +1733,20 @@ HANDLE WINAPI dows_CreateFileW( LPCWSTR filename, DWORD access, DWORD sharing,
                                 LPSECURITY_ATTRIBUTES sa, DWORD creation, DWORD flags,
                                 HANDLE template_file )
 {
-    DEVICE_OBJECT *device;
     device_file *file;
 
-    if (!filename || !(device = find_interface_device( filename )))
+    if (!filename)
+        return CreateFileW( filename, access, sharing, sa, creation, flags, template_file );
+
+    /* the reference on the PDO is owned by device; it is either moved into
+     * the file handle below or released here */
+    ObCnt<DEVICE_OBJECT> device( find_interface_device( filename ) );
+    if (!device)
         return CreateFileW( filename, access, sharing, sa, creation, flags, template_file );
 
     TRACE( "opening device interface %ls\n", debugstr_w( filename ) );
 
-    if (!(file = device_file_create( device )))
+    if (!(file = device_file_create( std::move( device ))))
     {
         SetLastError( ERROR_ACCESS_DENIED );
         return INVALID_HANDLE_VALUE;
@@ -1718,6 +1797,11 @@ BOOL WINAPI dows_ReadFile( HANDLE file, LPVOID buffer, DWORD count, LPDWORD resu
     }
     irp->Tail.Overlay.OriginalFileObject = &df->file_object;
 
+    if (overlapped)
+    {
+        ResetEvent(overlapped->hEvent);
+    }
+
     /* overlapped requests return as soon as the IRP is queued; the class
      * driver signals hEvent from the IRP completion routine */
     status = device_io_submit( df, irp, overlapped, &io );
@@ -1732,7 +1816,6 @@ BOOL WINAPI dows_ReadFile( HANDLE file, LPVOID buffer, DWORD count, LPDWORD resu
             return FALSE;
         }
 
-        ResetEvent(overlapped->hEvent);
         iosb = (PIO_STATUS_BLOCK)overlapped;
     }
     else
@@ -1851,69 +1934,7 @@ BOOL WINAPI dows_DeviceIoControl( HANDLE file, DWORD code, LPVOID in_buffer, DWO
 BOOL WINAPI dows_GetOverlappedResult( HANDLE file, LPOVERLAPPED overlapped,
                                       LPDWORD result, BOOL wait )
 {
-    NTSTATUS status;
-    DWORD ret;
-
-    if (!get_device_file( file ))
-        return GetOverlappedResult( file, overlapped, result, wait );
-
-    /* dows_ReadFile() leaves STATUS_PENDING in overlapped->Internal until
-     * the completion routine runs, then signals overlapped->hEvent; the
-     * fake handle itself is not waitable, so hEvent is required */
-    status = ReadAcquire( (LONG *)&overlapped->Internal );
-
-    if (status == STATUS_PENDING)
-    {
-        if (!wait || (ULONG_PTR)overlapped->hEvent <= 1)
-        {
-            SetLastError( ERROR_IO_PENDING );
-            return FALSE;
-        }
-        if ((ret = WaitForSingleObject( overlapped->hEvent, INFINITE )))
-        {
-            if (ret != WAIT_FAILED) SetLastError( ret );
-            return FALSE;
-        }
-        status = overlapped->Internal;
-    }
-
-    if (result) *result = overlapped->InternalHigh;
-    SetLastError( RtlNtStatusToDosError( status ));
-    return !status;
-}
-
-/*****************************************************************************
- *              dows_GetOverlappedResultEx detour
- */
-BOOL WINAPI dows_GetOverlappedResultEx( HANDLE file, LPOVERLAPPED overlapped,
-                                        LPDWORD result, DWORD timeout, BOOL alertable )
-{
-    NTSTATUS status;
-    DWORD ret;
-
-    if (!get_device_file( file ))
-        return GetOverlappedResultEx( file, overlapped, result, timeout, alertable );
-
-    if (!timeout || (ULONG_PTR)overlapped->hEvent <= 1)
-    {
-        SetLastError( ERROR_IO_INCOMPLETE );
-        return FALSE;
-    }
-    if ((ret = WaitForSingleObjectEx( overlapped->hEvent, timeout, alertable )) == WAIT_TIMEOUT)
-    {
-        SetLastError( ERROR_IO_INCOMPLETE );
-        return FALSE;
-    }
-    if (ret == WAIT_FAILED) return FALSE;
-    if (ret)
-    {
-        SetLastError( ret );
-        return FALSE;
-    }
-    status = overlapped->Internal;
-    if (result) *result = overlapped->InternalHigh;
-    SetLastError( RtlNtStatusToDosError( status ));
-    return !status;
+    return GetOverlappedResult( overlapped->hEvent, overlapped, result, wait );
 }
 
 /*****************************************************************************
@@ -1931,14 +1952,6 @@ BOOL WINAPI dows_CancelIoEx( HANDLE file, LPOVERLAPPED overlapped )
     records = device_io_collect_pending( df, overlapped );
     device_io_release_cancelled( records );
     return TRUE;
-}
-
-/*****************************************************************************
- *              dows_CancelIo detour
- */
-BOOL WINAPI dows_CancelIo( HANDLE file )
-{
-    return dows_CancelIoEx( file, NULL );
 }
 
 /*****************************************************************************

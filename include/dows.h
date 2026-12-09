@@ -86,10 +86,7 @@ BOOL dows_DeviceIoControl( HANDLE file, DWORD code, LPVOID in_buffer, DWORD in_s
                            LPOVERLAPPED overlapped );
 BOOL dows_GetOverlappedResult( HANDLE file, LPOVERLAPPED overlapped,
                                LPDWORD result, BOOL wait );
-BOOL dows_GetOverlappedResultEx( HANDLE file, LPOVERLAPPED overlapped,
-                                 LPDWORD result, DWORD timeout, BOOL alertable );
 BOOL dows_CancelIoEx( HANDLE file, LPOVERLAPPED overlapped );
-BOOL dows_CancelIo( HANDLE file );
 BOOL dows_CloseHandle( HANDLE handle );
 
 #ifdef __cplusplus

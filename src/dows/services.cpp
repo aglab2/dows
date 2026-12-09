@@ -112,14 +112,12 @@ void    WINAPI ObDereferenceObject(void *object)
 
 namespace {
 
-/* RAII wrapper for a registry key HANDLE */
 struct registry_key_closer
 {
     void operator()(HANDLE key) const { if (key) NtClose( key ); }
 };
 using RegistryKey = std::unique_ptr<std::remove_pointer_t<HANDLE>, registry_key_closer>;
 
-/* RAII wrapper for a dlopen()ed driver image */
 struct driver_image_closer
 {
     void operator()(void *hndl) const { if (hndl) dlclose( hndl ); }
