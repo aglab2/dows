@@ -1980,7 +1980,8 @@ WINADVAPI  BOOL        WINAPI GetUserNameW(LPWSTR,LPDWORD)
 
 WINBASEAPI VOID DECLSPEC_NORETURN WINAPI FreeLibraryAndExitThread(HINSTANCE hLibModule, DWORD dwExitCode)
 {
-    abort();
+    FreeLibrary( (HMODULE) hLibModule );
+    pthread_exit( (void *) (intptr_t) dwExitCode );
 }
 
 WINBASEAPI HANDLE      WINAPI HeapCreate(DWORD a, SIZE_T b, SIZE_T c)

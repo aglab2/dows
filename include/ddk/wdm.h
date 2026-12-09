@@ -473,6 +473,8 @@ typedef struct _DEVICE_OBJECT {
   USHORT  SectorSize;
   USHORT  Spare1;
   struct _DEVOBJ_EXTENSION  *DeviceObjectExtension;
+  // TODO: check if this is really necessary?
+  BOOLEAN  DeletePending;
   PVOID  Reserved;
 } DEVICE_OBJECT;
 typedef struct _DEVICE_OBJECT *PDEVICE_OBJECT;

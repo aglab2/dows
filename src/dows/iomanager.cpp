@@ -317,8 +317,15 @@ NTSTATUS WINAPI IoCreateDevice( DRIVER_OBJECT *driver, ULONG ext_size,
 
 void WINAPI IoDeleteDevice( DEVICE_OBJECT *device )
 {
-    TRACE( "%p\n", device );
-    free( device );
+    TRACE( "%p (refcount %d)\n", device, device->ReferenceCount );
+
+    /* Release the reference held by the owner of the device. If other
+     * references are still outstanding (typically a function driver attached
+     * on top of the device that has not detached yet), the device is only
+     * marked delete pending and freed by the last ObDereferenceObject(),
+     * mirroring Windows. */
+    if (!--device->ReferenceCount) free( device );
+    else device->DeletePending = TRUE;
 }
 
 DEVICE_OBJECT *WINAPI IoGetAttachedDevice( DEVICE_OBJECT *device )
@@ -335,6 +342,9 @@ PDEVICE_OBJECT WINAPI IoAttachDeviceToDeviceStack( DEVICE_OBJECT *source,
     TRACE( "%p, %p\n", source, target );
 
     target = IoGetAttachedDevice( target );
+    /* the device above holds a reference to the device it attaches to, so
+     * that the lower device survives until it is detached from */
+    ObfReferenceObject( target );
     target->AttachedDevice = source;
     source->StackSize = target->StackSize + 1;
     return target;
@@ -344,6 +354,7 @@ void WINAPI IoDetachDevice( DEVICE_OBJECT *device )
 {
     TRACE( "%p\n", device );
     device->AttachedDevice = NULL;
+    ObDereferenceObject( device );
 }
 
 /***********************************************************************
@@ -361,8 +372,11 @@ void WINAPI IoDetachDevice( DEVICE_OBJECT *device )
  *      ID up in the registry under Enum\<id>\Service (the entries written by
  *      dows_load_driver()), resolve the service to a DRIVER_OBJECT and call
  *      its AddDevice(); then start the new stack with IRP_MN_START_DEVICE,
- *   3. for each known child that the bus no longer reports, send
- *      IRP_MN_SURPRISE_REMOVAL and IRP_MN_REMOVE_DEVICE down its stack.
+ *   3. for each known child that the bus no longer reports, reap its device
+ *      subtree depth-first, children first (like Wine's
+ *      send_remove_device_irp): IRP_MN_SURPRISE_REMOVAL down the whole tree,
+ *      then IRP_MN_REMOVE_DEVICE down it again. Drivers delete their own
+ *      device objects while handling these IRPs.
  *
  * FIXME: there is no locking yet; invalidations from different bus threads
  * would corrupt the child bookkeeping.
@@ -370,6 +384,7 @@ void WINAPI IoDetachDevice( DEVICE_OBJECT *device )
 
 static NTSTATUS query_device_id( DEVICE_OBJECT *device, BUS_QUERY_ID_TYPE type, WCHAR **ret );
 NTSTATUS dows_send_pnp_irp( DEVICE_OBJECT *device, UCHAR minor );
+static NTSTATUS query_bus_relations( DEVICE_OBJECT *device, DEVICE_RELATIONS **ret );
 
 /* Bookkeeping of the children the PnP manager has installed for a device:
  * maps the device whose relation was queried to its child PDOs */
@@ -390,14 +405,67 @@ static void record_pnp_child( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
     pnp_children[parent].push_back( child );
 }
 
-static void forget_pnp_child( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
+/* Collects the devices of the subtree rooted at a device that is going away,
+ * children first (post-order), like Wine's send_remove_device_irp(). The
+ * children the PnP manager installed itself are known through pnp_children();
+ * additionally, the PDOs a function driver created for the device (hidclass.sys
+ * and winexinput.sys create child PDOs from their IRP_MN_START_DEVICE handler)
+ * are discovered by querying the device's bus relations: any PDO the driver
+ * reports that the manager did not install is part of the driver's own stack
+ * and gets reaped with it. */
+/* Bus drivers reference the child devices they report in DEVICE_RELATIONS;
+ * the consumer of the array (the PnP manager) must release those references. */
+static void free_device_relations( DEVICE_RELATIONS *relations )
 {
-    auto it = pnp_children.find( parent );
-    if (it == pnp_children.end()) return;
+    for (ULONG i = 0; i < relations->Count; i++)
+        if (relations->Objects[i]) ObDereferenceObject( relations->Objects[i] );
+    ExFreePool( relations );
+}
 
-    auto &children = it->second;
-    children.erase( std::find( children.begin(), children.end(), child ) );
-    if (children.empty()) pnp_children.erase( it );
+static void collect_device_subtree( DEVICE_OBJECT *device, std::vector<DEVICE_OBJECT *> &devices )
+{
+    std::vector<DEVICE_OBJECT *> children;
+
+    auto it = pnp_children.find( device );
+    if (it != pnp_children.end()) children = it->second;
+
+    {
+        DEVICE_RELATIONS *relations = NULL;
+        if (!query_bus_relations( device, &relations ))
+        {
+            for (ULONG i = 0; i < relations->Count; i++)
+            {
+                DEVICE_OBJECT *child = relations->Objects[i];
+                if (child && !is_pnp_child( device, child )) children.push_back( child );
+            }
+            free_device_relations( relations );
+        }
+    }
+
+    for (DEVICE_OBJECT *child : children)
+        collect_device_subtree( child, devices );
+
+    devices.push_back( device );
+}
+
+/* Tears down the device subtree rooted at a device that is going away,
+ * mirroring remove_device() in Wine's PnP manager: IRP_MN_SURPRISE_REMOVAL is
+ * sent to the whole subtree (children first) first, then IRP_MN_REMOVE_DEVICE
+ * to it again. Drivers delete their own device objects while handling the
+ * removal IRPs, so the stack falls apart on its own; the manager drops its
+ * bookkeeping for every device of the subtree. */
+static void remove_device_subtree( DEVICE_OBJECT *device )
+{
+    std::vector<DEVICE_OBJECT *> devices;
+
+    collect_device_subtree( device, devices );
+    for (DEVICE_OBJECT *dev : devices) pnp_children.erase( dev );
+
+    for (DEVICE_OBJECT *dev : devices)
+        dows_send_pnp_irp( dev, IRP_MN_SURPRISE_REMOVAL );
+
+    for (DEVICE_OBJECT *dev : devices)
+        dows_send_pnp_irp( dev, IRP_MN_REMOVE_DEVICE );
 }
 
 /* Returns the name of the service that handles the given hardware ID, as
@@ -540,18 +608,6 @@ static void install_child_device( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
         ERR( "IRP_MN_START_DEVICE on child %p failed: %#lx\n", child, status );
 }
 
-/* Tears down a child PDO that the bus no longer reports. Like dows_shutdown_
- * root_device(), the removal is left to the device stack itself. */
-static void remove_child_device( DEVICE_OBJECT *parent, DEVICE_OBJECT *child )
-{
-    TRACE( "removing child %p of %p\n", child, parent );
-
-    dows_send_pnp_irp( child, IRP_MN_SURPRISE_REMOVAL );
-    dows_send_pnp_irp( child, IRP_MN_REMOVE_DEVICE );
-
-    forget_pnp_child( parent, child );
-}
-
 struct relations_query
 {
     NTSTATUS status;
@@ -610,7 +666,6 @@ static NTSTATUS query_bus_relations( DEVICE_OBJECT *device, DEVICE_RELATIONS **r
 void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_TYPE type )
 {
     DEVICE_RELATIONS *relations = NULL;
-    std::vector<DEVICE_OBJECT *> stale_children;
     NTSTATUS status;
     ULONG i;
 
@@ -628,20 +683,27 @@ void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_
         return;
     }
 
-    /* remove the children that are no longer reported by the bus */
+    /* remove the children that are no longer reported by the bus, reaping
+     * their whole device subtrees. Iterate over a copy: reaping drops the
+     * bookkeeping entries as it goes. */
+    std::vector<DEVICE_OBJECT *> children;
     auto it = pnp_children.find( device );
-    if (it != pnp_children.end())
+    if (it != pnp_children.end()) children = it->second;
+
+    for (DEVICE_OBJECT *child : children)
     {
-        for (DEVICE_OBJECT *child : it->second)
+        for (i = 0; i < relations->Count; i++)
+            if (relations->Objects[i] == child) break;
+
+        if (i == relations->Count)
         {
-            for (i = 0; i < relations->Count; i++)
-                if (relations->Objects[i] == child) break;
-
-            if (i == relations->Count) stale_children.push_back( child );
+            remove_device_subtree( child );
+            /* drop the manager's bookkeeping for the reaped child; the child
+             * may still be alive (delete pending) but is no longer part of
+             * the bus */
+            it->second.erase( std::remove( it->second.begin(), it->second.end(), child ),
+                              it->second.end() );
         }
-
-        for (DEVICE_OBJECT *child : stale_children)
-            remove_child_device( device, child );
     }
 
     /* install the children that are not known yet */
@@ -653,7 +715,7 @@ void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_
             install_child_device( device, child );
     }
 
-    ExFreePool( relations );
+    free_device_relations( relations );
 }
 
 /***********************************************************************
@@ -1287,16 +1349,15 @@ NTSTATUS dows_boot_root_device( PDRIVER_OBJECT driver, const wchar_t *hardware_i
     return status;
 }
 
-/* Stops a root device started with dows_boot_root_device(): sends the removal
- * IRPs down the stack and deletes the PDO. The function driver is expected
- * to delete its own device objects while handling IRP_MN_REMOVE_DEVICE. */
+/* Stops a root device started with dows_boot_root_device(): reaps the whole
+ * device subtree rooted at the PDO (children first) and deletes the PDO.
+ * The function drivers are expected to delete their own device objects while
+ * handling the removal IRPs. */
 NTSTATUS dows_shutdown_root_device( DEVICE_OBJECT *root_pdo )
 {
     if (!root_pdo) return STATUS_INVALID_PARAMETER;
 
-    dows_send_pnp_irp( root_pdo, IRP_MN_SURPRISE_REMOVAL );
-    dows_send_pnp_irp( root_pdo, IRP_MN_REMOVE_DEVICE );
-
+    remove_device_subtree( root_pdo );
     IoDeleteDevice( root_pdo );
     return STATUS_SUCCESS;
 }

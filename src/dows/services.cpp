@@ -78,13 +78,30 @@ PVOID WINAPI ExAllocatePool(POOL_TYPE pt, SIZE_T sz)
     return malloc(sz);
 }
 
-/* dows has no object manager: bus drivers reference the device objects they
- * report in DEVICE_RELATIONS, but nothing ever releases them, so this just
- * bumps the device reference count.
- * FIXME: implement matching ObfDereferenceObject()/lifetime handling. */
+/* dows has no object manager: device objects are reference counted through
+ * their ReferenceCount field. Devices are created with a single reference
+ * held by their owner (the PnP manager or the driver that created them),
+ * devices attached on top of them hold an additional reference which is
+ * released by IoDetachDevice(), and consumers of DEVICE_RELATIONS release
+ * the references taken by the bus driver with ObDereferenceObject(). */
 void    FASTCALL ObfReferenceObject(void *object)
 {
     ((DEVICE_OBJECT *)object)->ReferenceCount++;
+}
+
+void    WINAPI ObDereferenceObject(void *object)
+{
+    DEVICE_OBJECT *device = (DEVICE_OBJECT *)object;
+
+    if (!device) return;
+
+    TRACE( "%p (refcount %d)\n", device, device->ReferenceCount - 1 );
+
+    if (!--device->ReferenceCount)
+    {
+        if (device->DeletePending) free( device );
+        else FIXME( "device %p reference count dropped to zero without delete pending\n", device );
+    }
 }
 
 }  /* extern "C" */
