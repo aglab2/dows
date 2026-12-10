@@ -499,6 +499,19 @@ static struct window_surface *wayland_window_surface_create(HWND hwnd, const REC
     if ((window_surface = window_surface_create(&wayland_window_surface_funcs, hwnd, rect, info, 0)))
     {
         struct wayland_window_surface *wws = wayland_window_surface_cast(window_surface);
+
+        if (!layered)
+        {
+            BITMAP bitmap;
+
+            if (NtGdiExtGetObjectW(window_surface->color_bitmap, sizeof(bitmap), &bitmap) &&
+                bitmap.bmBits)
+            {
+                memset(bitmap.bmBits, 0, info->bmiHeader.biSizeImage);
+            }
+            else ERR("failed to access Wayland surface bitmap bits\n");
+        }
+
         wws->wayland_buffer_queue =
             wayland_buffer_queue_create(width, height,
                                         layered ? WL_SHM_FORMAT_ARGB8888 :
