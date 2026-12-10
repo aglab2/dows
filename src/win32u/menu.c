@@ -2707,16 +2707,7 @@ static void draw_menu_item( HWND hwnd, struct menu *menu, HWND owner, HDC hdc,
                 break;
 
         if (item->fState & MF_GRAYED)
-        {
-            if (!(item->fState & MF_HILITE) )
-            {
-                ++rect.left; ++rect.top; ++rect.right; ++rect.bottom;
-                NtGdiGetAndSetDCDword( hdc, NtGdiSetTextColor, RGB(0xff, 0xff, 0xff), NULL );
-                DrawTextW( hdc, item->text, i, &rect, format );
-                --rect.left; --rect.top; --rect.right; --rect.bottom;
-            }
-            NtGdiGetAndSetDCDword( hdc, NtGdiSetTextColor, RGB(0x80, 0x80, 0x80), NULL );
-        }
+            NtGdiGetAndSetDCDword( hdc, NtGdiSetTextColor, get_sys_color( COLOR_GRAYTEXT ), NULL );
 
         DrawTextW( hdc, item->text, i, &rect, format );
 
@@ -2735,16 +2726,7 @@ static void draw_menu_item( HWND hwnd, struct menu *menu, HWND owner, HDC hdc,
             }
 
             if (item->fState & MF_GRAYED)
-            {
-                if (!(item->fState & MF_HILITE) )
-                {
-                    ++rect.left; ++rect.top; ++rect.right; ++rect.bottom;
-                    NtGdiGetAndSetDCDword( hdc, NtGdiSetTextColor, RGB(0xff, 0xff, 0xff), NULL );
-                    DrawTextW( hdc, item->text + i + 1, -1, &rect, format );
-                    --rect.left; --rect.top; --rect.right; --rect.bottom;
-                }
-                NtGdiGetAndSetDCDword( hdc, NtGdiSetTextColor, RGB(0x80, 0x80, 0x80), NULL );
-            }
+                NtGdiGetAndSetDCDword( hdc, NtGdiSetTextColor, get_sys_color( COLOR_GRAYTEXT ), NULL );
             DrawTextW( hdc, item->text + i + 1, -1, &rect, format );
         }
 

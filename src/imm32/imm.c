@@ -377,7 +377,7 @@ static const IInitializeSpyVtbl InitializeSpyVtbl =
 
 static BOOL WINAPI init_ole32_funcs( INIT_ONCE *once, void *param, void **context )
 {
-    HMODULE module_ole32 = GetModuleHandleA("ole32");
+    HMODULE module_ole32 = GetModuleHandleA("combase.dll");
     pCoRevokeInitializeSpy = (void*)GetProcAddress(module_ole32, "CoRevokeInitializeSpy");
     pCoUninitialize = (void*)GetProcAddress(module_ole32, "CoUninitialize");
     return TRUE;

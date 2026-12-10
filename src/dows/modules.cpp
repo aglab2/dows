@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -118,14 +119,17 @@ static std::string get_dll_dir(const std::string& path)
     return (last_sep != std::string::npos) ? path.substr(0, last_sep) : path;
 }
 
-static void start_dll(const DllPtr& dll)
+static bool start_dll(const DllPtr& dll)
 {
     if (!dll->active)
     {
         dll->rsrc = dows_load_resource(dll->path);
-        dll->dllMain((HINSTANCE) dll->id, DLL_PROCESS_ATTACH, NULL);
+        if (dll->dllMain && !dll->dllMain((HINSTANCE) dll->id, DLL_PROCESS_ATTACH, NULL))
+            return false;
+
         dll->active = true;
     }
+    return true;
 }
 
 extern "C"
@@ -135,6 +139,26 @@ void dows_dll_register(const char* path, DllMainFn dllMain, HMODULE hm)
 {
     std::string name = get_dll_name(path);
     g_deferred_dll = new deferred_dll{ hm, path, name, dllMain, g_deferred_dll };
+}
+
+void dows_dll_unregister(HMODULE hModule)
+{
+    std::lock_guard<std::recursive_mutex> lck(g_mutex);
+    auto it = g_dlls.find(hModule);
+    if (it == g_dlls.end())
+        return;
+
+    auto dll = it->second;
+
+    g_dlls.erase(it);
+    g_dlls_name.erase(dll->name);
+    g_dlls_path.erase(dll->path);
+
+    if (dll->virtual_id != dll->id)
+    {
+        g_dlls.erase(dll->virtual_id);
+        g_free_dll_ids.insert((int) dll->virtual_id);
+    }
 }
 
 static std::vector<DllPtr> drain_dlls()
@@ -181,12 +205,31 @@ static std::vector<DllPtr> drain_dlls()
     return dlls_to_init;
 }
 
-static void start_dlls(std::vector<DllPtr> dlls_to_init)
+static void must_start_dlls(std::vector<DllPtr> dlls_to_init)
 {
     for (const auto& dll : dlls_to_init)
     {
-        start_dll(dll);
+        if (!start_dll(dll))
+            abort();
     }
+}
+
+static void must_start_dlls_except(std::vector<DllPtr> dlls_to_init, const DllPtr& aDll)
+{
+    for (const auto& dll : dlls_to_init)
+    {
+        if (aDll == dll)
+            continue;
+
+        if (!start_dll(dll))
+            abort();
+    }
+}
+
+static void must_start_dll(const DllPtr& dll)
+{
+    if (!start_dll(dll))
+        abort();
 }
 
 typedef void (*wakeup_fn)(void*);
@@ -226,11 +269,11 @@ void dows_init(HMODULE hm)
 
     auto dlls = drain_dlls();
 
-    start_dll(g_dlls_name["win32u"]);
-    start_dll(g_dlls_name["gdi32"]);
-    start_dll(g_dlls_name["user32"]);
+    must_start_dll(g_dlls_name["win32u"]);
+    must_start_dll(g_dlls_name["gdi32"]);
+    must_start_dll(g_dlls_name["user32"]);
 
-    start_dlls(std::move(dlls));
+    must_start_dlls(std::move(dlls));
 
     // Main executable is technically reinterpreted as dll as well
     {
@@ -361,8 +404,7 @@ HMODULE     WINAPI GetModuleHandleW(LPCWSTR lpModuleName)
         return hm;
     }
 
-    std::string name = wide_to_string(lpModuleName);
-    std::transform(name.begin(), name.end(), name.begin(), ::tolower);
+    std::string name = get_dll_name(wide_to_string(lpModuleName));
     auto dll = find_dll_by_name(name);
     if (!dll)
         return NULL;
@@ -380,8 +422,7 @@ HMODULE     WINAPI GetModuleHandleA(LPCSTR lpModuleName)
         return hm;
     }
 
-    std::string name = lpModuleName;
-    std::transform(name.begin(), name.end(), name.begin(), ::tolower);
+    std::string name = get_dll_name(lpModuleName);
     auto dll = find_dll_by_name(name);
     if (!dll)
         return NULL;
@@ -505,6 +546,7 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
     if (dll)
     {
         (void) refdll(dll);
+        must_start_dll(dll);
     }
     else
     {
@@ -574,14 +616,23 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
             }
         }
 
-        start_dlls(drain_dlls());
+        must_start_dlls_except(drain_dlls(), dll);
+
+        if (!start_dll(dll))
+        {
+            g_dlls.erase(dll->id);
+            g_dlls.erase(dll->virtual_id);
+            g_dlls_path.erase(unixPath);
+            g_dlls_name.erase(name);
+
+            return NULL;
+        }
+
         dll->hndl = hndl;
         // Some libraries do not include __ImageBase because they do not need to use it for UI. Just use virtual_id then.
         if (!dll->id)
             dll->id = dll->virtual_id;
     }
-
-    start_dll(dll);
 
     return (HMODULE) dll->id;
 }
@@ -610,7 +661,8 @@ WINBASEAPI BOOL       WINAPI FreeLibrary(HMODULE hModule)
     if (--dll->ref_count > 0)
         return TRUE;
 
-    dll->dllMain((HINSTANCE) dll->id, DLL_PROCESS_DETACH, NULL);
+    if (dll->dllMain)
+        dll->dllMain((HINSTANCE) dll->id, DLL_PROCESS_DETACH, NULL);
 
     g_dlls.erase(it);
     g_dlls_name.erase(dll->name);
