@@ -465,6 +465,7 @@ extern "C" {
 #endif
 #define _T(x) __T(x)
 #define _TEXT(x) __T(x)
+#define TEXT(x) _TEXT(x)
 
 #ifdef _UNICODE
 #if !defined(_WINT_T_DEFINED) && !defined(__WINT_TYPE__)
