@@ -690,12 +690,6 @@ FARPROC     WINAPI GetProcAddress(HMODULE hModule, LPCSTR lpProcName)
     return (FARPROC) fn;
 }
 
-struct ResourceHandle
-{
-    const ResourceData* data;
-    DWORD               lang;
-};
-
 /* Check if a value is a numeric resource identifier (made via MAKEINTRESOURCE) */
 static bool is_numeric_identifier(LPCWSTR ptr)
 {
@@ -739,17 +733,6 @@ static ResIdent make_name_ident(LPCSTR name)
     return std::string(name);
 }
 
-static ResourceHandle* create_resource_handle(const ResourceData* data, DWORD lang)
-{
-    if (!data)
-        return NULL;
-
-    auto* handle = new ResourceHandle();
-    handle->data = data;
-    handle->lang = lang;
-    return handle;
-}
-
 HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR name, LPCWSTR type)
 {
     if (!hm) HM_RESOLVE(hm);
@@ -766,8 +749,7 @@ HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR name, LPCWSTR type)
     if (!data)
         data = rsrc->find(name_ident, type_ident, 0 /*lang*/);
 
-    auto* handle = create_resource_handle(data, 0);
-    return (HRSRC)handle;
+    return (HRSRC)data;
 }
 
 HRSRC       WINAPI FindResourceA(HMODULE hm, LPCSTR name, LPCSTR type)
@@ -784,8 +766,7 @@ HRSRC       WINAPI FindResourceA(HMODULE hm, LPCSTR name, LPCSTR type)
 
     const ResourceData* data = rsrc->find(type_ident, name_ident, 0 /*lang*/);
 
-    auto* handle = create_resource_handle(data, 0);
-    return (HRSRC)handle;
+    return (HRSRC)data;
 }
 
 HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR name, LPCWSTR type, WORD lang)
@@ -808,8 +789,7 @@ HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR name, LPCWSTR type, WORD 
     if (!data)
         data = rsrc->find(name_ident, type_ident, lang_dword);
 
-    auto* handle = create_resource_handle(data, lang_dword);
-    return (HRSRC)handle;
+    return (HRSRC)data;
 }
 
 HRSRC       WINAPI FindResourceExA(HMODULE hm, LPCSTR name, LPCSTR type, WORD lang)
@@ -830,8 +810,7 @@ HRSRC       WINAPI FindResourceExA(HMODULE hm, LPCSTR name, LPCSTR type, WORD la
 
     const ResourceData* data = rsrc->find(type_ident, name_ident, lang_dword);
 
-    auto* handle = create_resource_handle(data, lang_dword);
-    return (HRSRC)handle;
+    return (HRSRC)data;
 }
 
 HGLOBAL     WINAPI LoadResource(HMODULE hm, HRSRC rs)
@@ -845,12 +824,12 @@ HGLOBAL     WINAPI LoadResource(HMODULE hm, HRSRC rs)
     if (!get_module_resources(hm))
         return NULL;
 
-    ResourceHandle* handle = reinterpret_cast<ResourceHandle*>(rs);
-    if (!handle || !handle->data)
+    ResourceData* handle = reinterpret_cast<ResourceData*>(rs);
+    if (!handle)
         return NULL;
 
     /* Return pointer to existing resource data - no copy needed */
-    return (HGLOBAL)handle->data->data();
+    return (HGLOBAL)handle->data();
 }
 
 LPVOID      WINAPI LockResource(HGLOBAL hg)
@@ -866,11 +845,11 @@ DWORD       WINAPI SizeofResource(HMODULE hm, HRSRC rs)
     if (!rs)
         return 0;
 
-    ResourceHandle* handle = reinterpret_cast<ResourceHandle*>(rs);
-    if (!handle || !handle->data)
+    ResourceData* handle = reinterpret_cast<ResourceData*>(rs);
+    if (!handle || !handle)
         return 0;
 
-    return handle->data->size();
+    return handle->size();
 }
 
 BOOL        WINAPI FreeResource(HGLOBAL hg)
