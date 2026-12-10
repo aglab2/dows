@@ -3522,6 +3522,8 @@ static UINT get_glyph_index_symbol( struct gdi_font *font, UINT glyph )
 
 CPTABLEINFO *get_cptable( WORD cp )
 {
+    return &utf8_cp;
+
     static CPTABLEINFO tables[100];
     unsigned int i;
     USHORT *ptr;
