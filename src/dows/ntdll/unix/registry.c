@@ -42,7 +42,8 @@ extern NTSTATUS get_nt_and_unix_names( OBJECT_ATTRIBUTES *attr, UNICODE_STRING *
                                        char **unix_name, UINT disposition, BOOL open_reparse );
 #define debugstr_us(...) ""
 
-NTSTATUS open_hkcu_key( const char *path, HANDLE *key )
+#if 0
+NTSTATUS _open_hkcu_key( const char *path, HANDLE *key )
 {
     NTSTATUS status;
     char buffer[256];
@@ -69,7 +70,7 @@ NTSTATUS open_hkcu_key( const char *path, HANDLE *key )
     InitializeObjectAttributes( &attr, &name, OBJ_CASE_INSENSITIVE, 0, NULL );
     return NtCreateKey( key, KEY_ALL_ACCESS, &attr, 0, NULL, 0, NULL );
 }
-
+#endif
 
 /******************************************************************************
  *              NtCreateKey  (NTDLL.@)

@@ -21,7 +21,7 @@ extern void install_fonts(void);
 #define mutex_lock pthread_mutex_lock
 #define mutex_unlock pthread_mutex_unlock
 
-static inline NTSTATUS open_hkcu_key( const char *path, HANDLE *key )
+static inline NTSTATUS _open_hkcu_key( const char *path, HANDLE *key )
 {
     NTSTATUS status;
     char buffer[256];

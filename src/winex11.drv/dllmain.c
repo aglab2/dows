@@ -23,6 +23,7 @@
 #include "winbase.h"
 #include "wine/unixlib.h"
 
+#if 0
 BOOL WINAPI DllMain( HINSTANCE instance, DWORD reason, void *reserved )
 {
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
@@ -30,3 +31,18 @@ BOOL WINAPI DllMain( HINSTANCE instance, DWORD reason, void *reserved )
     DisableThreadLibraryCalls( instance );
     return !__wine_init_unix_call();
 }
+#else
+#define _GNU_SOURCE
+#include "windows.h"
+
+#include <dlfcn.h>
+#include <stdlib.h>
+
+extern int __wine_unix_lib_init(void);
+BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved )
+{
+    if (reason == DLL_PROCESS_ATTACH) __wine_unix_lib_init();
+
+    return TRUE;
+}
+#endif

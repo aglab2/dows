@@ -45,3 +45,8 @@ WINBASEAPI VOID        WINAPI AcquireSRWLockShared(PSRWLOCK ptr)
 {
     return (void) RtlAcquireSRWLockShared(ptr);
 }
+
+WINBASEAPI void        WINAPI InitializeCriticalSection(CRITICAL_SECTION *lpCrit)
+{
+    return (void) RtlInitializeCriticalSection( lpCrit );
+}
