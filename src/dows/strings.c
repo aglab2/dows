@@ -547,7 +547,10 @@ NTSTATUS WINAPI RtlCustomCPToUnicodeN(CPTABLEINFO *t, WCHAR *i, DWORD imax, DWOR
 }
 
 VOID     WINAPI RtlInitCodePageTable(USHORT *t, CPTABLEINFO *info)
-{ (void)t; memset(info, 0, sizeof(*info)); }
+{
+    (void)t; memset(info, 0, sizeof(*info));
+    info->CodePage = t ? t[1] : CP_UTF8;
+}
 
 /* ========== CharUpper/CharLower ========== */
 

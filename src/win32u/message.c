@@ -45,7 +45,7 @@ WINE_DECLARE_DEBUG_CHANNEL(relay);
 #define QS_HARDWARE     0x40000000
 #define QS_INTERNAL     (QS_DRIVER | QS_HARDWARE)
 
-static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)0x7ffe0000;
+// static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)0x7ffe0000;
 
 static LONG atomic_load_long( const volatile LONG *ptr )
 {
@@ -65,8 +65,10 @@ static ULONG atomic_load_ulong( const volatile ULONG *ptr )
 #endif
 }
 
+extern ULONGLONG DECLSPEC_HOTPATCH GetTickCount64(void);
 static UINT64 get_tick_count(void)
 {
+#if 0
     ULONG high, low;
 
     do
@@ -77,6 +79,9 @@ static UINT64 get_tick_count(void)
     while (high != atomic_load_long( &user_shared_data->TickCount.High2Time ));
     /* note: we ignore TickCountMultiplier */
     return (UINT64)high << 32 | low;
+#else
+    return GetTickCount64();
+#endif
 }
 
 #define MAX_WINPROC_RECURSION  64
