@@ -219,7 +219,7 @@ static HICON STATIC_LoadIconA( HINSTANCE hInstance, LPCSTR name, DWORD style )
 {
     HICON hicon = 0;
 
-    if (hInstance && ((ULONG_PTR)hInstance >> 16))
+    if (hInstance)
     {
         if ((style & SS_REALSIZEIMAGE) != 0)
             hicon = LoadImageA(hInstance, name, IMAGE_ICON, 0, 0, LR_SHARED);
@@ -261,7 +261,7 @@ static HICON STATIC_LoadIconW( HINSTANCE hInstance, LPCWSTR name, DWORD style )
 {
     HICON hicon = 0;
 
-    if (hInstance && ((ULONG_PTR)hInstance >> 16))
+    if (hInstance)
     {
         if ((style & SS_REALSIZEIMAGE) != 0)
             hicon = LoadImageW(hInstance, name, IMAGE_ICON, 0, 0, LR_SHARED);
@@ -460,7 +460,7 @@ LRESULT StaticWndProc_common( HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam
                 }
                 break;
             case SS_BITMAP:
-                if ((ULONG_PTR)cs->hInstance >> 16)
+                if (cs->hInstance)
                 {
                     const WCHAR *name = cs->lpszName;
                     HBITMAP hBitmap;

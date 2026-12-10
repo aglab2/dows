@@ -1380,9 +1380,6 @@ static HICON CURSORICON_Load(HINSTANCE hInstance, LPCWSTR name,
 
     if (!hInstance) hInstance = user32_module;  /* Load OEM cursor/icon */
 
-    /* don't cache 16-bit instances (FIXME: should never get 16-bit instances in the first place) */
-    if ((ULONG_PTR)hInstance >> 16 == 0) loadflags &= ~LR_SHARED;
-
     /* Get directory resource ID */
 
     if (!(hRsrc = FindResourceW( hInstance, name,
