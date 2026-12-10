@@ -458,17 +458,21 @@ extern "C" {
 #define _vtscanf_s    WINE_tchar_routine(vscanf_s,        vscanf_s,    vwscanf_s)
 #define _TEOF         WINE_tchar_routine(EOF,             EOF,         WEOF)
 
-#define __T(x) __TEXT(x)
+#ifdef UNICODE
+#define __T(x) L##x
+#else
+#define __T(x) x
+#endif
 #define _T(x) __T(x)
 #define _TEXT(x) __T(x)
 
 #ifdef _UNICODE
 #if !defined(_WINT_T_DEFINED) && !defined(__WINT_TYPE__)
-typedef unsigned short wint_t;
+typedef unsigned wint_t;
 #endif
 
 #ifndef _WCTYPE_T_DEFINED
-typedef unsigned long int wctype_t;
+typedef unsigned wctype_t;
 #define _WCTYPE_T_DEFINED
 #endif
 

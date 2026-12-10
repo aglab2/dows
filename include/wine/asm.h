@@ -70,7 +70,7 @@
 # define __ASM_GLOBL(name) ".globl " name "\n\t.private_extern " name "\n" name ":"
 # define __ASM_FUNC_SIZE(name) ""
 #else
-# define __ASM_GLOBL(name) ".globl " name "\n" name ":"
+# define __ASM_GLOBL(name) ".globl " name "\n\t.hidden " name "\n" name ":"
 # define __ASM_FUNC_SIZE(name) ".size " name ",.-" name
 #endif
 

@@ -12,7 +12,7 @@
 #include <unistd.h>
 #include <sys/errno.h>
 
-#include "kernel_private.h"
+#include "kernel32/kernel_private.h"
 
 pthread_mutex_t fd_cache_mutex = PTHREAD_MUTEX_INITIALIZER;
 
@@ -135,87 +135,6 @@ NTSTATUS WINAPI NtClose( HANDLE handle )
     }
 #endif
     return ret;
-}
-
-static ULONG integral_atom_name( WCHAR *buffer, ULONG len, RTL_ATOM atom )
-{
-    char tmp[16];
-    int ret = snprintf( tmp, sizeof(tmp), "#%u", atom );
-
-    len /= sizeof(WCHAR);
-    if (len)
-    {
-        if (len <= ret) ret = len - 1;
-        ascii_to_unicode( buffer, tmp, ret );
-        buffer[ret] = 0;
-    }
-    return ret * sizeof(WCHAR);
-}
-
-NTSTATUS WINAPI NtQueryInformationAtom(RTL_ATOM atom, ATOM_INFORMATION_CLASS class, void *ptr, ULONG size, ULONG *retsize)
-{
-    unsigned int status;
-
-    switch (class)
-    {
-    case AtomBasicInformation:
-    {
-        ULONG name_len;
-        ATOM_BASIC_INFORMATION *abi = ptr;
-
-        if (size < sizeof(ATOM_BASIC_INFORMATION)) return STATUS_INVALID_PARAMETER;
-        name_len = size - sizeof(ATOM_BASIC_INFORMATION);
-
-        if (atom < MAXINTATOM)
-        {
-            if (atom)
-            {
-                abi->NameLength = integral_atom_name( abi->Name, name_len, atom );
-                status = name_len ? STATUS_SUCCESS : STATUS_BUFFER_TOO_SMALL;
-                abi->ReferenceCount = 1;
-                abi->Pinned = 1;
-            }
-            else status = STATUS_INVALID_PARAMETER;
-        }
-        else
-        {
-            SERVER_START_REQ( get_atom_information )
-            {
-                req->atom = atom;
-                if (name_len) wine_server_set_reply( req, abi->Name, name_len );
-                status = wine_server_call( req );
-                if (status == STATUS_SUCCESS)
-                {
-                    name_len = wine_server_reply_size( reply );
-                    if (name_len)
-                    {
-                        abi->NameLength = name_len;
-                        abi->Name[name_len / sizeof(WCHAR)] = 0;
-                    }
-                    else
-                    {
-                        name_len = reply->total;
-                        abi->NameLength = name_len;
-                        status = STATUS_BUFFER_TOO_SMALL;
-                    }
-                    abi->ReferenceCount = reply->count;
-                    abi->Pinned = reply->pinned;
-                }
-                else name_len = 0;
-            }
-            SERVER_END_REQ;
-        }
-        // TRACE( "%x -> %s (%u)\n", atom, debugstr_wn(abi->Name, abi->NameLength / sizeof(WCHAR)), status );
-        if (retsize) *retsize = sizeof(ATOM_BASIC_INFORMATION) + name_len;
-        break;
-    }
-
-    default:
-        // FIXME( "Unsupported class %u\n", class );
-        status = STATUS_INVALID_INFO_CLASS;
-        break;
-    }
-    return status;
 }
 
 #define abort_thread(...) abort()

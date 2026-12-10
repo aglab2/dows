@@ -28,12 +28,13 @@ add_compile_options(
     -mssse3
     -fms-extensions
     -Wno-incompatible-pointer-types
+    -Wno-ignored-attributes
     -ggdb
     -ivfsoverlay ${CMAKE_SOURCE_DIR}/win.yaml
     -I/dows
-#    -fsanitize=address
+    -fsanitize=address
 )
-#add_link_options(-fsanitize=address)
+add_link_options(-fsanitize=address)
 
 include_directories(include idl)
 

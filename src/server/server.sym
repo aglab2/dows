@@ -1,7 +1,6 @@
 WINE_1.0 {
   global:
     wine_server_call;
-    wine_server_handle_to_fd;
     wine_server_send_fd;
     wine_server_fd_to_handle;
     dows_server_init;

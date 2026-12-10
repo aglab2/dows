@@ -41,6 +41,7 @@ static inline void ntdll_add_syscall_debug_info( UINT idx, const char **syscall_
 typedef UINT64 unixlib_handle_t;
 typedef UINT64 unixlib_module_t;
 
+#if 0
 extern unixlib_handle_t __wine_unixlib_handle;
 extern NTSTATUS (WINAPI *__wine_unix_call_dispatcher)( unixlib_handle_t, unsigned int, void * );
 extern NTSTATUS WINAPI __wine_init_unix_call(void);
@@ -62,5 +63,8 @@ static inline NTSTATUS __wine_unix_call( unixlib_handle_t handle, unsigned int c
 #endif
 
 #define WINE_UNIX_CALL(code,args) __wine_unix_call( __wine_unixlib_handle, (code), (args) )
+#else
+static inline int __wine_init_unix_call(void) { return 0; }
+#endif
 
 #endif  /* __WINE_WINE_UNIXLIB_H */

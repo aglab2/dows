@@ -33,7 +33,7 @@ extern NTSTATUS waylanddrv_unix_init_clipboard(void *arg);
 
 static DWORD WINAPI wayland_read_events_thread(void *arg)
 {
-    waylanddrv_unix_read_events(NULL);
+    WAYLANDDRV_UNIX_CALL(read_events, NULL);
     /* This thread terminates only if an unrecoverable error occurred
      * during event reading (e.g., the connection to the Wayland
      * compositor is broken). */
@@ -60,6 +60,7 @@ static LRESULT CALLBACK clipboard_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM
 
 static DWORD WINAPI clipboard_thread(void *arg)
 {
+    Sleep(10000);
     static const WCHAR clipboard_classname[] = L"__winewayland_clipboard_manager";
     WNDCLASSW class;
     ATOM atom;
@@ -104,15 +105,15 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
 
     DisableThreadLibraryCalls(instance);
-    // if (__wine_init_unix_call()) return FALSE;
+    if (__wine_init_unix_call()) return FALSE;
 
-    if (waylanddrv_unix_init(NULL))
+    if (WAYLANDDRV_UNIX_CALL(init, NULL))
         return FALSE;
 
     /* Read wayland events from a dedicated thread. */
     CloseHandle(CreateThread(NULL, 0, wayland_read_events_thread, NULL, 0, &tid));
     /* Handle clipboard events in a dedicated thread, if needed. */
-    if (!waylanddrv_unix_init_clipboard(NULL))
+    if (!WAYLANDDRV_UNIX_CALL(init_clipboard, NULL))
         CloseHandle(CreateThread(NULL, 0, clipboard_thread, NULL, 0, &tid));
 
     return TRUE;

@@ -5,7 +5,6 @@ set(COMMON_SOURCES
     _alias.c
 	main.c
     critical_section.c
-    directory.c
     strings.c
     tls.cpp
     alloc.c
@@ -14,33 +13,36 @@ set(COMMON_SOURCES
     sysinfo.c
     virtual.c
     locale.c
-    error.c
+    ntdll/error.c
     modules.cpp
     rsrc.cpp
     ntcallback.cpp
-    sync.c
-    sync_unix.c
-    registry.c
+    ntdll/sync.c
+    ntdll/unix/sync.c
+    kernelbase/registry.c
     dbg.c
     server.c
     explorer.c
-    registry_adv.c
-    registry_unix.c
+    advapi32/registry.c
+    ntdll/unix/registry.c
     uuid.c
-    file.c
+    ntdll/unix/file.c
     config.c
     setjmp.c
-    atom.c
-    atom_nt.c
-    handletable.c
+    kernel32/atom.c
+    ntdll/atom.c
+    ntdll/handletable.c
     thread.cpp
     mbstring.c
-    file_kb.c
+    kernelbase/file.c
     thread.c
     services.cpp
     iomanager.cpp
-    kesync.c
+    ntoskrnl/sync.c
+    kernelbase/sync.c
 )
+
+include_directories(dows ./)
 
 add_library(dows SHARED ${COMMON_SOURCES})
 set_target_properties(dows PROPERTIES 

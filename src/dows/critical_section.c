@@ -21,14 +21,27 @@ void        WINAPI DeleteCriticalSection(CRITICAL_SECTION *lpCrit)
     return (void) RtlDeleteCriticalSection(lpCrit);
 }
 
-extern NTSTATUS WINAPI RtlInitializeCriticalSectionEx( RTL_CRITICAL_SECTION *crit, ULONG spincount, ULONG flags );
-WINBASEAPI BOOL        WINAPI InitializeCriticalSectionEx(CRITICAL_SECTION *lpCrit, DWORD dwSpinCount, DWORD Flags)
+WINBASEAPI VOID        WINAPI ReleaseSRWLockExclusive(PSRWLOCK ptr)
 {
-    return !RtlInitializeCriticalSectionEx(lpCrit, dwSpinCount, Flags);
+    return (void) RtlReleaseSRWLockExclusive(ptr);
 }
 
-extern NTSTATUS WINAPI RtlInitializeCriticalSectionAndSpinCount( RTL_CRITICAL_SECTION *crit, ULONG spincount );
-WINBASEAPI BOOL        WINAPI InitializeCriticalSectionAndSpinCount(CRITICAL_SECTION *lpCrit, DWORD dwSpinCount)
+WINBASEAPI VOID        WINAPI ReleaseSRWLockShared(PSRWLOCK ptr)
 {
-    return !RtlInitializeCriticalSectionAndSpinCount(lpCrit, dwSpinCount);
+    return (void) RtlReleaseSRWLockShared(ptr);
+}
+
+WINBASEAPI VOID        WINAPI AcquireSRWLockExclusive(PSRWLOCK ptr)
+{
+    return (void) RtlAcquireSRWLockExclusive(ptr);
+}
+
+WINBASEAPI VOID        WINAPI InitializeSRWLock(PSRWLOCK ptr)
+{
+    return (void) RtlInitializeSRWLock(ptr);
+}
+
+WINBASEAPI VOID        WINAPI AcquireSRWLockShared(PSRWLOCK ptr)
+{
+    return (void) RtlAcquireSRWLockShared(ptr);
 }

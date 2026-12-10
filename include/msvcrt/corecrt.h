@@ -220,14 +220,14 @@ typedef __time64_t time_t;
 
 #ifndef _WCHAR_T_DEFINED
 #ifndef __cplusplus
-typedef unsigned short wchar_t;
+typedef unsigned wchar_t;
 #endif
 #define _WCHAR_T_DEFINED
 #endif
 
 #ifndef _WCTYPE_T_DEFINED
-typedef unsigned short  wint_t;
-typedef unsigned short  wctype_t;
+typedef unsigned wint_t;
+typedef unsigned wctype_t;
 #define _WCTYPE_T_DEFINED
 #endif
 

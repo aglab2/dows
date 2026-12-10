@@ -376,7 +376,6 @@ void WINAPI IoDeleteDevice( DEVICE_OBJECT *device )
      * marked delete pending and freed by the last ObDereferenceObject(),
      * mirroring Windows. */
     if (!--device->ReferenceCount) free( device );
-    else device->DeletePending = TRUE;
 }
 
 DEVICE_OBJECT *WINAPI IoGetAttachedDevice( DEVICE_OBJECT *device )

@@ -528,9 +528,9 @@ static inline const char *debugstr_vt( VARTYPE vt ) { return wine_dbgstr_vt( vt 
 static inline const char *debugstr_variant( const VARIANT *v ) { return wine_dbgstr_variant( v ); }
 #endif
 
-#define TRACE                      WINE_TRACE
+#define TRACE(...)                 do{}while(0)
 #define TRACE_(ch)                 TRACE
-#define TRACE_ON(ch)               WINE_TRACE_ON(ch)
+#define TRACE_ON(ch)               0
 
 #define WARN                       WINE_WARN
 #define WARN_(ch)                  WINE_WARN_(ch)

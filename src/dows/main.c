@@ -40,55 +40,6 @@ typedef struct AtlThunkData_t AtlThunkData_t;
 #include <errno.h>
 #include <stdlib.h>
 
-BOOL        WINAPI GlobalUnlock(HGLOBAL hMem)
-{
-    return 0;
-}
-
-HGLOBAL     WINAPI GlobalFree(HGLOBAL hMem)
-{
-    free((void*) hMem);
-    return NULL;
-}
-
-LPVOID      WINAPI GlobalLock(HGLOBAL hMem)
-{
-    return (LPVOID) hMem;
-}
-
-SIZE_T      WINAPI GlobalSize(HGLOBAL hMem)
-{
-    return malloc_usable_size(hMem);
-}
-
-HGLOBAL     WINAPI GlobalAlloc(UINT flag,SIZE_T dwBytes)
-{
-    void* buf = malloc(dwBytes);
-    if (flag & GMEM_ZEROINIT)
-    {
-        memset(buf, 0, dwBytes);
-    }
-
-    return (HGLOBAL) buf;
-}
-
-HGLOBAL     WINAPI GlobalReAlloc(HGLOBAL ptr, SIZE_T size, UINT flags)
-{
-    if (!(flags & GMEM_ZEROINIT))
-        return realloc(ptr, size);
-
-    const size_t usize = malloc_usable_size(ptr);
-    char* newptr = (char*) realloc(ptr, size);
-    if (newptr == ptr)
-        return ptr;
-
-    size_t newusize = malloc_usable_size(newptr);
-    if (newusize > usize)
-        memset(newptr + usize, 0, newusize - usize);
-
-    return newptr;
-}
-
 HANDLE      WINAPI OpenProcess(DWORD,BOOL,DWORD)
 {
     abort();
@@ -122,11 +73,6 @@ BOOL        WINAPI UnmapViewOfFile(LPCVOID)
 DWORD       WINAPI GetVersion(void)
 {
     return 0x80000000;
-}
-
-HANDLE      WINAPI CreateFileMappingW(HANDLE,LPSECURITY_ATTRIBUTES,DWORD,DWORD,DWORD,LPCWSTR)
-{
-    abort();
 }
 
 UINT        WINAPI GetProfileIntA(LPCSTR,LPCSTR,INT)
@@ -171,70 +117,6 @@ BOOL        WINAPI GetVersionExW(OSVERSIONINFOW* lpVersionInformation)
     lpVersionInformation->dwPlatformId = VER_PLATFORM_WIN32_NT;
     *lpVersionInformation->szCSDVersion = 0;
     return true;
-}
-
-HLOCAL WINAPI LocalReAlloc(HLOCAL ptr, SIZE_T size, UINT flags)
-{
-    if (!(flags & LMEM_ZEROINIT))
-        return realloc(ptr, size);
-
-    const size_t usize = malloc_usable_size(ptr);
-    char* newptr = (char*) realloc(ptr, size);
-    if (newptr == ptr)
-        return ptr;
-
-    size_t newusize = malloc_usable_size(newptr);
-    if (newusize > usize)
-        memset(newptr + usize, 0, newusize - usize);
-
-    return newptr;
-}
-
-SIZE_T      WINAPI LocalSize(HLOCAL ptr)
-{
-    return malloc_usable_size(ptr);
-}
-
-LPVOID      WINAPI LocalLock(HLOCAL hMem)
-{
-    return hMem;
-}
-
-BOOL        WINAPI LocalUnlock(HLOCAL)
-{
-    return 0;
-}
-
-HLOCAL      WINAPI LocalFree(HLOCAL mem)
-{
-    free(mem);
-    return NULL;
-}
-
-HLOCAL      WINAPI LocalAlloc(UINT flags, SIZE_T sz)
-{
-    void* ptr = malloc(sz);
-    if (flags & LMEM_ZEROINIT)
-        memset(ptr, 0, malloc_usable_size(ptr));
-
-    return ptr;
-}
-
-LPVOID      WINAPI HeapReAlloc(HANDLE, DWORD flags, LPVOID ptr, SIZE_T size)
-{
-    if (!(flags & LMEM_ZEROINIT))
-        return realloc(ptr, size);
-
-    const size_t usize = malloc_usable_size(ptr);
-    char* newptr = (char*) realloc(ptr, size);
-    if (newptr == ptr)
-        return ptr;
-
-    size_t newusize = malloc_usable_size(newptr);
-    if (newusize > usize)
-        memset(newptr + usize, 0, newusize - usize);
-
-    return newptr;
 }
 
 UINT        WINAPI GetDriveTypeW(LPCWSTR)
@@ -292,21 +174,6 @@ BOOL  WINAPI VerQueryValueW(LPCVOID,LPCWSTR,LPVOID*,PUINT)
     abort();
 }
 
-LPVOID WINAPI CoTaskMemAlloc(SIZE_T size)
-{
-    return malloc(size);
-}
-
-void WINAPI CoTaskMemFree(LPVOID ptr)
-{
-    return free(ptr);
-}
-
-LPVOID WINAPI CoTaskMemRealloc(LPVOID ptr, SIZE_T size)
-{
-    return realloc(ptr, size);
-}
-
 BOOL        WINAPI IsDebuggerPresent(void)
 {
     abort();
@@ -352,14 +219,6 @@ HANDLE WINAPI CreateFileMappingA(HANDLE hFile, LPSECURITY_ATTRIBUTES lpAttribute
                                   LPCSTR lpName)
 {
     abort();
-}
-
-VOID WINAPI Sleep(DWORD dwMilliseconds)
-{
-    if (!dwMilliseconds)
-        sched_yield();
-
-    usleep(dwMilliseconds * 1000);
 }
 
 DWORD WINAPI GetEnvironmentVariableW(LPCWSTR lpName, LPWSTR lpBuffer, DWORD nSize)
@@ -410,16 +269,6 @@ BOOL WINAPI FindActCtxSectionStringW(ULONG Flags, CONST GUID *pControllingDllMod
                                       ACTCTX_SECTION_KEYED_DATA *pActCtxSectionData)
 {
     abort();
-}
-
-BOOL WINAPI HeapValidate(HANDLE HeapHandle, DWORD Flags, LPCVOID HeapInformation)
-{
-    return TRUE;
-}
-
-SIZE_T WINAPI HeapSize(HANDLE hHeap, DWORD dwFlags, LPCVOID lpMem)
-{
-    return 0; // malloc_usable_size(lpMem);
 }
 
 INT WINAPI GetProfileStringW(LPCWSTR lpAppName, LPCWSTR lpKeyName, LPCWSTR lpDefault,
@@ -529,24 +378,6 @@ void *WINAPI _recalloc(void *ptr, size_t count, size_t size)
     return realloc(ptr, count * size);
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtDelayExecution(BOOLEAN,const LARGE_INTEGER*)
-{
-    abort();
-}
-
-#define TICKS_PER_SEC 10000000
-static timeout_t monotonic_counter(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_BOOTTIME, &ts);
-    return (timeout_t)ts.tv_sec * TICKS_PER_SEC + ts.tv_nsec / 100;
-}
-
-NTSYSAPI ULONG     WINAPI NtGetTickCount(VOID)
-{
-    return monotonic_counter();
-}
-
 NTSTATUS WINAPI NtGetContextThread(HANDLE ThreadHandle, PCONTEXT ThreadContext)
 {
     abort();
@@ -642,19 +473,6 @@ NTSTATUS WINAPI NtQueryInformationToken( HANDLE token, TOKEN_INFORMATION_CLASS c
 NTSTATUS WINAPI NtCompareObjects(HANDLE Object1, HANDLE Object2)
 {
     abort();
-}
-
-NTSTATUS WINAPI NtQueryPerformanceCounter(LARGE_INTEGER *counter, LARGE_INTEGER *frequency)
-{
-    counter->QuadPart = monotonic_counter();
-    if (frequency) frequency->QuadPart = TICKSPERSEC;
-    return STATUS_SUCCESS;
-}
-
-NTSTATUS WINAPI NtYieldExecution(void)
-{
-    return 0;
-    // abort();
 }
 
 NTSTATUS WINAPI NtResumeThread(HANDLE ThreadHandle, PULONG SuspendCount)
@@ -956,17 +774,6 @@ NTSTATUS WINAPI LdrQueryImageFileExecutionOptions(const UNICODE_STRING *key, LPC
     return STATUS_NOT_FOUND;
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtQuerySystemTime(PLARGE_INTEGER time)
-{
-    {
-        struct timeval now;
-
-        gettimeofday( &now, 0 );
-        time->QuadPart = ticks_from_time_t( now.tv_sec ) + now.tv_usec * 10;
-    }
-    return STATUS_SUCCESS;
-}
-
 const GUID GUID_NULL = { 0x00000000, 0x0000, 0x0000, { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } };
 
 HRESULT CALLBACK IServiceProvider_QueryService_Proxy(
@@ -1200,16 +1007,6 @@ RPCRTAPI HRESULT RPC_ENTRY NdrDllGetClassObject( REFCLSID rclsid, REFIID riid, v
     abort();
 }
 
-void * __RPC_USER MIDL_user_allocate(SIZE_T size)
-{
-    return malloc(size);
-}
-
-void __RPC_USER MIDL_user_free(void *p)
-{
-    free(p);
-}
-
 HRESULT __cdecl __wine_register_resources(void)
 {
     abort();
@@ -1220,15 +1017,6 @@ HRESULT __cdecl __wine_unregister_resources(void)
     abort();
 }
 
-NTSYSAPI NTSTATUS  WINAPI NtCreateSemaphore(PHANDLE,ACCESS_MASK,const OBJECT_ATTRIBUTES*,LONG,LONG)
-{
-    abort();
-}
-
-NTSTATUS WINAPI NtReleaseSemaphore( HANDLE handle, ULONG count, ULONG *previous )
-{
-    abort();
-}
 NTSYSAPI BOOLEAN   WINAPI RtlDllShutdownInProgress(void)
 {
     // TODO: Stub
@@ -1236,17 +1024,6 @@ NTSYSAPI BOOLEAN   WINAPI RtlDllShutdownInProgress(void)
 }
 
 void DECLSPEC_NORETURN WINAPI RtlRaiseStatus( NTSTATUS status )
-{
-    abort();
-}
-
-NTSTATUS WINAPI NtReleaseKeyedEvent( HANDLE handle, const void *key,
-                                     BOOLEAN alertable, const LARGE_INTEGER *timeout )
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI NtWaitForKeyedEvent(HANDLE,const void*,BOOLEAN,const LARGE_INTEGER*)
 {
     abort();
 }
@@ -1637,19 +1414,6 @@ void DECLSPEC_NORETURN WINAPI ExitThread(DWORD exit_code)
     abort();
 }
 
-HANDLE WINAPI CreateIoCompletionPort(HANDLE file, HANDLE existing,
-                                     ULONG_PTR completion_key, DWORD threads)
-{
-    abort();
-}
-
-BOOL WINAPI GetQueuedCompletionStatus(HANDLE port, LPDWORD transferred,
-                                      PULONG_PTR key, LPOVERLAPPED *overlap,
-                                      DWORD timeout)
-{
-    abort();
-}
-
 DWORD WINAPI QueueUserAPC(PAPCFUNC function, HANDLE thread, ULONG_PTR data)
 {
     abort();
@@ -1932,11 +1696,6 @@ NTSYSAPI BOOLEAN   WINAPI RtlDoesFileExists_U(LPCWSTR)
 }
 
 NTSYSAPI NTSTATUS  WINAPI RtlSystemTimeToLocalTime(const LARGE_INTEGER*,PLARGE_INTEGER)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI NtSetSystemTime(const LARGE_INTEGER*,LARGE_INTEGER*)
 {
     abort();
 }

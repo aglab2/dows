@@ -9,7 +9,7 @@
 #include <wchar.h>
 #include <wctype.h>
 #include "ntstatus.h"
-#include "kernel_private.h"
+#include "kernel32/kernel_private.h"
 
 #ifndef __WINESRC__
 # define __WINESRC__

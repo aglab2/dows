@@ -99,8 +99,7 @@ void    WINAPI ObDereferenceObject(void *object)
 
     if (!--device->ReferenceCount)
     {
-        if (device->DeletePending) free( device );
-        else FIXME( "device %p reference count dropped to zero without delete pending\n", device );
+        free( device );
     }
 }
 

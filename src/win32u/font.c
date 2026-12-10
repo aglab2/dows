@@ -3589,7 +3589,8 @@ const NLS_LOCALE_DATA *get_locale_data( LCID lcid )
         else if (lcid > lcids_index[pos].id) min = pos + 1;
         else
         {
-            ULONG offset = locale_table->locales_offset + pos * locale_table->locale_size;
+            const NLS_LOCALE_LCID_INDEX *entry = &lcids_index[pos];
+            ULONG offset = locale_table->locales_offset + entry->idx * locale_table->locale_size;
             return (const NLS_LOCALE_DATA *)((const char *)locale_table + offset);
         }
     }
@@ -6572,7 +6573,7 @@ static void update_external_font_keys(void)
     struct external_key *key, *next;
     struct gdi_font_face *face;
     DWORD len, i = 0;
-    WCHAR value[LF_FULLFACESIZE + 120], *tmp, *path;
+    WCHAR value[LF_FULLFACESIZE + 12], *tmp, *path;
     char buffer[2048];
     KEY_VALUE_FULL_INFORMATION *info = (KEY_VALUE_FULL_INFORMATION *)buffer;
     WCHAR *file;
@@ -6751,7 +6752,7 @@ UINT font_init(void)
 
     load_system_bitmap_fonts();
     load_file_system_fonts();
-    font_funcs->load_fonts();
+    // font_funcs->load_fonts();
 
     attr.Attributes = OBJ_OPENIF;
     attr.ObjectName = &name;

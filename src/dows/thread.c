@@ -4,7 +4,7 @@
 #include "wine/server.h"
 #include "ntstatus.h"
 #include "unix_private.h"
-#include "kernel_private.h"
+#include "kernel32/kernel_private.h"
 
 #include <fcntl.h>
 #include <unistd.h>
@@ -22,7 +22,7 @@ NTSTATUS create_server_thread( HANDLE *handle, DWORD* ptid,
     DWORD tid = 0;
     NTSTATUS status;
 
-    if ((status = alloc_object_attributes( attr, &objattr, &len ))) return status;
+    if ((status = wine_server_alloc_object_attributes( attr, &objattr, &len ))) return status;
 
     SERVER_START_REQ( new_thread )
     {
@@ -30,7 +30,7 @@ NTSTATUS create_server_thread( HANDLE *handle, DWORD* ptid,
         req->access     = access;
         req->flags      = flags;
         req->is_system  = !!is_system;
-        req->request_fd = -1;
+        req->request_fd = -1; // request_pipe[0];
         wine_server_add_data( req, objattr, len );
         if (!(status = wine_server_call( req )))
         {
@@ -393,4 +393,20 @@ BOOL WINAPI DECLSPEC_HOTPATCH GetExitCodeThread( HANDLE thread, LPDWORD exit_cod
                                                 &info, sizeof(info), NULL );
     if (!status && exit_code) *exit_code = info.ExitStatus;
     return set_ntstatus( status );
+}
+
+/***********************************************************************
+ *           wine_server_handle_to_fd (NTDLL.@)
+ */
+NTSTATUS CDECL wine_server_handle_to_fd( HANDLE handle, unsigned int access, int *unix_fd,
+                                         unsigned int *options )
+{
+    int needs_close;
+    NTSTATUS ret = server_get_unix_fd( handle, access, unix_fd, &needs_close, NULL, options );
+
+    if (!ret && !needs_close)
+    {
+        if ((*unix_fd = dup(*unix_fd)) == -1) ret = STATUS_TOO_MANY_OPENED_FILES;
+    }
+    return ret;
 }

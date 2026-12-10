@@ -47,8 +47,6 @@ typedef struct tagWND
     HWND               owner;         /* Window owner */
     struct tagCLASS   *class;         /* Window class */
     struct dce        *dce;           /* DCE pointer */
-    WNDPROC            winproc;       /* Window procedure */
-    HINSTANCE          hInstance;     /* Window hInstance (from CreateWindow) */
     struct window_rects rects;        /* window rects in window DPI, relative to the parent client area */
     RECT               normal_rect;   /* Normal window rect saved when maximized/minimized */
     RECT               present_rect;  /* present rect for exclusive fullscreen mode */
@@ -58,7 +56,6 @@ typedef struct tagWND
     struct win_scroll_bar_info *pScroll; /* Scroll-bar info */
     UINT               dwStyle;       /* Window style (from CreateWindow) */
     UINT               dwExStyle;     /* Extended style (from CreateWindowEx) */
-    UINT_PTR           wIDmenu;       /* ID or hmenu (from CreateWindow) */
     UINT               helpContext;   /* Help context ID */
     UINT               flags;         /* Misc. flags (see below) */
     HMENU              hSysMenu;      /* window's copy of System Menu */
@@ -70,13 +67,11 @@ typedef struct tagWND
     struct window_surface *surface;   /* Window surface if any */
     struct opengl_drawable *current_drawable; /* current GL client surface for this window */
     struct opengl_drawable *unused_drawable; /* unused GL client surface for this window */
+    struct list        opengl_swapchains; /* swapchains created by other processes on this window */
     struct tagDIALOGINFO *dlgInfo;    /* Dialog additional info (dialogs only) */
     int                swap_interval; /* OpenGL surface swap interval */
     int                pixel_format;  /* Pixel format set by the graphics driver */
     int                clip_clients;  /* Has client surfaces that needs to be clipped out */
-    unsigned int       cbWndExtra;    /* class cbWndExtra at window creation */
-    DWORD_PTR          userdata;      /* User private data */
-    DWORD              wExtra[1];     /* Window extra bytes */
 } WND;
 
 /* WND flags values */
@@ -84,7 +79,6 @@ typedef struct tagWND
 #define WIN_NEED_SIZE             0x0002 /* Internal WM_SIZE is needed */
 #define WIN_NCACTIVATED           0x0004 /* last WM_NCACTIVATE was positive */
 #define WIN_ISMDICLIENT           0x0008 /* Window is an MDIClient */
-#define WIN_ISUNICODE             0x0010 /* Window is Unicode */
 #define WIN_NEEDS_SHOW_OWNEDPOPUP 0x0020 /* WM_SHOWWINDOW:SC_SHOW must be sent in the next ShowOwnedPopup call */
 #define WIN_CHILDREN_MOVED        0x0040 /* children may have moved, ignore stored positions */
 #define WIN_HAS_IME_WIN           0x0080 /* the window has been registered with imm32 */
@@ -128,12 +122,17 @@ struct user_thread_info
     HIMC                          default_imc;            /* default input context */
     HKL                           kbd_layout;             /* Current keyboard layout */
     UINT                          kbd_layout_id;          /* Current keyboard layout ID */
+    struct raw_mouse              raw_mouse;              /* accumulated hardware raw mouse frames */
+    INPUT                         mouse_motion;           /* accumulated hardware mouse motion */
+    HWND                          mouse_hwnd;             /* hardware mouse motion target window */
     struct hardware_msg_data     *rawinput;               /* Current rawinput message data */
     UINT                          spy_indent;             /* Current spy indent */
     BOOL                          clipping_cursor;        /* thread is currently clipping */
     DWORD                         clipping_reset;         /* time when clipping was last reset */
     struct session_thread_data   *session_data;           /* shared session thread data */
     struct mouse_tracking_info   *mouse_tracking_info;    /* NtUserTrackMouseEvent handling */
+    struct opengl_thread_data    *opengl_data;            /* OpenGL private thread data */
+    struct list                   known_pointers;         /* list of known pointers */
 };
 
 extern struct user_thread_info *get_user_thread_info(void);
@@ -157,14 +156,8 @@ struct scroll_info
     BOOL  painted;  /* Whether the scroll bar is painted by DefWinProc() */
 };
 
-struct scroll_bar_win_data
-{
-    DWORD magic;
-    struct scroll_info info;
-};
-
-#define WINPROC_HANDLE (~0u >> 16)
-#define BUILTIN_WINPROC(index) ((WNDPROC)(ULONG_PTR)((index) | (WINPROC_HANDLE << 16)))
+/* also defined in server/class.c */
+#define MAKE_WNDPROC(index)     ((WNDPROC)(UINT_PTR)(UINT)MAKELONG(index, 0xffff))
 
 #define MAX_ATOM_LEN 255
 
@@ -184,9 +177,7 @@ extern void spy_exit_message( INT flag, HWND hwnd, UINT msg,
 /* class.c */
 extern HINSTANCE user32_module;
 WNDPROC alloc_winproc( WNDPROC func, BOOL ansi );
-BOOL is_winproc_unicode( WNDPROC proc, BOOL def_val );
 DWORD get_class_long( HWND hwnd, INT offset, BOOL ansi );
-WNDPROC get_class_winproc( struct tagCLASS *class );
 ULONG_PTR get_class_long_ptr( HWND hwnd, INT offset, BOOL ansi );
 WORD get_class_word( HWND hwnd, INT offset );
 DLGPROC get_dialog_proc( DLGPROC proc, BOOL ansi );
@@ -247,5 +238,6 @@ struct obj_locator get_window_class_locator( HWND hwnd );
 WND *get_win_ptr( HWND hwnd );
 BOOL is_child( HWND parent, HWND child );
 BOOL is_window( HWND hwnd );
+extern WNDPROC get_window_wndproc_handle( HWND hwnd, BOOL *ansi );
 
 #endif /* __WINE_NTUSER_PRIVATE_H */

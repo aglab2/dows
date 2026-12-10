@@ -47,6 +47,9 @@ set(COMMON_SOURCES
     xdg-output-unstable-v1.c
     xdg-shell.c
     xdg-toplevel-icon-v1.c
+    fractional-scale-v1.c
+    color-management-v1.c
+    alpha-modifier-v1.c
 )
 
 add_library(winewayland SHARED ${COMMON_SOURCES})

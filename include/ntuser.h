@@ -128,7 +128,6 @@ struct ntuser_thread_info
     UINT64         wmchar_data;       /* client data for WM_CHAR mappings */
 };
 
-// TODO: patched
 static inline struct ntuser_thread_info *NtUserGetThreadInfo(void)
 {
 #ifndef _WIN64
@@ -638,6 +637,10 @@ enum wine_internal_message
     WM_WINE_WINDOW_STATE_CHANGED,
     WM_WINE_UPDATEWINDOWSTATE,
     WM_WINE_TRACKMOUSEEVENT,
+    WM_WINE_SWAPCHAIN_CREATE,
+    WM_WINE_SWAPCHAIN_PRESENT,
+    WM_WINE_SWAPCHAIN_DESTROY,
+    WM_WINE_SWAPCHAIN_INVALIDATE,
     WM_WINE_SETPIXELFORMAT,
     WM_WINE_FIRST_DRIVER_MSG = 0x80001000,  /* range of messages reserved for the USER driver */
     WM_WINE_CLIPCURSOR = 0x80001ff0, /* internal driver notification messages */
@@ -880,6 +883,8 @@ W32KAPI BOOL    WINAPI NtUserGetObjectInformation( HANDLE handle, INT index, voi
 W32KAPI HWND    WINAPI NtUserGetOpenClipboardWindow(void);
 W32KAPI BOOL    WINAPI NtUserGetPointerInfoList( UINT32 id, POINTER_INPUT_TYPE type, UINT_PTR, UINT_PTR, SIZE_T size,
                                                  UINT32 *entry_count, UINT32 *pointer_count, void *pointer_info );
+W32KAPI BOOL    WINAPI NtUserGetPointerType( UINT32 id, POINTER_INPUT_TYPE *type );
+W32KAPI BOOL    WINAPI NtUserGetPointerDeviceRects( HANDLE handle, RECT *device_rect, RECT *display_rect );
 W32KAPI INT     WINAPI NtUserGetPriorityClipboardFormat( UINT *list, INT count );
 W32KAPI BOOL    WINAPI NtUserGetProcessDefaultLayout( ULONG *layout );
 W32KAPI ULONG   WINAPI NtUserGetProcessDpiAwarenessContext( HANDLE process );
@@ -1597,11 +1602,22 @@ struct hid_packet
 
 C_ASSERT(sizeof(struct hid_packet) == offsetof(struct hid_packet, data[0]));
 
+struct raw_mouse
+{
+    UINT  count;
+    POINT data[64]; /* arbitrary buffer size */
+};
+
 struct send_hardware_input_params
 {
     UINT flags;
     const INPUT *input;
-    LPARAM lparam;  /* struct hid_packet pointer for WM_INPUT* messages */
+    union
+    {
+        LPARAM             lparam;
+        struct hid_packet *hid_packet; /* WM_INPUT* */
+        struct raw_mouse  *raw_mouse;  /* WM_MOUSEMOVE* */
+    };
 };
 
 static inline BOOL NtUserSendHardwareInput( HWND hwnd, UINT flags, const INPUT *input, LPARAM lparam )
@@ -1615,12 +1631,11 @@ struct expose_window_surface_params
     UINT flags;
     BOOL whole;
     RECT rect;
-    UINT dpi;
 };
 
-static inline BOOL NtUserExposeWindowSurface( HWND hwnd, UINT flags, const RECT *rect, UINT dpi )
+static inline BOOL NtUserExposeWindowSurface( HWND hwnd, UINT flags, const RECT *rect )
 {
-    struct expose_window_surface_params params = {.flags = flags, .whole = !rect, .dpi = dpi};
+    struct expose_window_surface_params params = {.flags = flags, .whole = !rect};
     if (rect) params.rect = *rect;
     return NtUserCallHwndParam( hwnd, (UINT_PTR)&params, NtUserCallHwndParam_ExposeWindowSurface );
 }

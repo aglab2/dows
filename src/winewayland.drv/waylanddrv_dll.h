@@ -27,6 +27,6 @@
 
 #include "unixlib.h"
 
-#define WAYLANDDRV_UNIX_CALL(func, params) WINE_UNIX_CALL(waylanddrv_unix_func_ ## func, params)
+#define WAYLANDDRV_UNIX_CALL(func, params) waylanddrv_unix_##func(params)
 
 #endif /* __WINE_WAYLANDDRV_DLL_H */

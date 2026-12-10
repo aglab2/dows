@@ -81,9 +81,12 @@ struct debug_obj *get_debug_obj( struct process *process, obj_handle_t handle, u
 void close_master_socket( timeout_t timeout ) { abort(); }
 void debugger_detach( struct process *process, struct debug_obj *debug_obj ) { abort(); }
 int write_process_memory( struct process *process, client_ptr_t ptr, data_size_t size, const char *src, data_size_t *written ) { abort(); }
+extern void thread_clear_mach_ports( struct thread *thread ) {}
+void req_alpc_create_port() { abort(); }
 
 struct type_descr semaphore_type;
 struct type_descr completion_type;
 struct type_descr device_type;
 struct type_descr timer_type;
 struct type_descr debug_obj_type;
+struct type_descr alpc_port_type;

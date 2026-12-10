@@ -13,3 +13,6 @@ gen wlr-data-control-unstable-v1
 gen xdg-output-unstable-v1
 gen xdg-shell
 gen xdg-toplevel-icon-v1
+gen alpha-modifier-v1
+gen fractional-scale-v1
+gen color-management-v1
