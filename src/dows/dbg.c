@@ -24,12 +24,28 @@ DECLSPEC_EXPORT unsigned char __cdecl __wine_dbg_get_channel_flags( struct __win
     return channel->flags;
 }
 
-/* Duplicate a string using malloc */
-DECLSPEC_EXPORT const char * __cdecl __wine_dbg_strdup( const char *str )
+struct debug_info
 {
-    char *ret = malloc( strlen( str ) + 1 );
-    if (ret) strcpy( ret, str );
-    return ret;
+    unsigned int str_pos;       /* current position in strings buffer */
+    unsigned int out_pos;       /* current position in output buffer */
+    char         strings[1020]; /* buffer for temporary strings */
+    char         output[1020];  /* current output line */
+};
+
+_Thread_local struct debug_info g_debug_info;
+
+/***********************************************************************
+ *		__wine_dbg_strdup  (NTDLL.@)
+ */
+const char * __cdecl __wine_dbg_strdup( const char *str )
+{
+    struct debug_info *info = &g_debug_info;
+    unsigned int pos = info->str_pos;
+    size_t n = strlen( str ) + 1;
+
+    if (pos + n > sizeof(info->strings)) pos = 0;
+    info->str_pos = pos + n;
+    return memcpy( info->strings + pos, str, n );
 }
 
 /* Output a string to debug output */
