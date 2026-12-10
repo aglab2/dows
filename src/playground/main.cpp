@@ -348,5 +348,4 @@ int main(int argc, const char* argv[]) {
     }
 
     winMain(luna, argc, (char**) argv);
-    _Exit(0);
 }
