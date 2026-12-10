@@ -11,7 +11,7 @@ set(COMMON_SOURCES
     rsrc.cpp
     user.c
     sysinfo.c
-    virtual.c
+    ntdll/unix/virtual.c
     locale.c
     ntdll/error.c
     modules.cpp
@@ -40,6 +40,7 @@ set(COMMON_SOURCES
     iomanager.cpp
     ntoskrnl/sync.c
     kernelbase/sync.c
+    kernelbase/memory.c
 )
 
 include_directories(dows ./)

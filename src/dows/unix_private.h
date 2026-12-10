@@ -128,3 +128,25 @@ static inline CLIENT_ID make_client_id( ULONG pid, ULONG tid )
     CLIENT_ID id = { .UniqueProcess = ULongToHandle(pid), .UniqueThread = ULongToHandle(tid) };
     return id;
 }
+
+#define IMAGE_DLLCHARACTERISTICS_PREFER_NATIVE 0x0010 /* Wine extension */
+
+static inline ULONG_PTR get_zero_bits_limit( ULONG_PTR zero_bits )
+{
+    unsigned int shift;
+
+    if (zero_bits == 0) return 0;
+
+    if (zero_bits < 32) shift = 32 + zero_bits;
+    else
+    {
+        shift = 63;
+        if (zero_bits >> 32) { shift -= 32; zero_bits >>= 32; }
+        if (zero_bits >> 16) { shift -= 16; zero_bits >>= 16; }
+        if (zero_bits >> 8) { shift -= 8; zero_bits >>= 8; }
+        if (zero_bits >> 4) { shift -= 4; zero_bits >>= 4; }
+        if (zero_bits >> 2) { shift -= 2; zero_bits >>= 2; }
+        if (zero_bits >> 1) { shift -= 1; }
+    }
+    return (~(UINT64)0) >> shift;
+}

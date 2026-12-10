@@ -257,6 +257,7 @@ static std::string get_exe_path() {
 }
 
 extern void dows_thread_init();
+extern void virtual_init();
 void dows_init(HMODULE hm)
 {
     dows_server_init();
@@ -266,6 +267,8 @@ void dows_init(HMODULE hm)
     dows_dirs_init();
     install_fonts();
     init_files();
+
+    virtual_init();
 
     auto dlls = drain_dlls();
 

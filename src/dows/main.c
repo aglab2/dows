@@ -45,27 +45,12 @@ HANDLE      WINAPI OpenProcess(DWORD,BOOL,DWORD)
     abort();
 }
 
-LPVOID      WINAPI MapViewOfFile(HANDLE,DWORD,DWORD,DWORD,SIZE_T)
-{
-    abort();
-}
-
 BOOL        WINAPI DuplicateHandle(HANDLE,HANDLE,HANDLE,HANDLE*,DWORD,BOOL,DWORD)
 {
     abort();
 }
 
-SIZE_T      WINAPI VirtualQuery(LPCVOID,PMEMORY_BASIC_INFORMATION,SIZE_T)
-{
-    abort();
-}
-
 HRESULT WINAPI CreateStreamOnHGlobal (HGLOBAL hGlobal, BOOL fDeleteOnRelease, IStream** ppstm)
-{
-    abort();
-}
-
-BOOL        WINAPI UnmapViewOfFile(LPCVOID)
 {
     abort();
 }
@@ -1194,11 +1179,6 @@ NTSTATUS WINAPI RtlOpenCurrentUser(
 	return ret;
 }
 
-extern ssize_t virtual_locked_read( int fd, void *addr, size_t size )
-{
-    abort();
-}
-
 NTSTATUS tape_DeviceIoControl( HANDLE device, HANDLE event, PIO_APC_ROUTINE apc, void *apc_user,
                                IO_STATUS_BLOCK *io, UINT code,
                                void *in_buffer, UINT in_size, void *out_buffer, UINT out_size )
@@ -1235,16 +1215,6 @@ NTSTATUS WINAPI __wine_unix_spawnvp( char * const argv[], int wait )
     abort();
 }
 
-BOOL virtual_check_buffer_for_read( const void *ptr, SIZE_T size )
-{
-    abort();
-}
-
-unsigned int virtual_locked_server_call( void *req_ptr )
-{
-    abort();
-}
-
 wchar_t *wcsupr( wchar_t *str )
 {
     for (wchar_t *p = str; *p; p++) *p = towupper(*p);
@@ -1263,11 +1233,6 @@ NTSTATUS serial_FlushBuffersFile( int fd )
     abort();
 }
 
-ssize_t virtual_locked_pread( int fd, void *addr, size_t size, off_t offset )
-{
-    abort();
-}
-
 NTSTATUS sock_write( HANDLE handle, int fd, HANDLE event, PIO_APC_ROUTINE apc,
                      void *apc_user, IO_STATUS_BLOCK *io, const void *buffer, ULONG length )
 {
@@ -1276,11 +1241,6 @@ NTSTATUS sock_write( HANDLE handle, int fd, HANDLE event, PIO_APC_ROUTINE apc,
 
 NTSTATUS sock_read( HANDLE handle, int fd, HANDLE event, PIO_APC_ROUTINE apc,
                     void *apc_user, IO_STATUS_BLOCK *io, void *buffer, ULONG length )
-{
-    abort();
-}
-
-BOOL virtual_check_buffer_for_write( void *ptr, SIZE_T size )
 {
     abort();
 }
@@ -1475,16 +1435,6 @@ BOOL WINAPI PathAppendA(LPSTR path, LPCSTR more)
 void WINAPI OutputDebugStringA(LPCSTR output)
 {
     if (output) fputs(output, stderr);
-}
-
-WINBASEAPI BOOL        WINAPI IsBadStringPtrA(LPCSTR str, UINT_PTR ptr)
-{
-    return false;
-}
-
-WINBASEAPI BOOL WINAPI IsBadStringPtrW(LPCWSTR str, UINT_PTR ptr)
-{
-    return false;
 }
 
 WINBASEAPI BOOL WINAPI IsBadWritePtr(LPVOID ptr, UINT_PTR size)
