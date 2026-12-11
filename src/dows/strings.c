@@ -611,8 +611,8 @@ BOOLEAN WINAPI RtlDosPathNameToNtPathName_U(PCWSTR d, PUNICODE_STRING n, PWSTR *
         PWSTR part = sep ? sep + 1 : n->Buffer;
         *p = *part ? part : NULL;
     }
-    n->Length = len;
-    n->MaximumLength = len + 1;
+    n->Length = len * sizeof(WCHAR);
+    n->MaximumLength = (len + 1) * sizeof(WCHAR);
 
     return TRUE;
 }
