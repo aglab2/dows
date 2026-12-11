@@ -522,7 +522,18 @@ static void remove_device_subtree( DEVICE_OBJECT *device )
     std::vector<ObCnt<DEVICE_OBJECT>> devices;
 
     collect_device_subtree( device, devices );
-    for (const ObCnt<DEVICE_OBJECT> &dev : devices) pnp_children.erase( dev.get() );
+
+    for (const ObCnt<DEVICE_OBJECT> &dev : devices)
+    {
+        pnp_children.erase( dev.get() );
+        for (auto it = pnp_children.begin(); it != pnp_children.end();)
+        {
+            auto &vec = it->second;
+            vec.erase( std::remove( vec.begin(), vec.end(), dev ), vec.end() );
+            if (vec.empty()) it = pnp_children.erase( it );
+            else ++it;
+        }
+    }
 
     for (const ObCnt<DEVICE_OBJECT> &dev : devices)
         dows_send_pnp_irp( dev, IRP_MN_SURPRISE_REMOVAL );
@@ -766,22 +777,16 @@ void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_
 
         if (i == relations->Count)
         {
-            remove_device_subtree( child );
-            /* drop the manager's bookkeeping for the reaped child; the child
-             * may still be alive (delete pending) but is no longer part of
-             * the bus */
-            it->second.erase( std::remove( it->second.begin(), it->second.end(), child ),
-                              it->second.end() );
+            remove_device_subtree( child.get() );
         }
     }
 
-    /* install the children that are not known yet */
     for (i = 0; i < relations->Count; i++)
     {
         DEVICE_OBJECT *child = relations->Objects[i];
 
-        if (child && !is_pnp_child( device, child ))
-            install_child_device( device, ObCnt<DEVICE_OBJECT>( child ) );
+        if (child && !is_pnp_child( top.get(), child ))
+            install_child_device( top.get(), ObCnt<DEVICE_OBJECT>( child ) );
     }
 
     free_device_relations( relations );
