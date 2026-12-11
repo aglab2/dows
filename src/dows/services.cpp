@@ -7,8 +7,11 @@
 
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <vector>
 
+#include "dbt.h"
 #include "dows.h"
 #include "wine/plugplay.h"
 #include "wine/debug.h"
@@ -24,16 +27,105 @@ extern "C"
 extern "C"
 {
 
-HDEVNOTIFY __stdcall  I_ScRegisterDeviceNotification(HANDLE handle,DEV_BROADCAST_HDR *filter,device_notify_callback callback)
+struct device_notify
 {
-    printf("%s\n", __func__);
-    return (HDEVNOTIFY) 1;
+    HANDLE handle;
+    device_notify_callback callback;
+    std::vector<char> header;  /* the filter, dbch_size bytes */
+};
+
+static std::mutex g_device_notify_cs;
+static std::map<HDEVNOTIFY, std::unique_ptr<device_notify>> g_device_notifications;
+
+static bool notification_filter_matches( const device_notify &notify, const DEV_BROADCAST_HDR *event )
+{
+    const DEV_BROADCAST_HDR *filter = (const DEV_BROADCAST_HDR *)notify.header.data();
+
+    if (!filter->dbch_devicetype) return true;  /* empty filter matches everything */
+    if (filter->dbch_devicetype != event->dbch_devicetype) return false;
+
+    if (filter->dbch_devicetype == DBT_DEVTYP_DEVICEINTERFACE)
+    {
+        const auto *filter_iface = (const DEV_BROADCAST_DEVICEINTERFACE_W *)filter;
+        const auto *event_iface = (const DEV_BROADCAST_DEVICEINTERFACE_W *)event;
+
+        /* a filter that stops at dbcc_classguid (DEVICE_NOTIFY_ALL_INTERFACE_CLASSES)
+         * matches any interface */
+        if (filter_iface->dbcc_size == FIELD_OFFSET(DEV_BROADCAST_DEVICEINTERFACE_W, dbcc_classguid))
+            return true;
+        return IsEqualGUID( filter_iface->dbcc_classguid, event_iface->dbcc_classguid );
+    }
+
+    FIXME( "filter dbch_devicetype %#lx not implemented\n", filter->dbch_devicetype );
+    return false;
 }
 
-BOOL WINAPI I_ScUnregisterDeviceNotification(HDEVNOTIFY handle)
+HDEVNOTIFY __stdcall I_ScRegisterDeviceNotification( HANDLE handle, DEV_BROADCAST_HDR *filter,
+                                                     device_notify_callback callback )
 {
-    printf("%s\n", __func__);
+    TRACE( "handle %p, devicetype %#lx, callback %p\n",
+           handle, filter ? filter->dbch_devicetype : 0, callback );
+
+    if (!filter || !filter->dbch_size)
+    {
+        SetLastError( ERROR_INVALID_PARAMETER );
+        return NULL;
+    }
+
+    auto notify = std::make_unique<device_notify>();
+    notify->handle = handle;
+    notify->callback = callback;
+    notify->header.assign( (char *)filter, (char *)filter + filter->dbch_size );
+
+    std::lock_guard<std::mutex> lock( g_device_notify_cs );
+    auto slot = g_device_notifications.emplace( (HDEVNOTIFY)notify.get(), std::move( notify ) );
+    return (HDEVNOTIFY)slot.first->second.get();
+}
+
+BOOL WINAPI I_ScUnregisterDeviceNotification( HDEVNOTIFY handle )
+{
+    TRACE( "%p\n", handle );
+
+    if (!handle)
+    {
+        SetLastError( ERROR_INVALID_HANDLE );
+        return FALSE;
+    }
+
+    std::lock_guard<std::mutex> lock( g_device_notify_cs );
+
+    auto it = g_device_notifications.find( handle );
+    if (it == g_device_notifications.end())
+    {
+        SetLastError( ERROR_INVALID_HANDLE );
+        return FALSE;
+    }
+
+    g_device_notifications.erase( it );
     return TRUE;
+}
+
+void dows_send_device_change( DWORD code, DEV_BROADCAST_HDR *event )
+{
+    struct delivery
+    {
+        HANDLE handle;
+        device_notify_callback callback;
+    };
+    std::vector<delivery> events;
+    {
+        std::lock_guard<std::mutex> lock( g_device_notify_cs );
+
+        for (const auto &entry : g_device_notifications)
+        {
+            const auto &notify = entry.second;
+            if (!notification_filter_matches( *notify, event )) continue;
+            events.push_back( { notify->handle, notify->callback } );
+        }
+    }
+
+    for (const auto &e : events)
+        e.callback( e.handle, code, event );
 }
 
 PVOID WINAPI RtlReAllocateHeap(HANDLE hndl, ULONG flags, PVOID ptr, SIZE_T size)

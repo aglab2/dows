@@ -3,6 +3,7 @@
 
 #include <windows.h>
 #include <winternl.h>
+#include <dbt.h>
 
 struct _DRIVER_OBJECT;
 
@@ -76,6 +77,11 @@ BOOL dows_GetOverlappedResult( HANDLE file, LPOVERLAPPED overlapped,
                                LPDWORD result, BOOL wait );
 BOOL dows_CancelIoEx( HANDLE file, LPOVERLAPPED overlapped );
 BOOL dows_CloseHandle( HANDLE handle );
+
+/* Delivers a device change event (e.g. DBT_DEVICEARRIVAL or
+ * DBT_DEVICEREMOVECOMPLETE) to all notifications registered through the
+ * RegisterDeviceNotification() APIs whose filter matches the event header. */
+void dows_send_device_change( DWORD code, DEV_BROADCAST_HDR *event );
 
 #ifdef __cplusplus
 }  /* extern "C" */

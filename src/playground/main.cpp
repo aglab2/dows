@@ -394,8 +394,8 @@ static void poll_dinput(int argc, const char** argv)
 int main(int argc, const char* argv[]) {
     dows_init((HMODULE) &__ImageBase);
 
-    // poll_xinput();
-    poll_dinput(argc, argv);
+    poll_xinput();
+    // poll_dinput(argc, argv);
     return 0;
 
     // Load this library deferred, things explode if you dont

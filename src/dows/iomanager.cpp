@@ -794,8 +794,8 @@ void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_
  * registry entries and symlinks and broadcasts device change notifications.
  * dows only records the registered interfaces, which is enough for class
  * drivers to bring their device stacks up. The interfaces are exposed to
- * the user-mode SetupDi/CM APIs below.
- * FIXME: send the arrival/removal broadcasts.
+ * the user-mode SetupDi/CM APIs below. The arrival/removal broadcasts are
+ * sent by IoSetDeviceInterfaceState() below.
  */
 
 struct device_interface
@@ -927,6 +927,7 @@ NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable 
     WCHAR *buffer;
     ULONG length;
     bool found = false;
+    GUID class_guid;
 
     TRACE( "interface %s, enable %u\n", debugstr_w( name->Buffer ), enable );
 
@@ -959,6 +960,7 @@ NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable 
             if (iface->enabled == enable)
                 return enable ? STATUS_OBJECT_NAME_EXISTS : STATUS_OBJECT_NAME_NOT_FOUND;
             iface->enabled = enable;
+            class_guid = iface->class_guid;
         }
     }
 
@@ -968,8 +970,29 @@ NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable 
         return STATUS_OBJECT_NAME_NOT_FOUND;
     }
 
-    /* FIXME: create/remove the device symlink and broadcast
-     * DBT_DEVICEARRIVAL/DBT_DEVICEREMOVECOMPLETE like Wine does */
+    /* dows does not create device symlinks: interface paths are resolved
+     * directly by the dows_CreateFileW() detour below. Broadcast the
+     * arrival/removal of the interface like Wine does, with the canonical
+     * "\\\\?\<link>" path in dbcc_name. */
+    {
+        std::wstring path = L"\\\\?\\";
+        size_t namelen = path.size() + link.size();
+        size_t len = FIELD_OFFSET( DEV_BROADCAST_DEVICEINTERFACE_W, dbcc_name[namelen + 1] );
+
+        std::vector<BYTE> broadcast( len );
+        auto hdr = (DEV_BROADCAST_DEVICEINTERFACE_W *)broadcast.data();
+
+        path += link;
+
+        hdr->dbcc_size = len;
+        hdr->dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
+        hdr->dbcc_reserved = 0;
+        hdr->dbcc_classguid = class_guid;
+        wcscpy( hdr->dbcc_name, path.c_str() );
+
+        dows_send_device_change( enable ? DBT_DEVICEARRIVAL : DBT_DEVICEREMOVECOMPLETE,
+                                 (DEV_BROADCAST_HDR *)hdr );
+    }
 
     return STATUS_SUCCESS;
 }
