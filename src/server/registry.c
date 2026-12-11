@@ -1868,6 +1868,12 @@ void init_registry(void)
     static const WCHAR apps_use_light_theme[] = {'A','p','p','s','U','s','e','L','i','g','h','t','T','h','e','m','e'};
     static const WCHAR system_use_light_theme[] = {'S','y','s','t','e','m','U','s','e','s','L','i','g','h','t','T','h','e','m','e'};
     static const WCHAR modern_dark_defaults_applied[] = {'M','o','d','e','r','n','D','a','r','k','D','e','f','a','u','l','t','s','A','p','p','l','i','e','d'};
+    static const WCHAR flat_defaults_version[] = {'F','l','a','t','D','e','f','a','u','l','t','s','V','e','r','s','i','o','n'};
+    static const WCHAR value_130_130_130[] = {'1','3','0',' ','1','3','0',' ','1','3','0',0};
+    static const WCHAR color_button_hilight[] = {'B','u','t','t','o','n','H','i','l','i','g','h','t'};
+    static const WCHAR color_button_light[] = {'B','u','t','t','o','n','L','i','g','h','t'};
+    static const WCHAR color_button_shadow[] = {'B','u','t','t','o','n','S','h','a','d','o','w'};
+    static const WCHAR color_button_dkshadow[] = {'B','u','t','t','o','n','D','k','S','h','a','d','o','w'};
     static const WCHAR color_window[] = {'W','i','n','d','o','w'};
     static const WCHAR color_window_text[] = {'W','i','n','d','o','w','T','e','x','t'};
     static const WCHAR color_button_face[] = {'B','u','t','t','o','n','F','a','c','e'};
@@ -1901,6 +1907,11 @@ void init_registry(void)
     static const struct unicode_str apps_use_light_theme_name = { apps_use_light_theme, sizeof(apps_use_light_theme) };
     static const struct unicode_str system_use_light_theme_name = { system_use_light_theme, sizeof(system_use_light_theme) };
     static const struct unicode_str modern_dark_defaults_applied_name = { modern_dark_defaults_applied, sizeof(modern_dark_defaults_applied) };
+    static const struct unicode_str flat_defaults_version_name = { flat_defaults_version, sizeof(flat_defaults_version) };
+    static const struct unicode_str color_button_hilight_name = { color_button_hilight, sizeof(color_button_hilight) };
+    static const struct unicode_str color_button_light_name = { color_button_light, sizeof(color_button_light) };
+    static const struct unicode_str color_button_shadow_name = { color_button_shadow, sizeof(color_button_shadow) };
+    static const struct unicode_str color_button_dkshadow_name = { color_button_dkshadow, sizeof(color_button_dkshadow) };
     static const struct unicode_str color_window_name = { color_window, sizeof(color_window) };
     static const struct unicode_str color_window_text_name = { color_window_text, sizeof(color_window_text) };
     static const struct unicode_str color_button_face_name = { color_button_face, sizeof(color_button_face) };
@@ -2016,6 +2027,27 @@ void init_registry(void)
     {
         static const DWORD dark_defaults_applied = 1;
         set_value( key, modern_dark_defaults_applied_name, REG_DWORD, &dark_defaults_applied, sizeof(dark_defaults_applied) );
+        release_object( key );
+    }
+
+    if ((key = create_key_recursive( hkcu, dows_settings_name, current_time )))
+    {
+        int index;
+        const struct key_value *value = find_value( key, flat_defaults_version_name, &index );
+        static const DWORD flat_version = 3;
+        if (!(value && value->type == REG_DWORD && value->len == sizeof(DWORD) && *(const DWORD *)value->data >= flat_version))
+        {
+            struct key *colors;
+            if ((colors = create_key_recursive( hkcu, control_panel_colors_name, current_time )))
+            {
+                set_value( colors, color_button_hilight_name, REG_SZ, value_130_130_130, sizeof(value_130_130_130) );
+                set_value( colors, color_button_light_name, REG_SZ, value_45_45_48, sizeof(value_45_45_48) );
+                set_value( colors, color_button_shadow_name, REG_SZ, value_130_130_130, sizeof(value_130_130_130) );
+                set_value( colors, color_button_dkshadow_name, REG_SZ, value_130_130_130, sizeof(value_130_130_130) );
+                release_object( colors );
+            }
+            set_value( key, flat_defaults_version_name, REG_DWORD, &flat_version, sizeof(flat_version) );
+        }
         release_object( key );
     }
 
