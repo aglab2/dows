@@ -1201,9 +1201,8 @@ void manage_desktop( WCHAR *arg, wakeup_fn wakeu, void* ctx )
         SetWindowPos( hwnd, 0, GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
                       GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN),
                       SWP_SHOWWINDOW );
-        // TODO: FIXME
-        // thread = CreateThread( NULL, 0, clipboard_thread, NULL, 0, &id );
-        // if (thread) CloseHandle( thread );
+        thread = CreateThread( NULL, 0, clipboard_thread, NULL, 0, &id );
+        if (thread) CloseHandle( thread );
         SystemParametersInfoW( SPI_SETDESKWALLPAPER, 0, NULL, FALSE );
         ClipCursor( NULL );
         initialize_display_settings( width, height );

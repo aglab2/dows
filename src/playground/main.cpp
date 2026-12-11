@@ -252,7 +252,7 @@ static void poll_xinput()
         { XINPUT_GAMEPAD_Y,          "Y"         },
     };
 
-    for (;;)
+    for (int loops = 0; loops < 1000; loops++)
     {
         for (DWORD i = 0; i < XUSER_MAX_COUNT; i++)
         {
@@ -314,101 +314,89 @@ static void poll_xinput()
             }
         }
 
-        Sleep( 100 );
+        Sleep( 10 );
+    }
+}
+
+static void poll_dinput(int argc, const char** argv)
+{
+    /* check SDL device discovery: enumerate game controllers via DirectInput.
+        * The chain under test is bus_sdl.c (SDL3) -> winebus child devices ->
+        * winehid -> dinput joystick enumeration. */
+    {
+        Sleep(2000);  /* let the SDL bus thread create its child devices */
+
+        int count = 0;
+        IDirectInput8W *dinput = NULL;
+        HRESULT hr = DirectInput8Create( (HMODULE) &__ImageBase, DIRECTINPUT_VERSION,
+                                            IID_IDirectInput8W, (void **)&dinput, NULL );
+        printf("DirectInput8Create: hr=0x%08lx\n", (unsigned long) hr);
+        if (SUCCEEDED(hr))
+        {
+            std::vector<DIDEVICEINSTANCEW> instances;
+
+            auto enum_callback = [](const DIDEVICEINSTANCEW *instance, void *ref) -> BOOL
+            {
+                std::vector<DIDEVICEINSTANCEW> *instances = (std::vector<DIDEVICEINSTANCEW> *) ref;
+                printf("dinput device %zu: instance='%ls' product='%ls' type=%#lx\n",
+                        instances->size(), instance->tszInstanceName, instance->tszProductName,
+                        (unsigned long) instance->dwDevType);
+                instances->push_back( *instance );
+                return DIENUM_CONTINUE;
+            };
+
+            hr = IDirectInput8_EnumDevices( dinput, DI8DEVCLASS_GAMECTRL, enum_callback, &instances,
+                                            DIEDFL_ATTACHEDONLY );
+            printf("EnumDevices(GAMECTRL): hr=0x%08lx, %zu controller(s) found\n",
+                    (unsigned long) hr, instances.size());
+            fflush(stdout);
+
+            /* open the requested device (argv[1]: case-insensitive substring of the
+                * instance or product name) and log its inputs; fall back to the
+                * first device if no name is given */
+            const DIDEVICEINSTANCEW *target = instances.empty() ? nullptr : &instances.front();
+            if (argc > 1 && target)
+            {
+                std::wstring want = widen( "GameCube" );
+                if (want.empty())
+                    printf("warning: could not convert '%s' to wide string\n", "GameCube");
+                else
+                {
+                    for (size_t i = 0; i < instances.size(); i++)
+                    {
+                        if (icontains( instances[i].tszInstanceName, want ) ||
+                            icontains( instances[i].tszProductName, want ))
+                        {
+                            target = &instances[i];
+                            break;
+                        }
+                    }
+                    if (!icontains( target->tszInstanceName, want ) &&
+                        !icontains( target->tszProductName, want ))
+                        printf("warning: no device matched '%s'\n", "GameCube");
+                }
+            }
+            if (target)
+            {
+                GUID guid = target->guidInstance;
+                LPWSTR guid_str = (LPWSTR) malloc( 64 * sizeof(WCHAR) );
+                StringFromGUID2( guid, guid_str, 64 );
+                printf("opening device '%ls' (%ls)\n", target->tszInstanceName, guid_str);
+                free( guid_str );
+                poll_device( dinput, *target );
+            }
+
+            IDirectInput8_Release( dinput );
+        }
     }
 }
 
 int main(int argc, const char* argv[]) {
     dows_init((HMODULE) &__ImageBase);
 
-    /* poll xinput gamepads in the background for the whole session */
-    std::thread( poll_xinput ).detach();
-
-#if 0
-    {
-        /* check SDL device discovery: enumerate game controllers via DirectInput.
-         * The chain under test is bus_sdl.c (SDL3) -> winebus child devices ->
-         * winehid -> dinput joystick enumeration. */
-        {
-            Sleep(2000);  /* let the SDL bus thread create its child devices */
-
-            int count = 0;
-            IDirectInput8W *dinput = NULL;
-            HRESULT hr = DirectInput8Create( (HMODULE) &__ImageBase, DIRECTINPUT_VERSION,
-                                             IID_IDirectInput8W, (void **)&dinput, NULL );
-            printf("DirectInput8Create: hr=0x%08lx\n", (unsigned long) hr);
-            if (SUCCEEDED(hr))
-            {
-                std::vector<DIDEVICEINSTANCEW> instances;
-
-                auto enum_callback = [](const DIDEVICEINSTANCEW *instance, void *ref) -> BOOL
-                {
-                    std::vector<DIDEVICEINSTANCEW> *instances = (std::vector<DIDEVICEINSTANCEW> *) ref;
-                    printf("dinput device %zu: instance='%ls' product='%ls' type=%#lx\n",
-                           instances->size(), instance->tszInstanceName, instance->tszProductName,
-                           (unsigned long) instance->dwDevType);
-                    instances->push_back( *instance );
-                    return DIENUM_CONTINUE;
-                };
-
-                hr = IDirectInput8_EnumDevices( dinput, DI8DEVCLASS_GAMECTRL, enum_callback, &instances,
-                                                DIEDFL_ATTACHEDONLY );
-                printf("EnumDevices(GAMECTRL): hr=0x%08lx, %zu controller(s) found\n",
-                       (unsigned long) hr, instances.size());
-                fflush(stdout);
-
-                /* open the requested device (argv[1]: case-insensitive substring of the
-                 * instance or product name) and log its inputs; fall back to the
-                 * first device if no name is given */
-                const DIDEVICEINSTANCEW *target = instances.empty() ? nullptr : &instances.front();
-                if (argc > 1 && target)
-                {
-                    std::wstring want = widen( "GameCube" );
-                    if (want.empty())
-                        printf("warning: could not convert '%s' to wide string\n", "GameCube");
-                    else
-                    {
-                        for (size_t i = 0; i < instances.size(); i++)
-                        {
-                            if (icontains( instances[i].tszInstanceName, want ) ||
-                                icontains( instances[i].tszProductName, want ))
-                            {
-                                target = &instances[i];
-                                break;
-                            }
-                        }
-                        if (!icontains( target->tszInstanceName, want ) &&
-                            !icontains( target->tszProductName, want ))
-                            printf("warning: no device matched '%s'\n", "GameCube");
-                    }
-                }
-                if (target)
-                {
-                    GUID guid = target->guidInstance;
-                    LPWSTR guid_str = (LPWSTR) malloc( 64 * sizeof(WCHAR) );
-                    StringFromGUID2( guid, guid_str, 64 );
-                    printf("opening device '%ls' (%ls)\n", target->tszInstanceName, guid_str);
-                    free( guid_str );
-                    poll_device( dinput, *target );
-                }
-
-                IDirectInput8_Release( dinput );
-            }
-        }
-
-        Sleep(1000000);
-
-        /* exercise the PnP teardown path: SURPRISE_REMOVAL + REMOVE_DEVICE
-         * down the stack, then DriverUnload and image unload */
-        // status = dows_unload_driver(L"winebus");
-        // fprintf(stderr, "dows_unload_driver(winebus): 0x%08x\n", (unsigned) status);
-        // 
-    }
-
-    fflush(stderr);
-    fflush(stdout);
-    _Exit(0);
-#endif
+    // poll_xinput();
+    poll_dinput(argc, argv);
+    return 0;
 
     // Load this library deferred, things explode if you dont
     HMODULE comctl32 = LoadLibraryA("comctl32.dll");

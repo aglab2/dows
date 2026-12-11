@@ -65,9 +65,6 @@ struct _DRIVER_OBJECT *dows_get_driver_object( const wchar_t *service_name );
 HANDLE dows_CreateFileW( LPCWSTR filename, DWORD access, DWORD sharing,
                          LPSECURITY_ATTRIBUTES sa, DWORD creation, DWORD flags,
                          HANDLE template_file );
-HANDLE dows_CreateFileA( LPCSTR filename, DWORD access, DWORD sharing,
-                         LPSECURITY_ATTRIBUTES sa, DWORD creation, DWORD flags,
-                         HANDLE template_file );
 BOOL dows_ReadFile( HANDLE file, LPVOID buffer, DWORD count, LPDWORD result,
                     LPOVERLAPPED overlapped );
 BOOL dows_WriteFile( HANDLE file, LPCVOID buffer, DWORD count, LPDWORD result,

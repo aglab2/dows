@@ -32,6 +32,7 @@
 #include <list>
 #include <string>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <vector>
 
@@ -799,25 +800,16 @@ void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_
 
 struct device_interface
 {
-    LIST_ENTRY entry;
-    ObCnt<DEVICE_OBJECT> device;  /* the interface list holds a reference on it */
+    ObCnt<DEVICE_OBJECT> device;  /* keeps the device alive while registered */
     GUID class_guid;
-    UNICODE_STRING link_name;
-    BOOLEAN enabled;
+    std::wstring link_name;
+    bool enabled = false;
 };
 
-static LIST_ENTRY device_interfaces;
-
-static void init_device_interfaces( void )
-{
-    static bool initialized;
-
-    if (!initialized)
-    {
-        InitializeListHead( &device_interfaces );
-        initialized = true;
-    }
-}
+/* Registered interfaces, grouped by their owning device: every entry holds
+ * a reference on its device, and erasing a device's slot when it is torn
+ * down frees its entries and releases those references. */
+static std::map<DEVICE_OBJECT *, std::vector<std::unique_ptr<device_interface>>> g_device_interfaces;
 
 /* Sends a synchronous BusQueryDeviceID/BusQueryInstanceID request down the
  * stack of a device and returns the ExAllocatePool()ed id. */
@@ -850,7 +842,6 @@ static NTSTATUS query_device_id( DEVICE_OBJECT *device, BUS_QUERY_ID_TYPE type, 
 NTSTATUS WINAPI IoRegisterDeviceInterface( DEVICE_OBJECT *device, const GUID *class_guid,
                                            UNICODE_STRING *refstr, UNICODE_STRING *symbolic_link )
 {
-    struct device_interface *iface;
     WCHAR device_instance_id[MAX_DEVICE_ID_LEN];
     WCHAR *id;
     int len;
@@ -858,8 +849,6 @@ NTSTATUS WINAPI IoRegisterDeviceInterface( DEVICE_OBJECT *device, const GUID *cl
 
     TRACE( "device %p, class_guid %s, refstr %s, symbolic_link %p\n",
            device, debugstr_guid( class_guid ), debugstr_us( refstr ), symbolic_link );
-
-    init_device_interfaces();
 
     /* build "<device id>\<instance id>" like Wine does */
     if ((status = query_device_id( device, BusQueryDeviceID, &id )))
@@ -904,29 +893,15 @@ NTSTATUS WINAPI IoRegisterDeviceInterface( DEVICE_OBJECT *device, const GUID *cl
 
     TRACE( "interface %s\n", debugstr_w( device_instance_id ) );
 
-    iface = (struct device_interface *)calloc( 1, sizeof(*iface) );
-    if (!iface) return STATUS_NO_MEMORY;
+    auto iface = std::make_unique<device_interface>();
 
-    /* the interface list keeps the device alive for as long as the interface
-     * is registered: assigning an ObCnt to the member takes a reference */
+    /* the entry keeps the device alive for as long as the interface is
+     * registered: assigning an ObCnt to the member takes a reference */
     iface->device = ObCnt<DEVICE_OBJECT>( device );
     iface->class_guid = *class_guid;
+    iface->link_name = device_instance_id;
 
-    /* the link name lives in heap memory so that the caller can free it with
-     * RtlFreeUnicodeString() */
-    {
-        WCHAR *buf = (WCHAR *)RtlAllocateHeap( GetProcessHeap(), 0,
-                                               (wcslen( device_instance_id ) + 1) * sizeof(WCHAR) );
-        if (!buf)
-        {
-            free( iface );
-            return STATUS_NO_MEMORY;
-        }
-        wcscpy( buf, device_instance_id );
-        RtlInitUnicodeString( &iface->link_name, buf );
-    }
-
-    InsertTailList( &device_interfaces, &iface->entry );
+    g_device_interfaces[device].push_back( std::move( iface ) );
 
     if (symbolic_link)
     {
@@ -947,17 +922,11 @@ NTSTATUS WINAPI IoRegisterDeviceInterface( DEVICE_OBJECT *device, const GUID *cl
     return STATUS_SUCCESS;
 }
 
-static struct device_interface *device_interface_from_entry( LIST_ENTRY *entry )
-{
-    return (struct device_interface *)((char *)entry - offsetof( struct device_interface, entry ));
-}
-
 NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable )
 {
-    struct device_interface *iface;
-    LIST_ENTRY *entry;
     WCHAR *buffer;
     ULONG length;
+    bool found = false;
 
     TRACE( "interface %s, enable %u\n", debugstr_w( name->Buffer ), enable );
 
@@ -978,25 +947,26 @@ NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable 
         }
     }
 
-    for (entry = device_interfaces.Flink;
-         entry != &device_interfaces; entry = entry->Flink)
+    std::wstring link( buffer, length / sizeof(WCHAR) );
+
+    for (auto &entry : g_device_interfaces)
     {
-        iface = device_interface_from_entry( entry );
-        if (iface->link_name.Length == length &&
-            !memcmp( iface->link_name.Buffer, buffer, length ))
-            break;
+        for (auto &iface : entry.second)
+        {
+            if (iface->link_name != link) continue;
+            found = true;
+
+            if (iface->enabled == enable)
+                return enable ? STATUS_OBJECT_NAME_EXISTS : STATUS_OBJECT_NAME_NOT_FOUND;
+            iface->enabled = enable;
+        }
     }
 
-    if (entry == &device_interfaces)
+    if (!found)
     {
         ERR( "interface %s not found\n", debugstr_w( name->Buffer ) );
         return STATUS_OBJECT_NAME_NOT_FOUND;
     }
-
-    if (iface->enabled == enable)
-        return enable ? STATUS_OBJECT_NAME_EXISTS : STATUS_OBJECT_NAME_NOT_FOUND;
-
-    iface->enabled = enable;
 
     /* FIXME: create/remove the device symlink and broadcast
      * DBT_DEVICEARRIVAL/DBT_DEVICEREMOVECOMPLETE like Wine does */
@@ -1014,19 +984,23 @@ NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable 
 
 /* Whether a registered interface passes a CM_Get_Device_Interface_List*()
  * filter. */
-static BOOL interface_matches_filter( const struct device_interface *iface, const GUID *class_guid,
+static BOOL interface_matches_filter( const device_interface &iface, const GUID *class_guid,
                                       const WCHAR *instance_id, ULONG flags )
 {
     /* CM_GET_DEVICE_INTERFACE_LIST_PRESENT only reports interfaces that
      * are currently enabled */
-    if (!(flags & CM_GET_DEVICE_INTERFACE_LIST_ALL_DEVICES) && !iface->enabled) return FALSE;
-    if (!IsEqualGUID( *class_guid, iface->class_guid )) return FALSE;
+    if (!(flags & CM_GET_DEVICE_INTERFACE_LIST_ALL_DEVICES) && !iface.enabled) return FALSE;
+    if (!IsEqualGUID( *class_guid, iface.class_guid )) return FALSE;
 
     /* instance_id, when given, must be a prefix of the link name, i.e. of
      * the "<device id>\<instance id>" portion of the interface path */
-    if (instance_id && *instance_id &&
-        wcsncmp( iface->link_name.Buffer, instance_id, wcslen( instance_id ) ))
-        return FALSE;
+    if (instance_id && *instance_id)
+    {
+        size_t len = wcslen( instance_id );
+        if (iface.link_name.size() < len ||
+            iface.link_name.compare( 0, len, instance_id, len ))
+            return FALSE;
+    }
 
     return TRUE;
 }
@@ -1038,61 +1012,29 @@ static ULONG device_interface_list_size( const GUID *class_guid, const WCHAR *in
                                          ULONG flags )
 {
     ULONG size = 1;
-    LIST_ENTRY *entry;
 
-    init_device_interfaces();
-
-    for (entry = device_interfaces.Flink; entry != &device_interfaces; entry = entry->Flink)
-    {
-        struct device_interface *iface = device_interface_from_entry( entry );
-
-        if (interface_matches_filter( iface, class_guid, instance_id, flags ))
-            size += wcslen( iface->link_name.Buffer ) + 1;
-    }
+    for (auto &entry : g_device_interfaces)
+        for (auto &iface : entry.second)
+            if (interface_matches_filter( *iface, class_guid, instance_id, flags ))
+                size += iface->link_name.size() + 1;
     return size + 1;
 }
 
-static struct device_interface *find_device_interface( const WCHAR *name )
+static std::wstring find_device_interface_link( const WCHAR *name )
 {
-    LIST_ENTRY *entry;
-
-    init_device_interfaces();
-
-    for (entry = device_interfaces.Flink; entry != &device_interfaces; entry = entry->Flink)
-    {
-        struct device_interface *iface = device_interface_from_entry( entry );
-
-        if (!wcscmp( iface->link_name.Buffer, name )) return iface;
-    }
-    return NULL;
+    for (auto &entry : g_device_interfaces)
+        for (auto &iface : entry.second)
+            if (iface->link_name == name) return iface->link_name;
+    return {};
 }
 
-/* Frees the interface entries of the given devices. The list holds a
- * reference on each registered device, so stale entries would leak the
- * device objects and keep exposing dead interfaces to enumeration. Called
- * by remove_device_subtree() once the devices have been torn down. */
+/* Frees the interface entries of the given devices: the entries hold a
+ * reference on their device, so they must go away with it. Called by
+ * remove_device_subtree() once the devices have been torn down. */
 static void unregister_device_interfaces( const std::vector<ObCnt<DEVICE_OBJECT>> &devices )
 {
-    LIST_ENTRY *entry, *next;
-    size_t i;
-
-    init_device_interfaces();
-
-    for (entry = device_interfaces.Flink; entry != &device_interfaces; entry = next)
-    {
-        struct device_interface *iface = device_interface_from_entry( entry );
-        next = entry->Flink;
-
-        for (i = 0; i < devices.size(); i++)
-            if (devices[i].get() == iface->device.get()) break;
-        if (i == devices.size()) continue;
-
-        RemoveEntryList( entry );
-        /* release the reference the interface list held on the device */
-        iface->device = ObCnt<DEVICE_OBJECT>( nullptr );
-        HeapFree( GetProcessHeap(), 0, iface->link_name.Buffer );
-        free( iface );
-    }
+    for (const ObCnt<DEVICE_OBJECT> &device : devices)
+        g_device_interfaces.erase( device.get() );
 }
 
 CONFIGRET WINAPI CM_Get_Device_Interface_List_SizeW( ULONG *size, GUID *class_guid,
@@ -1112,7 +1054,6 @@ CONFIGRET WINAPI CM_Get_Device_Interface_ListW( GUID *class_guid, DEVINSTID_W in
                                                 WCHAR *buffer, ULONG size, ULONG flags )
 {
     ULONG used = 0;
-    LIST_ENTRY *entry;
 
     TRACE( "%s, %s, %p, %lu, %#lx\n", debugstr_guid( class_guid ), debugstr_w( instance_id ),
            buffer, size, flags );
@@ -1120,21 +1061,19 @@ CONFIGRET WINAPI CM_Get_Device_Interface_ListW( GUID *class_guid, DEVINSTID_W in
     if (!class_guid || !buffer) return CR_INVALID_POINTER;
     if (flags & ~CM_GET_DEVICE_INTERFACE_LIST_BITS) return CR_INVALID_FLAG;
 
-    init_device_interfaces();
+    for (auto &entry : g_device_interfaces)
+        for (auto &iface : entry.second)
+        {
+            ULONG len;
 
-    for (entry = device_interfaces.Flink; entry != &device_interfaces; entry = entry->Flink)
-    {
-        struct device_interface *iface = device_interface_from_entry( entry );
-        ULONG len;
+            if (!interface_matches_filter( *iface, class_guid, instance_id, flags )) continue;
 
-        if (!interface_matches_filter( iface, class_guid, instance_id, flags )) continue;
+            len = iface->link_name.size();
+            if (used + len + 2 > size) return CR_BUFFER_SMALL;
 
-        len = wcslen( iface->link_name.Buffer );
-        if (used + len + 2 > size) return CR_BUFFER_SMALL;
-
-        wmemcpy( buffer + used, iface->link_name.Buffer, len + 1 );
-        used += len + 1;
-    }
+            wmemcpy( buffer + used, iface->link_name.c_str(), len + 1 );
+            used += len + 1;
+        }
 
     buffer[used] = 0;  /* terminate the (possibly empty) list */
     return CR_SUCCESS;
@@ -1144,7 +1083,6 @@ CONFIGRET WINAPI CM_Get_Device_Interface_PropertyW( const WCHAR *iface, const DE
                                                     DEVPROPTYPE *type, BYTE *buffer, ULONG *size,
                                                     ULONG flags )
 {
-    struct device_interface *found;
     const WCHAR *start;
     ULONG len;
 
@@ -1159,12 +1097,13 @@ CONFIGRET WINAPI CM_Get_Device_Interface_PropertyW( const WCHAR *iface, const DE
         return CR_NO_SUCH_VALUE;
     }
 
-    if (!(found = find_device_interface( iface ))) return CR_INVALID_RESOURCEID;
+    std::wstring link = find_device_interface_link( iface );
+    if (link.empty()) return CR_INVALID_RESOURCEID;
 
     /* the instance id is the "<device id>\<instance id>" part of the link
      * name, i.e. everything before the "#{class guid}" suffix */
-    start = found->link_name.Buffer;
-    len = wcschr( start, L'#' ) ? wcschr( start, L'#' ) - start : wcslen( start );
+    start = link.c_str();
+    len = wcschr( start, L'#' ) ? wcschr( start, L'#' ) - start : link.size();
 
     if (*size < len + 1)
     {
@@ -1186,7 +1125,7 @@ CONFIGRET WINAPI CM_Get_Device_Interface_PropertyW( const WCHAR *iface, const DE
  * ...) enumerate the interfaces registered with IoRegisterDeviceInterface()
  * through the SetupDi* APIs. The set snapshots the link names of the
  * matching interfaces, so it owns its data and does not depend on the
- * lifetime of the global interface list.
+ * lifetime of the interface registry.
  */
 
 namespace {
@@ -1201,29 +1140,24 @@ struct device_info_set
 
 HDEVINFO WINAPI SetupDiGetClassDevsW(const GUID *clas, LPCWSTR enumstr, HWND parent, DWORD flags)
 {
-    struct device_interface *iface;
-    LIST_ENTRY *entry;
-
     TRACE( "%p, %s, %p, %#lx\n", clas, debugstr_w( enumstr ), parent, flags );
 
     if (!(flags & DIGCF_DEVICEINTERFACE) || !clas) abort();
     if (enumstr) FIXME( "enumerator %s ignored\n", debugstr_w( enumstr ) );
 
-    init_device_interfaces();
-
     auto set = new device_info_set();
     set->class_guid = *clas;
 
     /* enumerate the registered interfaces directly */
-    for (entry = device_interfaces.Flink; entry != &device_interfaces; entry = entry->Flink)
-    {
-        iface = device_interface_from_entry( entry );
-        if (!IsEqualGUID( *clas, iface->class_guid )) continue;
-        if ((flags & DIGCF_PRESENT) && !iface->enabled) continue;
+    for (auto &entry : g_device_interfaces)
+        for (auto &iface : entry.second)
+        {
+            if (!IsEqualGUID( *clas, iface->class_guid )) continue;
+            if ((flags & DIGCF_PRESENT) && !iface->enabled) continue;
 
-        set->paths.emplace_back( L"\\\\?" );
-        set->paths.back().append( iface->link_name.Buffer, iface->link_name.Length / sizeof(WCHAR) );
-    }
+            set->paths.emplace_back( L"\\\\?\\" );
+            set->paths.back() += iface->link_name;
+        }
 
     TRACE( "set %p with %zu interface(s)\n", (void *)set, set->paths.size() );
     return (HDEVINFO)set;
@@ -1240,7 +1174,7 @@ BOOL WINAPI SetupDiEnumDeviceInterfaces(HDEVINFO set_handle, PSP_DEVINFO_DATA de
     if (class_guid && !IsEqualGUID( *class_guid, set->class_guid ))
         abort();
     if (index >= set->paths.size())
-        abort();
+        return FALSE;
 
     data->InterfaceClassGuid = set->class_guid;
     data->Flags = 0;
@@ -1254,7 +1188,6 @@ BOOL WINAPI SetupDiGetDeviceInterfaceDetailW(HDEVINFO set_handle, PSP_DEVICE_INT
                                              PSP_DEVINFO_DATA devinfo)
 {
     const device_info_set *set = (const device_info_set *)set_handle;
-    const struct device_interface *iface;
     std::wstring path;
     DWORD needed;
 
@@ -1819,21 +1752,15 @@ bool interface_paths_equal( const WCHAR *a, const WCHAR *b )
 ObCnt<DEVICE_OBJECT> find_interface_device( const WCHAR *path )
 {
     const WCHAR *name = strip_nt_prefix( path );
-    LIST_ENTRY *entry;
 
-    init_device_interfaces();
-
-    for (entry = device_interfaces.Flink; entry != &device_interfaces; entry = entry->Flink)
-    {
-        struct device_interface *iface = device_interface_from_entry( entry );
-
-        if (iface->enabled && interface_paths_equal( name, strip_nt_prefix( iface->link_name.Buffer )))
-        {
-            /* the caller keeps a reference on the PDO for as long as it uses
-             * the device; it is released when the file handle is closed */
-            return ObCnt<DEVICE_OBJECT>( IoGetAttachedDevice( iface->device ));
-        }
-    }
+    for (auto &entry : g_device_interfaces)
+        for (auto &iface : entry.second)
+            if (iface->enabled && interface_paths_equal( name, strip_nt_prefix( iface->link_name.c_str() )))
+            {
+                /* the caller keeps a reference on the PDO for as long as it uses
+                 * the device; it is released when the file handle is closed */
+                return ObCnt<DEVICE_OBJECT>( IoGetAttachedDevice( iface->device ));
+            }
     return nullptr;
 }
 
@@ -1893,13 +1820,13 @@ HANDLE WINAPI dows_CreateFileW( LPCWSTR filename, DWORD access, DWORD sharing,
     device_file *file;
 
     if (!filename)
-        return CreateFileW( filename, access, sharing, sa, creation, flags, template_file );
+        return NULL;
 
     /* the reference on the PDO is owned by device; it is either moved into
      * the file handle below or released here */
     ObCnt<DEVICE_OBJECT> device( find_interface_device( filename ) );
     if (!device)
-        return CreateFileW( filename, access, sharing, sa, creation, flags, template_file );
+        return NULL;
 
     TRACE( "opening device interface %ls\n", debugstr_w( filename ) );
 
@@ -1909,25 +1836,6 @@ HANDLE WINAPI dows_CreateFileW( LPCWSTR filename, DWORD access, DWORD sharing,
         return INVALID_HANDLE_VALUE;
     }
     return (HANDLE)file;
-}
-
-/*****************************************************************************
- *              dows_CreateFileA detour
- */
-HANDLE WINAPI dows_CreateFileA( LPCSTR filename, DWORD access, DWORD sharing,
-                                LPSECURITY_ATTRIBUTES sa, DWORD creation, DWORD flags,
-                                HANDLE template_file )
-{
-    WCHAR buffer[MAX_PATH * 2];
-    int len;
-
-    if (!filename) return CreateFileA( filename, access, sharing, sa, creation, flags, template_file );
-
-    if ((len = MultiByteToWideChar( CP_ACP, 0, filename, -1, buffer, ARRAYSIZE(buffer) )) &&
-        find_interface_device( buffer ))
-        return dows_CreateFileW( buffer, access, sharing, sa, creation, flags, template_file );
-
-    return CreateFileA( filename, access, sharing, sa, creation, flags, template_file );
 }
 
 /*****************************************************************************
