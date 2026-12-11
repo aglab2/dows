@@ -3,6 +3,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+static FILE *dev_null_wstream;
+
+static void __attribute__((constructor)) open_dev_null_wstream(void)
+{
+    dev_null_wstream = fopen("/dev/null", "w");
+}
+
 #if 0
 static inline unsigned char* __cdecl _mbsinc(const unsigned char* str)
 {
@@ -697,6 +704,11 @@ int __cdecl _swprintf_l(wchar_t *buffer, size_t size, const wchar_t* format, _lo
 int __cdecl _vsnwprintf(wchar_t *buffer, size_t size, const wchar_t *format, va_list args)
 {
     return vswprintf(buffer, size, format, args);
+}
+
+int __cdecl _vscwprintf(const wchar_t *format, va_list args)
+{
+    return vfwprintf(dev_null_wstream, format, args);
 }
 
 int __cdecl _snwprintf(wchar_t *buffer, size_t size, const wchar_t* format, ...)

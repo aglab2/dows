@@ -1635,9 +1635,18 @@ WINBASEAPI DWORD       WINAPI QueryDosDeviceW(LPCWSTR,LPWSTR,DWORD)
     abort();
 }
 
-WINSHLWAPI LPWSTR WINAPI PathFindFileNameW(LPCWSTR)
+WINSHLWAPI LPWSTR WINAPI PathFindFileNameW(LPCWSTR path)
 {
-    abort();
+    LPCWSTR last_slash = path;
+
+    while (path && *path)
+    {
+        if ((*path == '\\' || *path == '/' || *path == ':') &&
+            path[1] && path[1] != '\\' && path[1] != '/')
+            last_slash = path + 1;
+        path++;
+    }
+    return (LPWSTR)last_slash;
 }
 
 NTSYSAPI BOOLEAN   WINAPI RtlDoesFileExists_U(LPCWSTR)
