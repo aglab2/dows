@@ -341,8 +341,6 @@ PIRP WINAPI IoBuildSynchronousFsdRequest( ULONG major_function, PDEVICE_OBJECT d
  *              device objects
  */
 
-/* Simplified version of Wine's IoCreateDevice: no wineserver object name is
- * registered for the device, it is just a heap allocation. */
 NTSTATUS WINAPI IoCreateDevice( DRIVER_OBJECT *driver, ULONG ext_size,
                                 UNICODE_STRING *name, DEVICE_TYPE type,
                                 ULONG characteristics, BOOLEAN exclusive,
@@ -373,11 +371,6 @@ void WINAPI IoDeleteDevice( DEVICE_OBJECT *device )
 {
     TRACE( "%p (refcount %d)\n", device, device->ReferenceCount );
 
-    /* Release the reference held by the owner of the device. If other
-     * references are still outstanding (typically a function driver attached
-     * on top of the device that has not detached yet), the device is only
-     * marked delete pending and freed by the last ObDereferenceObject(),
-     * mirroring Windows. */
     if (!--device->ReferenceCount) free( device );
 }
 
@@ -430,25 +423,26 @@ void WINAPI IoDetachDevice( DEVICE_OBJECT *device )
  *      send_remove_device_irp): IRP_MN_SURPRISE_REMOVAL down the whole tree,
  *      then IRP_MN_REMOVE_DEVICE down it again. Drivers delete their own
  *      device objects while handling these IRPs.
- *
- * FIXME: there is no locking yet; invalidations from different bus threads
- * would corrupt the child bookkeeping.
  */
 
 static NTSTATUS query_device_id( DEVICE_OBJECT *device, BUS_QUERY_ID_TYPE type, WCHAR **ret );
 static NTSTATUS dows_send_pnp_irp( DEVICE_OBJECT *device, UCHAR minor );
 static NTSTATUS query_bus_relations( DEVICE_OBJECT *device, DEVICE_RELATIONS **ret );
 
-/* Bookkeeping of the children the PnP manager has installed for a device:
- * maps the device whose relation was queried to its child PDOs. The map is
- * only an index - a const, borrowed key that is never dereferenced; every
- * recorded child is held by reference in the vector, so a child cannot die
- * while it is still part of the bookkeeping. */
-
+static std::mutex g_pnp_cs;
 static std::map<const DEVICE_OBJECT *, std::vector<ObCnt<DEVICE_OBJECT>>> pnp_children;
+
+static std::vector<ObCnt<DEVICE_OBJECT>> get_pnp_children( const DEVICE_OBJECT *parent )
+{
+    std::lock_guard<std::mutex> lock( g_pnp_cs );
+    auto it = pnp_children.find( parent );
+    if (it == pnp_children.end()) return {};
+    return it->second;
+}
 
 static bool is_pnp_child( const DEVICE_OBJECT *parent, const DEVICE_OBJECT *child )
 {
+    std::lock_guard<std::mutex> lock( g_pnp_cs );
     auto it = pnp_children.find( parent );
     if (it == pnp_children.end()) return false;
 
@@ -458,6 +452,7 @@ static bool is_pnp_child( const DEVICE_OBJECT *parent, const DEVICE_OBJECT *chil
 
 static void record_pnp_child( const DEVICE_OBJECT *parent, const ObCnt<DEVICE_OBJECT> &child )
 {
+    std::lock_guard<std::mutex> lock( g_pnp_cs );
     pnp_children[ parent ].push_back( child );
 }
 
@@ -480,10 +475,7 @@ static void free_device_relations( DEVICE_RELATIONS *relations )
 
 static void collect_device_subtree( DEVICE_OBJECT *device, std::vector<ObCnt<DEVICE_OBJECT>> &devices )
 {
-    std::vector<ObCnt<DEVICE_OBJECT>> children;
-
-    auto it = pnp_children.find( device );
-    if (it != pnp_children.end()) children = it->second;
+    std::vector<ObCnt<DEVICE_OBJECT>> children = get_pnp_children( device );
 
     {
         DEVICE_RELATIONS *relations = NULL;
@@ -523,17 +515,31 @@ static void remove_device_subtree( DEVICE_OBJECT *device )
 
     collect_device_subtree( device, devices );
 
-    for (const ObCnt<DEVICE_OBJECT> &dev : devices)
+    std::vector<ObCnt<DEVICE_OBJECT>> dropped;
     {
-        pnp_children.erase( dev.get() );
-        for (auto it = pnp_children.begin(); it != pnp_children.end();)
+        std::lock_guard<std::mutex> lock( g_pnp_cs );
+        for (const ObCnt<DEVICE_OBJECT> &dev : devices)
         {
-            auto &vec = it->second;
-            vec.erase( std::remove( vec.begin(), vec.end(), dev ), vec.end() );
-            if (vec.empty()) it = pnp_children.erase( it );
-            else ++it;
+            auto node = pnp_children.find( dev.get() );
+            if (node != pnp_children.end())
+            {
+                for (auto &c : node->second) dropped.push_back( std::move( c ) );
+                pnp_children.erase( node );
+            }
+            for (auto it = pnp_children.begin(); it != pnp_children.end();)
+            {
+                auto &vec = it->second;
+                for (auto v = vec.begin(); v != vec.end();)
+                {
+                    if (*v == dev) { dropped.push_back( std::move( *v ) ); v = vec.erase( v ); }
+                    else ++v;
+                }
+                if (vec.empty()) it = pnp_children.erase( it );
+                else ++it;
+            }
         }
     }
+    dropped.clear();
 
     for (const ObCnt<DEVICE_OBJECT> &dev : devices)
         dows_send_pnp_irp( dev, IRP_MN_SURPRISE_REMOVAL );
@@ -766,9 +772,7 @@ void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_
     /* remove the children that are no longer reported by the bus, reaping
      * their whole device subtrees. Iterate over a copy: reaping drops the
      * bookkeeping entries as it goes. */
-    std::vector<ObCnt<DEVICE_OBJECT>> children;
-    auto it = pnp_children.find( top.get() );
-    if (it != pnp_children.end()) children = it->second;
+    std::vector<ObCnt<DEVICE_OBJECT>> children = get_pnp_children( top.get() );
 
     for (const ObCnt<DEVICE_OBJECT> &child : children)
     {
@@ -811,9 +815,7 @@ struct device_interface
     bool enabled = false;
 };
 
-/* Registered interfaces, grouped by their owning device: every entry holds
- * a reference on its device, and erasing a device's slot when it is torn
- * down frees its entries and releases those references. */
+static std::mutex g_iface_cs;
 static std::map<DEVICE_OBJECT *, std::vector<std::unique_ptr<device_interface>>> g_device_interfaces;
 
 /* Sends a synchronous BusQueryDeviceID/BusQueryInstanceID request down the
@@ -906,7 +908,10 @@ NTSTATUS WINAPI IoRegisterDeviceInterface( DEVICE_OBJECT *device, const GUID *cl
     iface->class_guid = *class_guid;
     iface->link_name = device_instance_id;
 
-    g_device_interfaces[device].push_back( std::move( iface ) );
+    {
+        std::lock_guard<std::mutex> lock( g_iface_cs );
+        g_device_interfaces[device].push_back( std::move( iface ) );
+    }
 
     if (symbolic_link)
     {
@@ -971,17 +976,22 @@ static bool cm_notification_matches( const cm_notification &notify, const GUID &
     return IsEqualGUID( notify.filter.u.DeviceInterface.ClassGuid, class_guid );
 }
 
-static void cm_send_interface_change( const GUID &class_guid, const std::wstring &link, bool arrival )
-{
-    std::vector<std::pair<HCMNOTIFICATION, std::shared_ptr<cm_notification>>> targets;
-    {
-        std::lock_guard<std::mutex> lock( g_cm_notify_cs );
-        for (auto &entry : g_cm_notifications)
-            if (cm_notification_matches( *entry.second, class_guid ))
-                targets.emplace_back( entry.first, entry.second );
-    }
+typedef std::vector<std::pair<HCMNOTIFICATION, std::shared_ptr<cm_notification>>> cm_targets;
 
-    /* callbacks run without the lock so they may unregister themselves */
+/* g_cm_notify_cs must be held */
+static cm_targets cm_collect_targets( const GUID &class_guid )
+{
+    cm_targets targets;
+    for (auto &entry : g_cm_notifications)
+        if (cm_notification_matches( *entry.second, class_guid ))
+            targets.emplace_back( entry.first, entry.second );
+    return targets;
+}
+
+/* callbacks run without any lock so they may unregister themselves */
+static void cm_send_interface_change( const cm_targets &targets, const GUID &class_guid,
+                                      const std::wstring &link, bool arrival )
+{
     for (auto &target : targets)
         cm_notify_interface( target.first, *target.second, class_guid, link, arrival );
 }
@@ -1006,26 +1016,25 @@ CONFIGRET WINAPI CM_Register_Notification( CM_NOTIFY_FILTER *filter, void *conte
     entry->context = context;
     entry->callback = callback;
 
-    /* the shared_ptr's own address is not stable: use the object as the handle */
     HCMNOTIFICATION handle = (HCMNOTIFICATION)entry.get();
+    std::vector<std::pair<GUID, std::wstring>> existing;
     {
         std::lock_guard<std::mutex> lock( g_cm_notify_cs );
         g_cm_notifications[handle] = entry;
+
+        if (filter->FilterType == CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE)
+        {
+            std::lock_guard<std::mutex> ilock( g_iface_cs );
+            for (auto &dev : g_device_interfaces)
+                for (auto &iface : dev.second)
+                    if (iface->enabled && cm_notification_matches( *entry, iface->class_guid ))
+                        existing.emplace_back( iface->class_guid, iface->link_name );
+        }
     }
     *notify = handle;
 
-    /* report the interfaces that are already enabled */
-    if (filter->FilterType == CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE)
-    {
-        std::vector<std::pair<GUID, std::wstring>> existing;
-        for (auto &dev : g_device_interfaces)
-            for (auto &iface : dev.second)
-                if (iface->enabled && cm_notification_matches( *entry, iface->class_guid ))
-                    existing.emplace_back( iface->class_guid, iface->link_name );
-
-        for (auto &item : existing)
-            cm_notify_interface( handle, *entry, item.first, item.second, true );
-    }
+    for (auto &item : existing)
+        cm_notify_interface( handle, *entry, item.first, item.second, true );
 
     return CR_SUCCESS;
 }
@@ -1067,18 +1076,27 @@ NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable 
 
     std::wstring link( buffer, length / sizeof(WCHAR) );
 
-    for (auto &entry : g_device_interfaces)
+    cm_targets targets;
     {
-        for (auto &iface : entry.second)
-        {
-            if (iface->link_name != link) continue;
-            found = true;
+        /* g_cm_notify_cs first: see CM_Register_Notification() */
+        std::lock_guard<std::mutex> cm_lock( g_cm_notify_cs );
+        std::lock_guard<std::mutex> lock( g_iface_cs );
 
-            if (iface->enabled == enable)
-                return enable ? STATUS_OBJECT_NAME_EXISTS : STATUS_OBJECT_NAME_NOT_FOUND;
-            iface->enabled = enable;
-            class_guid = iface->class_guid;
+        for (auto &entry : g_device_interfaces)
+        {
+            for (auto &iface : entry.second)
+            {
+                if (iface->link_name != link) continue;
+                found = true;
+
+                if (iface->enabled == enable)
+                    return enable ? STATUS_OBJECT_NAME_EXISTS : STATUS_OBJECT_NAME_NOT_FOUND;
+                iface->enabled = enable;
+                class_guid = iface->class_guid;
+            }
         }
+
+        if (found) targets = cm_collect_targets( class_guid );
     }
 
     if (!found)
@@ -1111,7 +1129,7 @@ NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable 
                                  (DEV_BROADCAST_HDR *)hdr );
     }
 
-    cm_send_interface_change( class_guid, link, enable );
+    cm_send_interface_change( targets, class_guid, link, enable );
 
     return STATUS_SUCCESS;
 }
@@ -1155,6 +1173,7 @@ static ULONG device_interface_list_size( const GUID *class_guid, const WCHAR *in
 {
     ULONG size = 1;
 
+    std::lock_guard<std::mutex> lock( g_iface_cs );
     for (auto &entry : g_device_interfaces)
         for (auto &iface : entry.second)
             if (interface_matches_filter( *iface, class_guid, instance_id, flags ))
@@ -1164,6 +1183,7 @@ static ULONG device_interface_list_size( const GUID *class_guid, const WCHAR *in
 
 static std::wstring find_device_interface_link( const WCHAR *name )
 {
+    std::lock_guard<std::mutex> lock( g_iface_cs );
     for (auto &entry : g_device_interfaces)
         for (auto &iface : entry.second)
             if (iface->link_name == name) return iface->link_name;
@@ -1175,8 +1195,19 @@ static std::wstring find_device_interface_link( const WCHAR *name )
  * remove_device_subtree() once the devices have been torn down. */
 static void unregister_device_interfaces( const std::vector<ObCnt<DEVICE_OBJECT>> &devices )
 {
-    for (const ObCnt<DEVICE_OBJECT> &device : devices)
-        g_device_interfaces.erase( device.get() );
+    /* the erased entries drop their device references after the lock is
+     * released: the last one may run driver code */
+    std::vector<std::unique_ptr<device_interface>> dropped;
+    {
+        std::lock_guard<std::mutex> lock( g_iface_cs );
+        for (const ObCnt<DEVICE_OBJECT> &device : devices)
+        {
+            auto it = g_device_interfaces.find( device.get() );
+            if (it == g_device_interfaces.end()) continue;
+            for (auto &iface : it->second) dropped.push_back( std::move( iface ) );
+            g_device_interfaces.erase( it );
+        }
+    }
 }
 
 CONFIGRET WINAPI CM_Get_Device_Interface_List_SizeW( ULONG *size, GUID *class_guid,
@@ -1203,6 +1234,7 @@ CONFIGRET WINAPI CM_Get_Device_Interface_ListW( GUID *class_guid, DEVINSTID_W in
     if (!class_guid || !buffer) return CR_INVALID_POINTER;
     if (flags & ~CM_GET_DEVICE_INTERFACE_LIST_BITS) return CR_INVALID_FLAG;
 
+    std::lock_guard<std::mutex> lock( g_iface_cs );
     for (auto &entry : g_device_interfaces)
         for (auto &iface : entry.second)
         {
@@ -1291,15 +1323,18 @@ HDEVINFO WINAPI SetupDiGetClassDevsW(const GUID *clas, LPCWSTR enumstr, HWND par
     set->class_guid = *clas;
 
     /* enumerate the registered interfaces directly */
-    for (auto &entry : g_device_interfaces)
-        for (auto &iface : entry.second)
-        {
-            if (!IsEqualGUID( *clas, iface->class_guid )) continue;
-            if ((flags & DIGCF_PRESENT) && !iface->enabled) continue;
+    {
+        std::lock_guard<std::mutex> lock( g_iface_cs );
+        for (auto &entry : g_device_interfaces)
+            for (auto &iface : entry.second)
+            {
+                if (!IsEqualGUID( *clas, iface->class_guid )) continue;
+                if ((flags & DIGCF_PRESENT) && !iface->enabled) continue;
 
-            set->paths.emplace_back( L"\\\\?\\" );
-            set->paths.back() += iface->link_name;
-        }
+                set->paths.emplace_back( L"\\\\?\\" );
+                set->paths.back() += iface->link_name;
+            }
+    }
 
     TRACE( "set %p with %zu interface(s)\n", (void *)set, set->paths.size() );
     return (HDEVINFO)set;
@@ -1707,6 +1742,8 @@ struct device_file
     ObCnt<DEVICE_OBJECT> device; /* PDO the interface was registered on */
     FILE_OBJECT file_object;   /* zeroed; the class driver stores its queue in FsContext */
     LONG outstanding;          /* in-flight IRPs, decremented by the completion routine */
+    LONG users;                /* detour calls currently using the file, see device_file_ref;
+                                * protected by g_device_io_cs */
 };
 
 std::mutex g_device_io_cs;
@@ -1895,6 +1932,7 @@ ObCnt<DEVICE_OBJECT> find_interface_device( const WCHAR *path )
 {
     const WCHAR *name = strip_nt_prefix( path );
 
+    std::lock_guard<std::mutex> lock( g_iface_cs );
     for (auto &entry : g_device_interfaces)
         for (auto &iface : entry.second)
             if (iface->enabled && interface_paths_equal( name, strip_nt_prefix( iface->link_name.c_str() )))
@@ -1940,12 +1978,36 @@ error:
     return NULL;
 }
 
-device_file *get_device_file( HANDLE handle )
+class device_file_ref
+{
+public:
+    device_file_ref() : file_( NULL ) {}
+    explicit device_file_ref( device_file *file ) : file_( file ) {}
+    device_file_ref( const device_file_ref & ) = delete;
+    device_file_ref &operator=( const device_file_ref & ) = delete;
+    ~device_file_ref()
+    {
+        if (!file_) return;
+        std::lock_guard<std::mutex> lock( g_device_io_cs );
+        file_->users--;
+    }
+
+    device_file *operator->() const { return file_; }
+    operator device_file *() const { return file_; }
+    explicit operator bool() const { return file_ != NULL; }
+
+private:
+    device_file *file_;
+};
+
+device_file_ref get_device_file( HANDLE handle )
 {
     std::lock_guard<std::mutex> lock( g_device_io_cs );
 
     auto it = g_device_files.find( handle );
-    return it == g_device_files.end() ? NULL : it->second;
+    if (it == g_device_files.end()) return device_file_ref();
+    it->second->users++;
+    return device_file_ref( it->second );
 }
 
 }  /* anonymous namespace */
@@ -1986,7 +2048,7 @@ HANDLE WINAPI dows_CreateFileW( LPCWSTR filename, DWORD access, DWORD sharing,
 BOOL WINAPI dows_ReadFile( HANDLE file, LPVOID buffer, DWORD count, LPDWORD result,
                            LPOVERLAPPED overlapped )
 {
-    device_file *df = get_device_file( file );
+    device_file_ref df = get_device_file( file );
     IO_STATUS_BLOCK io = { STATUS_PENDING, 0 };
     PIO_STATUS_BLOCK iosb;
     NTSTATUS status;
@@ -2046,7 +2108,7 @@ BOOL WINAPI dows_ReadFile( HANDLE file, LPVOID buffer, DWORD count, LPDWORD resu
 BOOL WINAPI dows_WriteFile( HANDLE file, LPCVOID buffer, DWORD count, LPDWORD result,
                             LPOVERLAPPED overlapped )
 {
-    device_file *df = get_device_file( file );
+    device_file_ref df = get_device_file( file );
     IO_STATUS_BLOCK io = { STATUS_PENDING, 0 };
     PIO_STATUS_BLOCK iosb;
     NTSTATUS status;
@@ -2097,7 +2159,7 @@ BOOL WINAPI dows_DeviceIoControl( HANDLE file, DWORD code, LPVOID in_buffer, DWO
                                   LPVOID out_buffer, DWORD out_size, LPDWORD returned,
                                   LPOVERLAPPED overlapped )
 {
-    device_file *df = get_device_file( file );
+    device_file_ref df = get_device_file( file );
     IO_STATUS_BLOCK io = { STATUS_PENDING, 0 };
     NTSTATUS status;
     IRP *irp;
@@ -2150,7 +2212,7 @@ BOOL WINAPI dows_GetOverlappedResult( HANDLE file, LPOVERLAPPED overlapped,
 BOOL WINAPI dows_CancelIoEx( HANDLE file, LPOVERLAPPED overlapped )
 {
     std::vector<device_io_record *> records;
-    device_file *df = get_device_file( file );
+    device_file_ref df = get_device_file( file );
 
     if (!df) return CancelIoEx( file, overlapped );
 
@@ -2210,7 +2272,7 @@ BOOL WINAPI dows_CloseHandle( HANDLE handle )
 
         {
             std::lock_guard<std::mutex> lock( g_device_io_cs );
-            idle = !file->outstanding;
+            idle = !file->outstanding && !file->users;
         }
         if (idle) break;
         Sleep( 1 );
@@ -2218,11 +2280,12 @@ BOOL WINAPI dows_CloseHandle( HANDLE handle )
 
     {
         std::lock_guard<std::mutex> lock( g_device_io_cs );
-        if (file->outstanding)
+        if (file->outstanding || file->users)
         {
             /* a completion routine may still dereference the file later on;
              * leak it rather than risk a use-after-free */
-            ERR( "leaking device file %p with %d outstanding requests\n", file, file->outstanding );
+            ERR( "leaking device file %p with %d outstanding requests, %d users\n", file,
+                 (int)file->outstanding, (int)file->users );
             return TRUE;
         }
     }
