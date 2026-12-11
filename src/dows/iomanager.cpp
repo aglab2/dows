@@ -25,10 +25,12 @@
 #include <winternl.h>
 #include <cfgmgr32.h>
 #include <devpkey.h>
+#include <setupapi.h>
 #include <wchar.h>
 
 #include <algorithm>
 #include <list>
+#include <string>
 #include <map>
 #include <mutex>
 #include <vector>
@@ -504,6 +506,10 @@ static void collect_device_subtree( DEVICE_OBJECT *device, std::vector<ObCnt<DEV
     devices.emplace_back( device );
 }
 
+/* defined in the device interfaces section: drops the interface entries
+ * of the given devices */
+static void unregister_device_interfaces( const std::vector<ObCnt<DEVICE_OBJECT>> &devices );
+
 /* Tears down the device subtree rooted at a device that is going away,
  * mirroring remove_device() in Wine's PnP manager: IRP_MN_SURPRISE_REMOVAL is
  * sent to the whole subtree (children first) first, then IRP_MN_REMOVE_DEVICE
@@ -522,6 +528,10 @@ static void remove_device_subtree( DEVICE_OBJECT *device )
 
     for (const ObCnt<DEVICE_OBJECT> &dev : devices)
         dows_send_pnp_irp( dev, IRP_MN_REMOVE_DEVICE );
+
+    /* drop the interface entries of the subtree: they hold references on
+     * their devices and would otherwise keep them alive forever */
+    unregister_device_interfaces( devices );
 }
 
 /* Returns the name of the service that handles the given hardware ID, as
@@ -782,9 +792,9 @@ void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_
  * Wine's ntoskrnl keeps a red-black tree of device interfaces, creates
  * registry entries and symlinks and broadcasts device change notifications.
  * dows only records the registered interfaces, which is enough for class
- * drivers to bring their device stacks up.
- * FIXME: expose registered interfaces to the user-mode SetupDi/CM APIs and
- * send the arrival/removal broadcasts.
+ * drivers to bring their device stacks up. The interfaces are exposed to
+ * the user-mode SetupDi/CM APIs below.
+ * FIXME: send the arrival/removal broadcasts.
  */
 
 struct device_interface
@@ -1057,6 +1067,34 @@ static struct device_interface *find_device_interface( const WCHAR *name )
     return NULL;
 }
 
+/* Frees the interface entries of the given devices. The list holds a
+ * reference on each registered device, so stale entries would leak the
+ * device objects and keep exposing dead interfaces to enumeration. Called
+ * by remove_device_subtree() once the devices have been torn down. */
+static void unregister_device_interfaces( const std::vector<ObCnt<DEVICE_OBJECT>> &devices )
+{
+    LIST_ENTRY *entry, *next;
+    size_t i;
+
+    init_device_interfaces();
+
+    for (entry = device_interfaces.Flink; entry != &device_interfaces; entry = next)
+    {
+        struct device_interface *iface = device_interface_from_entry( entry );
+        next = entry->Flink;
+
+        for (i = 0; i < devices.size(); i++)
+            if (devices[i].get() == iface->device.get()) break;
+        if (i == devices.size()) continue;
+
+        RemoveEntryList( entry );
+        /* release the reference the interface list held on the device */
+        iface->device = ObCnt<DEVICE_OBJECT>( nullptr );
+        HeapFree( GetProcessHeap(), 0, iface->link_name.Buffer );
+        free( iface );
+    }
+}
+
 CONFIGRET WINAPI CM_Get_Device_Interface_List_SizeW( ULONG *size, GUID *class_guid,
                                                      DEVINSTID_W instance_id, ULONG flags )
 {
@@ -1139,6 +1177,126 @@ CONFIGRET WINAPI CM_Get_Device_Interface_PropertyW( const WCHAR *iface, const DE
     *type = DEVPROP_TYPE_STRING;
     *size = len + 1;
     return CR_SUCCESS;
+}
+
+/***********************************************************************
+ *              device interface enumeration (setupapi)
+ *
+ * User-mode consumers (xinput's controller enumeration, class drivers,
+ * ...) enumerate the interfaces registered with IoRegisterDeviceInterface()
+ * through the SetupDi* APIs. The set snapshots the link names of the
+ * matching interfaces, so it owns its data and does not depend on the
+ * lifetime of the global interface list.
+ */
+
+namespace {
+
+struct device_info_set
+{
+    GUID class_guid;
+    std::vector<std::wstring> paths;  /* "\\\\?\<interface link name>" */
+};
+
+}  // anonymous namespace
+
+HDEVINFO WINAPI SetupDiGetClassDevsW(const GUID *clas, LPCWSTR enumstr, HWND parent, DWORD flags)
+{
+    struct device_interface *iface;
+    LIST_ENTRY *entry;
+
+    TRACE( "%p, %s, %p, %#lx\n", clas, debugstr_w( enumstr ), parent, flags );
+
+    if (!(flags & DIGCF_DEVICEINTERFACE) || !clas) abort();
+    if (enumstr) FIXME( "enumerator %s ignored\n", debugstr_w( enumstr ) );
+
+    init_device_interfaces();
+
+    auto set = new device_info_set();
+    set->class_guid = *clas;
+
+    /* enumerate the registered interfaces directly */
+    for (entry = device_interfaces.Flink; entry != &device_interfaces; entry = entry->Flink)
+    {
+        iface = device_interface_from_entry( entry );
+        if (!IsEqualGUID( *clas, iface->class_guid )) continue;
+        if ((flags & DIGCF_PRESENT) && !iface->enabled) continue;
+
+        set->paths.emplace_back( L"\\\\?" );
+        set->paths.back().append( iface->link_name.Buffer, iface->link_name.Length / sizeof(WCHAR) );
+    }
+
+    TRACE( "set %p with %zu interface(s)\n", (void *)set, set->paths.size() );
+    return (HDEVINFO)set;
+}
+
+BOOL WINAPI SetupDiEnumDeviceInterfaces(HDEVINFO set_handle, PSP_DEVINFO_DATA devinfo,
+                                        const GUID *class_guid, DWORD index,
+                                        PSP_DEVICE_INTERFACE_DATA data)
+{
+    const device_info_set *set = (const device_info_set *)set_handle;
+
+    TRACE( "%p, %p, %s, %lu, %p\n", set_handle, devinfo, debugstr_guid( class_guid ), index, data );
+
+    if (class_guid && !IsEqualGUID( *class_guid, set->class_guid ))
+        abort();
+    if (index >= set->paths.size())
+        abort();
+
+    data->InterfaceClassGuid = set->class_guid;
+    data->Flags = 0;
+    data->Reserved = index;
+    return TRUE;
+}
+
+BOOL WINAPI SetupDiGetDeviceInterfaceDetailW(HDEVINFO set_handle, PSP_DEVICE_INTERFACE_DATA data,
+                                             PSP_DEVICE_INTERFACE_DETAIL_DATA_W detail,
+                                             DWORD size, PDWORD required_size,
+                                             PSP_DEVINFO_DATA devinfo)
+{
+    const device_info_set *set = (const device_info_set *)set_handle;
+    const struct device_interface *iface;
+    std::wstring path;
+    DWORD needed;
+
+    TRACE( "%p, %p, %p, %lu, %p, %p\n", set_handle, data, detail, size, required_size, devinfo );
+
+    if (data->Reserved >= set->paths.size())
+    { SetLastError( ERROR_NO_MORE_ITEMS ); return FALSE; }
+
+    path = set->paths[data->Reserved];
+
+    needed = FIELD_OFFSET( SP_DEVICE_INTERFACE_DETAIL_DATA_W, DevicePath ) + (path.size() + 1) * sizeof(WCHAR);
+
+    if (size < needed)
+    {
+        if (required_size) *required_size = needed;
+        SetLastError( ERROR_INSUFFICIENT_BUFFER );
+        return FALSE;
+    }
+
+    detail->cbSize = FIELD_OFFSET( SP_DEVICE_INTERFACE_DETAIL_DATA_W, DevicePath ) + sizeof(WCHAR);
+    wmemcpy( detail->DevicePath, path.c_str(), path.size() + 1 );
+
+    if (devinfo)
+    {
+        /* no per-device information set is tracked, only the class is known */
+        if (devinfo->cbSize >= offsetof( SP_DEVINFO_DATA, ClassGuid ) + sizeof(GUID))
+            devinfo->ClassGuid = set->class_guid;
+
+        devinfo->DevInst = 0;
+        devinfo->Reserved = 0;
+    }
+
+    return TRUE;
+}
+
+BOOL WINAPI SetupDiDestroyDeviceInfoList(HDEVINFO set_handle)
+{
+    TRACE( "%p\n", set_handle );
+
+    if (set_handle && set_handle != INVALID_HANDLE_VALUE)
+        delete (device_info_set *)set_handle;
+    return TRUE;
 }
 
 /***********************************************************************

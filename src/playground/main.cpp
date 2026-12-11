@@ -3,6 +3,8 @@
 
 #include "dows.h"
 #include "dinput.h"
+#include "xinput.h"
+#include <thread>
 
 extern "C"
 {
@@ -224,8 +226,103 @@ static void poll_device( IDirectInput8W *dinput, const DIDEVICEINSTANCEW &target
     IDirectInputDevice8_Release( device );
 }
 
+/* Poll the xinput gamepad slots and log connections/disconnections and state
+ * changes. The xinput library runs its own enumeration/update thread (started
+ * lazily on the first XInput*() call), so all we do here is poll the slots
+ * and report what changed. */
+static void poll_xinput()
+{
+    XINPUT_STATE prev[XUSER_MAX_COUNT] = {};
+    bool connected[XUSER_MAX_COUNT] = {};
+
+    static const struct { WORD mask; const char *name; } button_names[] = {
+        { XINPUT_GAMEPAD_DPAD_UP,    "DPadUp"    },
+        { XINPUT_GAMEPAD_DPAD_DOWN,  "DPadDown"  },
+        { XINPUT_GAMEPAD_DPAD_LEFT,  "DPadLeft"  },
+        { XINPUT_GAMEPAD_DPAD_RIGHT, "DPadRight" },
+        { XINPUT_GAMEPAD_START,      "Start"     },
+        { XINPUT_GAMEPAD_BACK,       "Back"      },
+        { XINPUT_GAMEPAD_LEFT_THUMB, "LThumb"    },
+        { XINPUT_GAMEPAD_RIGHT_THUMB,"RThumb"    },
+        { XINPUT_GAMEPAD_LEFT_SHOULDER,   "LB"   },
+        { XINPUT_GAMEPAD_RIGHT_SHOULDER,  "RB"   },
+        { XINPUT_GAMEPAD_A,          "A"         },
+        { XINPUT_GAMEPAD_B,          "B"         },
+        { XINPUT_GAMEPAD_X,          "X"         },
+        { XINPUT_GAMEPAD_Y,          "Y"         },
+    };
+
+    for (;;)
+    {
+        for (DWORD i = 0; i < XUSER_MAX_COUNT; i++)
+        {
+            if (connected[i])
+            {
+                XINPUT_STATE state;
+
+                if (XInputGetStateEx( i, &state ) != ERROR_SUCCESS)
+                {
+                    printf("xinput %lu: disconnected\n", (unsigned long) i);
+                    connected[i] = false;
+                    continue;
+                }
+                if (!memcmp( &state, &prev[i], sizeof(state) )) continue;
+
+                {
+                    WORD released = (WORD)(prev[i].Gamepad.wButtons & ~state.Gamepad.wButtons);
+                    WORD pressed = (WORD)(state.Gamepad.wButtons & ~prev[i].Gamepad.wButtons);
+
+                    for (const auto &button : button_names)
+                    {
+                        if (pressed & button.mask) printf("xinput %lu: %s pressed\n", (unsigned long) i, button.name);
+                        if (released & button.mask) printf("xinput %lu: %s released\n", (unsigned long) i, button.name);
+                    }
+                }
+
+                if (state.Gamepad.bLeftTrigger != prev[i].Gamepad.bLeftTrigger ||
+                    state.Gamepad.bRightTrigger != prev[i].Gamepad.bRightTrigger ||
+                    state.Gamepad.sThumbLX != prev[i].Gamepad.sThumbLX ||
+                    state.Gamepad.sThumbLY != prev[i].Gamepad.sThumbLY ||
+                    state.Gamepad.sThumbRX != prev[i].Gamepad.sThumbRX ||
+                    state.Gamepad.sThumbRY != prev[i].Gamepad.sThumbRY)
+                {
+                    printf("xinput %lu: LT=%u RT=%u LX=%d LY=%d RX=%d RY=%d\n",
+                           (unsigned long) i,
+                           state.Gamepad.bLeftTrigger, state.Gamepad.bRightTrigger,
+                           state.Gamepad.sThumbLX, state.Gamepad.sThumbLY,
+                           state.Gamepad.sThumbRX, state.Gamepad.sThumbRY);
+                }
+
+                prev[i] = state;
+                continue;
+            }
+
+            {
+                XINPUT_CAPABILITIES caps;
+
+                if (XInputGetCapabilities( i, 0, &caps ) != ERROR_SUCCESS) continue;
+
+                printf("xinput %lu: connected, buttons=%04x triggers=%u/%u vib=%u/%u\n",
+                       (unsigned long) i,
+                       caps.Gamepad.wButtons, caps.Gamepad.bLeftTrigger, caps.Gamepad.bRightTrigger,
+                       caps.Vibration.wLeftMotorSpeed, caps.Vibration.wRightMotorSpeed);
+
+                connected[i] = true;
+                memset( &prev[i], 0, sizeof(prev[i]) );
+                /* prime the previous state so only real changes are logged */
+                XInputGetStateEx( i, &prev[i] );
+            }
+        }
+
+        Sleep( 100 );
+    }
+}
+
 int main(int argc, const char* argv[]) {
     dows_init((HMODULE) &__ImageBase);
+
+    /* poll xinput gamepads in the background for the whole session */
+    std::thread( poll_xinput ).detach();
 
 #if 0
     {
