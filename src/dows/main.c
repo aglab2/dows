@@ -16,6 +16,7 @@
 #include <stdint.h>
 #include <pthread.h>
 
+#define CSIDL_FONTS		0x0014
 #define CSIDL_APPDATA		0x001a
 
 #include "../server/thread.h"
@@ -1410,15 +1411,24 @@ HRESULT WINAPI SetWindowTheme(HWND window, LPCWSTR sub_app, LPCWSTR sub_id)
 }
 
 extern const char *config_dir;
+extern const char *fonts_dir;
 HRESULT WINAPI SHGetFolderPathA(HWND owner, int folder, HANDLE token,
                                 DWORD flags, LPSTR path)
 {
-    if (folder != CSIDL_APPDATA)
+    const char* raw;
+    switch (folder)
     {
-        abort();
+        case CSIDL_FONTS:
+            raw = fonts_dir;
+            break;
+        case CSIDL_APPDATA:
+            raw = config_dir;
+            break;
+        default:
+            abort();
     }
 
-    strncpy(path, config_dir, MAX_PATH);
+    strncpy(path, raw, MAX_PATH);
     return 0;
 }
 

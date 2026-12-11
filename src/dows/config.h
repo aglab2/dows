@@ -1,6 +1,7 @@
 #pragma once
 
 #include <windows.h>
+#include <stdio.h>
 #include <mntent.h>
 #include <pthread.h>
 #include <sys/vfs.h>
@@ -46,7 +47,9 @@ static inline NTSTATUS _open_hkcu_key( const char *path, HANDLE *key )
     ascii_to_unicode( bufferW, buffer, len + 1 );
     init_unicode_string( &name, bufferW );
     InitializeObjectAttributes( &attr, &name, OBJ_CASE_INSENSITIVE, 0, NULL );
-    return NtCreateKey( key, KEY_ALL_ACCESS, &attr, 0, NULL, 0, NULL );
+    status = NtCreateKey( key, KEY_ALL_ACCESS, &attr, 0, NULL, 0, NULL );
+    fprintf( stderr, "DOWS_DBG _open_hkcu_key client path='%s' status=%#lx\n", buffer, (unsigned long)status );
+    return status;
 }
 
 static inline LPCSTR debugstr_us( const UNICODE_STRING *us )

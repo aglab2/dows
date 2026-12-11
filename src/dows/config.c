@@ -77,6 +77,7 @@ static inline char *get_bindir( const char *argv0 )
 }
 
 const char *config_dir;
+const char *fonts_dir;
 
 /* build a path from the specified dir and name */
 static char *build_path( const char *dir, const char *name )
@@ -161,8 +162,7 @@ const WCHAR *WINAPI ntdll_get_data_dir(void)
 
 void install_fonts(void)
 {
-    char fonts_dir[MAX_PATH];
-    snprintf(fonts_dir, sizeof(fonts_dir), "%s/drive_c/windows/fonts", config_dir);
+    asprintf(&fonts_dir, "%s/drive_c/windows/fonts", config_dir);
     
     struct stat st;
     if (stat(fonts_dir, &st) == 0 && S_ISDIR(st.st_mode))
