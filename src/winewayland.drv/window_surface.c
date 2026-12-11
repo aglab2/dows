@@ -499,7 +499,7 @@ static struct window_surface *wayland_window_surface_create(HWND hwnd, const REC
     if ((window_surface = window_surface_create(&wayland_window_surface_funcs, hwnd, rect, info, 0)))
     {
         struct wayland_window_surface *wws = wayland_window_surface_cast(window_surface);
-
+#if 0
         if (!layered)
         {
             BITMAP bitmap;
@@ -511,6 +511,7 @@ static struct window_surface *wayland_window_surface_create(HWND hwnd, const REC
             }
             else ERR("failed to access Wayland surface bitmap bits\n");
         }
+#endif
 
         wws->wayland_buffer_queue =
             wayland_buffer_queue_create(width, height,

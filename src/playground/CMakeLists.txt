@@ -42,7 +42,7 @@ target_link_libraries(run PRIVATE combase)
 target_link_libraries(run PRIVATE coml2)
 target_link_libraries(run PRIVATE comctl32)
 #target_link_libraries(run PRIVATE dinput)
-#target_link_libraries(run PRIVATE xinput)
+target_link_libraries(run PRIVATE xinput)
 #target_link_libraries(run PRIVATE opengl32)
 #target_link_libraries(run PRIVATE winebus)
 
