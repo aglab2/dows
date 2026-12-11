@@ -94,7 +94,11 @@ def main():
         print(f"Doing attempt ${attempt}...")
         old = window_ids()
         proc = subprocess.Popen([BINARY], cwd=CWD, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        time.sleep(5)
+        time.sleep(2)
+        try:
+            capture(0, OUT, 15)
+        except:
+            pass
         # obs_windows.json is repopulated lazily: scan until the new window shows up.
         deadline = time.time() + 30
         while True:

@@ -4,3 +4,4 @@ wine-*
 dows-release
 sdl-release
 diffs
+__pycache__

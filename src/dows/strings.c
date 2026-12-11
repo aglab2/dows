@@ -599,10 +599,18 @@ DWORD WINAPI ExpandEnvironmentStringsA(LPCSTR s, LPSTR d, DWORD n)
 
 BOOLEAN WINAPI RtlDosPathNameToNtPathName_U(PCWSTR d, PUNICODE_STRING n, PWSTR *p, CURDIR *c)
 {
-    if (p) abort(); if (c) abort();
+    if (c) abort();
 
     size_t len = wcslen(d);
     n->Buffer = wcsdup(d);
+    if (p)
+    {
+        PWSTR sep = NULL;
+        for (PWSTR q = n->Buffer; *q; q++)
+            if (*q == L'/' || *q == L'\\') sep = q;
+        PWSTR part = sep ? sep + 1 : n->Buffer;
+        *p = *part ? part : NULL;
+    }
     n->Length = len;
     n->MaximumLength = len + 1;
 
