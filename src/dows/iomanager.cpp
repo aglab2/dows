@@ -927,6 +927,118 @@ NTSTATUS WINAPI IoRegisterDeviceInterface( DEVICE_OBJECT *device, const GUID *cl
     return STATUS_SUCCESS;
 }
 
+/***********************************************************************
+ *              CM_Register_Notification / CM_Unregister_Notification
+ *
+ * Only device interface filters produce events: they are fired from
+ * IoSetDeviceInterfaceState() and, like on Windows, a new registration
+ * is also told about the interfaces that are already enabled.
+ */
+
+struct cm_notification
+{
+    CM_NOTIFY_FILTER filter;
+    void *context;
+    PCM_NOTIFY_CALLBACK callback;
+};
+
+static std::mutex g_cm_notify_cs;
+static std::map<HCMNOTIFICATION, std::shared_ptr<cm_notification>> g_cm_notifications;
+
+static void cm_notify_interface( HCMNOTIFICATION handle, const cm_notification &notify,
+                                 const GUID &class_guid, const std::wstring &link, bool arrival )
+{
+    std::wstring path = L"\\\\?\\" + link;
+    DWORD size = FIELD_OFFSET( CM_NOTIFY_EVENT_DATA, u.DeviceInterface.SymbolicLink[path.size() + 1] );
+    std::vector<BYTE> buffer( size );
+    auto data = (CM_NOTIFY_EVENT_DATA *)buffer.data();
+
+    data->FilterType = CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE;
+    data->Reserved = 0;
+    data->u.DeviceInterface.ClassGuid = class_guid;
+    wcscpy( data->u.DeviceInterface.SymbolicLink, path.c_str() );
+
+    notify.callback( handle, notify.context,
+                     arrival ? CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL
+                             : CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL,
+                     data, size );
+}
+
+static bool cm_notification_matches( const cm_notification &notify, const GUID &class_guid )
+{
+    if (notify.filter.FilterType != CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE) return false;
+    if (notify.filter.Flags & CM_NOTIFY_FILTER_FLAG_ALL_INTERFACE_CLASSES) return true;
+    return IsEqualGUID( notify.filter.u.DeviceInterface.ClassGuid, class_guid );
+}
+
+static void cm_send_interface_change( const GUID &class_guid, const std::wstring &link, bool arrival )
+{
+    std::vector<std::pair<HCMNOTIFICATION, std::shared_ptr<cm_notification>>> targets;
+    {
+        std::lock_guard<std::mutex> lock( g_cm_notify_cs );
+        for (auto &entry : g_cm_notifications)
+            if (cm_notification_matches( *entry.second, class_guid ))
+                targets.emplace_back( entry.first, entry.second );
+    }
+
+    /* callbacks run without the lock so they may unregister themselves */
+    for (auto &target : targets)
+        cm_notify_interface( target.first, *target.second, class_guid, link, arrival );
+}
+
+CONFIGRET WINAPI CM_Register_Notification( CM_NOTIFY_FILTER *filter, void *context,
+                                           PCM_NOTIFY_CALLBACK callback, HCMNOTIFICATION *notify )
+{
+    TRACE( "%p, %p, %p, %p\n", filter, context, callback, notify );
+
+    if (!filter || !callback || !notify) return CR_FAILURE;
+    if (filter->cbSize < sizeof(*filter)) return CR_INVALID_DATA;
+    if (filter->Flags & ~CM_NOTIFY_FILTER_FLAG_ALL_INTERFACE_CLASSES) return CR_INVALID_FLAG;
+    if (filter->FilterType >= CM_NOTIFY_FILTER_TYPE_MAX) return CR_INVALID_DATA;
+    if (filter->FilterType != CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE)
+    {
+        if (filter->Flags) return CR_INVALID_FLAG;
+        FIXME( "filter type %d only registers, no events are delivered\n", filter->FilterType );
+    }
+
+    auto entry = std::make_shared<cm_notification>();
+    entry->filter = *filter;
+    entry->context = context;
+    entry->callback = callback;
+
+    /* the shared_ptr's own address is not stable: use the object as the handle */
+    HCMNOTIFICATION handle = (HCMNOTIFICATION)entry.get();
+    {
+        std::lock_guard<std::mutex> lock( g_cm_notify_cs );
+        g_cm_notifications[handle] = entry;
+    }
+    *notify = handle;
+
+    /* report the interfaces that are already enabled */
+    if (filter->FilterType == CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE)
+    {
+        std::vector<std::pair<GUID, std::wstring>> existing;
+        for (auto &dev : g_device_interfaces)
+            for (auto &iface : dev.second)
+                if (iface->enabled && cm_notification_matches( *entry, iface->class_guid ))
+                    existing.emplace_back( iface->class_guid, iface->link_name );
+
+        for (auto &item : existing)
+            cm_notify_interface( handle, *entry, item.first, item.second, true );
+    }
+
+    return CR_SUCCESS;
+}
+
+CONFIGRET WINAPI CM_Unregister_Notification( HCMNOTIFICATION notify )
+{
+    TRACE( "%p\n", notify );
+
+    std::lock_guard<std::mutex> lock( g_cm_notify_cs );
+    if (!g_cm_notifications.erase( notify )) return CR_INVALID_POINTER;
+    return CR_SUCCESS;
+}
+
 NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable )
 {
     WCHAR *buffer;
@@ -998,6 +1110,8 @@ NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable 
         dows_send_device_change( enable ? DBT_DEVICEARRIVAL : DBT_DEVICEREMOVECOMPLETE,
                                  (DEV_BROADCAST_HDR *)hdr );
     }
+
+    cm_send_interface_change( class_guid, link, enable );
 
     return STATUS_SUCCESS;
 }
