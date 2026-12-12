@@ -102,6 +102,8 @@ for sdl in "$BUILD_RELEASE/lib/libSDL3.so" "$BUILD_RELEASE/lib/libSDL3.so.0"; do
     fi
 done
 
+cp "$PROJECT_DIR/gamecontrollerdb.txt" "$BUNDLE_DIR/lib/"
+
 # Copy .res files (search build/release, buildx, and build/asan)
 res_count=0
 shopt -s nullglob

@@ -63,9 +63,7 @@ struct bus_options
     BOOL disable_udevd;
     BOOL split_controllers;
     BOOL map_controllers;
-    UINT mappings_count;
     struct list devices;
-    char **mappings;
 };
 
 enum bus_event_type

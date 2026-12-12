@@ -64,6 +64,14 @@ if(SDL_LIBRARY)
     )
 endif()
 
+add_custom_command(TARGET winebus POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/gamecontrollerdb.txt"
+        "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/gamecontrollerdb.txt"
+    COMMENT "Bundling gamecontrollerdb.txt next to libwinebus.so"
+    VERBATIM
+)
+
 target_link_options(winebus PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/winebus.sym")
 
 target_include_directories(winebus PRIVATE

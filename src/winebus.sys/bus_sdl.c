@@ -24,6 +24,10 @@
 
 #include "config.h"
 
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE  /* for dladdr() */
+#endif
+
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -115,6 +119,7 @@ MAKE_FUNCPTR(SDL_ResumeHaptic);
 MAKE_FUNCPTR(SDL_UpdateHapticEffect);
 MAKE_FUNCPTR(SDL_IsJoystickHaptic);
 MAKE_FUNCPTR(SDL_AddGamepadMapping);
+MAKE_FUNCPTR(SDL_AddGamepadMappingsFromFile);
 MAKE_FUNCPTR(SDL_RegisterEvents);
 MAKE_FUNCPTR(SDL_PushEvent);
 MAKE_FUNCPTR(SDL_GetTicks);
@@ -1147,10 +1152,32 @@ static void process_device_event(SDL_Event *event)
     pthread_mutex_unlock(&sdl_cs);
 }
 
+static void load_gamecontrollerdb(void)
+{
+    char path[PATH_MAX];
+    Dl_info info;
+    const char *slash;
+    int count;
+
+    if (!dladdr((void *)sdl_bus_init, &info) || !info.dli_fname)
+    {
+        WARN("could not locate libwinebus.so, gamecontrollerdb.txt not loaded\n");
+        return;
+    }
+
+    slash = strrchr(info.dli_fname, '/');
+    snprintf(path, sizeof(path), "%.*s/gamecontrollerdb.txt",
+             slash ? (int)(slash - info.dli_fname) : 1, slash ? info.dli_fname : ".");
+
+    if ((count = pSDL_AddGamepadMappingsFromFile(path)) < 0)
+        WARN("could not load gamepad database %s: %s\n", debugstr_a(path), pSDL_GetError());
+    else
+        TRACE("loaded %d gamepad mappings from %s\n", count, debugstr_a(path));
+}
+
 NTSTATUS sdl_bus_init(void *args)
 {
     const char *mapping;
-    int i;
 
     TRACE("args %p\n", args);
 
@@ -1209,6 +1236,7 @@ NTSTATUS sdl_bus_init(void *args)
     LOAD_FUNCPTR(SDL_UpdateHapticEffect);
     LOAD_FUNCPTR(SDL_IsJoystickHaptic);
     LOAD_FUNCPTR(SDL_AddGamepadMapping);
+    LOAD_FUNCPTR(SDL_AddGamepadMappingsFromFile);
     LOAD_FUNCPTR(SDL_RegisterEvents);
     LOAD_FUNCPTR(SDL_PushEvent);
     LOAD_FUNCPTR(SDL_GetTicks);
@@ -1237,22 +1265,7 @@ NTSTATUS sdl_bus_init(void *args)
     pSDL_SetJoystickEventsEnabled(true);
     pSDL_SetGamepadEventsEnabled(true);
 
-    /* Process mappings */
-    if (pSDL_AddGamepadMapping)
-    {
-        if ((mapping = getenv("SDL_GAMECONTROLLERCONFIG")))
-        {
-            TRACE("Setting environment mapping %s\n", debugstr_a(mapping));
-            if (pSDL_AddGamepadMapping(mapping) < 0)
-                WARN("Failed to add environment mapping %s\n", pSDL_GetError());
-        }
-        else for (i = 0; i < options->mappings_count; ++i)
-        {
-            TRACE("Setting registry mapping %s\n", debugstr_a(options->mappings[i]));
-            if (pSDL_AddGamepadMapping(options->mappings[i]) < 0)
-                WARN("Failed to add registry mapping %s\n", pSDL_GetError());
-        }
-    }
+    load_gamecontrollerdb();
 
     return STATUS_SUCCESS;
 

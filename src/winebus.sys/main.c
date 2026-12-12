@@ -1033,82 +1033,6 @@ static NTSTATUS bus_main_thread_start(struct bus_main_params *bus)
     return status;
 }
 
-static void sdl_bus_free_mappings(struct bus_options *options)
-{
-    DWORD count = options->mappings_count;
-    char **mappings = options->mappings;
-
-    while (count) RtlFreeHeap(GetProcessHeap(), 0, mappings[--count]);
-    RtlFreeHeap(GetProcessHeap(), 0, mappings);
-}
-
-static void sdl_bus_load_mappings(struct bus_options *options)
-{
-    ULONG idx = 0, len, count = 0, capacity, info_size, info_max_size;
-    UNICODE_STRING path = RTL_CONSTANT_STRING(L"map");
-    KEY_VALUE_FULL_INFORMATION *info;
-    OBJECT_ATTRIBUTES attr = {0};
-    char **mappings = NULL;
-    NTSTATUS status;
-    HANDLE key;
-
-    options->mappings_count = 0;
-    options->mappings = NULL;
-
-    InitializeObjectAttributes(&attr, &path, OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, driver_key, NULL);
-    status = NtOpenKey(&key, KEY_ALL_ACCESS, &attr);
-    if (status) return;
-
-    capacity = 1024;
-    mappings = RtlAllocateHeap(GetProcessHeap(), 0, capacity * sizeof(*mappings));
-    info_max_size = offsetof(KEY_VALUE_FULL_INFORMATION, Name) + 512;
-    info = RtlAllocateHeap(GetProcessHeap(), 0, info_max_size);
-
-    while (!status && info && mappings)
-    {
-        status = NtEnumerateValueKey(key, idx, KeyValueFullInformation, info, info_max_size, &info_size);
-        while (status == STATUS_BUFFER_OVERFLOW)
-        {
-            info_max_size = info_size;
-            if (!(info = RtlReAllocateHeap(GetProcessHeap(), 0, info, info_max_size))) break;
-            status = NtEnumerateValueKey(key, idx, KeyValueFullInformation, info, info_max_size, &info_size);
-        }
-
-        if (status == STATUS_NO_MORE_ENTRIES)
-        {
-            options->mappings_count = count;
-            options->mappings = mappings;
-            goto done;
-        }
-
-        idx++;
-        if (status) break;
-        if (info->Type != REG_SZ) continue;
-
-        RtlUnicodeToMultiByteSize(&len, (WCHAR *)((char *)info + info->DataOffset), info_size - info->DataOffset);
-        if (!len) continue;
-
-        if (!(mappings[count++] = RtlAllocateHeap(GetProcessHeap(), 0, len + 1))) break;
-        if (count > capacity)
-        {
-            capacity = capacity * 3 / 2;
-            if (!(mappings = RtlReAllocateHeap(GetProcessHeap(), 0, mappings, capacity * sizeof(*mappings))))
-                break;
-        }
-
-        RtlUnicodeToMultiByteN(mappings[count], len, NULL, (WCHAR *)((char *)info + info->DataOffset),
-                               info_size - info->DataOffset);
-        if (mappings[len - 1]) mappings[len] = 0;
-    }
-
-    if (mappings) while (count) RtlFreeHeap(GetProcessHeap(), 0, mappings[--count]);
-    RtlFreeHeap(GetProcessHeap(), 0, mappings);
-
-done:
-    RtlFreeHeap(GetProcessHeap(), 0, info);
-    NtClose(key);
-}
-
 static struct device_options *add_device_options(UINT vid, UINT pid)
 {
     struct device_options *device, *next;
@@ -1211,7 +1135,6 @@ static void bus_options_init(void)
         if (options.split_controllers) TRACE("SDL controller splitting enabled\n");
         options.map_controllers = check_bus_option(L"Map Controllers", 1);
         if (!options.map_controllers) TRACE("SDL controller to XInput HID gamepad mapping disabled\n");
-        sdl_bus_load_mappings(&options);
     }
 
     load_device_options();
@@ -1220,8 +1143,6 @@ static void bus_options_init(void)
 static void bus_options_cleanup(void)
 {
     struct device_options *device, *next;
-
-    if (!options.disable_sdl) sdl_bus_free_mappings(&options);
 
     LIST_FOR_EACH_ENTRY_SAFE(device, next, &options.devices, struct device_options, entry)
     {
