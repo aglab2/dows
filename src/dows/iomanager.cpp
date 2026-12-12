@@ -29,15 +29,21 @@
 #include <wchar.h>
 
 #include <algorithm>
+#include <condition_variable>
+#include <deque>
 #include <list>
 #include <string>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <thread>
 #include <vector>
 
 #include "dows.h"
 #include "wine/debug.h"
+
+extern "C" void dows_thread_init();
 
 WINE_DEFAULT_DEBUG_CHANNEL(pnp);
 
@@ -95,8 +101,6 @@ extern "C"
 {
 #include "ddk/wdm.h"
 }
-
-extern "C" {
 
 /***********************************************************************
  *              IRP allocation
@@ -818,6 +822,90 @@ struct device_interface
 static std::mutex g_iface_cs;
 static std::map<DEVICE_OBJECT *, std::vector<std::unique_ptr<device_interface>>> g_device_interfaces;
 
+struct CMNotification;
+
+namespace {
+
+const WCHAR *strip_nt_prefix( const WCHAR *path )
+{
+    if (!wcsncmp( path, L"\\??\\", 4 )) return path + 4;
+    if (!wcsncmp( path, L"\\\\?\\", 4 )) return path + 4;
+    return path;
+}
+
+bool interface_paths_equal( const WCHAR *a, const WCHAR *b )
+{
+    for (;; a++, b++)
+    {
+        WCHAR ca = towupper( *a ), cb = towupper( *b );
+
+        if (ca != cb) return false;
+        if (!ca) return true;
+    }
+}
+
+struct InterfaceEvent
+{
+    GUID class_guid;
+    std::wstring link;
+    bool arrival;
+    std::shared_ptr<CMNotification> target;
+
+    void deliver();
+};
+
+class EventDispatcher
+{
+public:
+    void post( InterfaceEvent event )
+    {
+        std::lock_guard<std::mutex> lock( mutex_ );
+        queue_.push_back( std::move( event ) );
+        if (!started_)
+        {
+            started_ = true;
+            std::thread( [this] { run(); } ).detach();
+        }
+        cv_.notify_one();
+    }
+
+    static bool on_dispatcher_thread() { return in_dispatcher_; }
+
+private:
+    void run()
+    {
+        dows_thread_init();
+        in_dispatcher_ = true;
+        for (;;)
+        {
+            std::optional<InterfaceEvent> event;
+            {
+                std::unique_lock<std::mutex> lock( mutex_ );
+                cv_.wait( lock, [this] { return !queue_.empty(); } );
+                event = std::move( queue_.front() );
+                queue_.pop_front();
+            }
+            event->deliver();
+        }
+    }
+
+    std::mutex mutex_;
+    std::condition_variable cv_;
+    std::deque<InterfaceEvent> queue_;
+    bool started_ = false;
+    static thread_local bool in_dispatcher_;
+};
+
+thread_local bool EventDispatcher::in_dispatcher_ = false;
+
+EventDispatcher &get_event_dispatcher()
+{
+    static EventDispatcher *dispatcher = new EventDispatcher;
+    return *dispatcher;
+}
+
+}  /* anonymous namespace */
+
 /* Sends a synchronous BusQueryDeviceID/BusQueryInstanceID request down the
  * stack of a device and returns the ExAllocatePool()ed id. */
 static NTSTATUS query_device_id( DEVICE_OBJECT *device, BUS_QUERY_ID_TYPE type, WCHAR **ret )
@@ -940,61 +1028,95 @@ NTSTATUS WINAPI IoRegisterDeviceInterface( DEVICE_OBJECT *device, const GUID *cl
  * is also told about the interfaces that are already enabled.
  */
 
-struct cm_notification
+struct CMNotification
 {
     CM_NOTIFY_FILTER filter;
     void *context;
     PCM_NOTIFY_CALLBACK callback;
+    /* protected by dispatch_cs */
+    std::mutex dispatch_cs;
+    std::condition_variable dispatch_cv;
+    bool cancelled = false;
+    bool running = false;
+
+    bool matches( const GUID &class_guid ) const
+    {
+        if (filter.FilterType != CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE) return false;
+        if (filter.Flags & CM_NOTIFY_FILTER_FLAG_ALL_INTERFACE_CLASSES) return true;
+        return IsEqualGUID( filter.u.DeviceInterface.ClassGuid, class_guid );
+    }
+
+    void notify_interface( const GUID &class_guid, const std::wstring &link, bool arrival )
+    {
+        {
+            std::lock_guard<std::mutex> lock( dispatch_cs );
+            if (cancelled) return;
+            running = true;
+        }
+
+        std::wstring path = L"\\\\?\\" + link;
+        DWORD size = FIELD_OFFSET( CM_NOTIFY_EVENT_DATA, u.DeviceInterface.SymbolicLink[path.size() + 1] );
+        std::vector<BYTE> buffer( size );
+        auto data = (CM_NOTIFY_EVENT_DATA *)buffer.data();
+
+        data->FilterType = CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE;
+        data->Reserved = 0;
+        data->u.DeviceInterface.ClassGuid = class_guid;
+        wcscpy( data->u.DeviceInterface.SymbolicLink, path.c_str() );
+
+        callback( (HCMNOTIFICATION)this, context,
+                  arrival ? CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL
+                          : CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL,
+                  data, size );
+
+        {
+            std::lock_guard<std::mutex> lock( dispatch_cs );
+            running = false;
+        }
+        dispatch_cv.notify_all();
+    }
 };
 
 static std::mutex g_cm_notify_cs;
-static std::map<HCMNOTIFICATION, std::shared_ptr<cm_notification>> g_cm_notifications;
+static std::map<HCMNOTIFICATION, std::shared_ptr<CMNotification>> g_cm_notifications;
 
-static void cm_notify_interface( HCMNOTIFICATION handle, const cm_notification &notify,
-                                 const GUID &class_guid, const std::wstring &link, bool arrival )
+void InterfaceEvent::deliver()
 {
-    std::wstring path = L"\\\\?\\" + link;
-    DWORD size = FIELD_OFFSET( CM_NOTIFY_EVENT_DATA, u.DeviceInterface.SymbolicLink[path.size() + 1] );
-    std::vector<BYTE> buffer( size );
-    auto data = (CM_NOTIFY_EVENT_DATA *)buffer.data();
+    if (target)
+    {
+        target->notify_interface( class_guid, link, arrival );
+        return;
+    }
+    else
+    {
+        std::wstring path = L"\\\\?\\" + link;
+        size_t len = FIELD_OFFSET( DEV_BROADCAST_DEVICEINTERFACE_W, dbcc_name[path.size() + 1] );
 
-    data->FilterType = CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE;
-    data->Reserved = 0;
-    data->u.DeviceInterface.ClassGuid = class_guid;
-    wcscpy( data->u.DeviceInterface.SymbolicLink, path.c_str() );
+        std::vector<BYTE> broadcast( len );
+        auto hdr = (DEV_BROADCAST_DEVICEINTERFACE_W *)broadcast.data();
 
-    notify.callback( handle, notify.context,
-                     arrival ? CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL
-                             : CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL,
-                     data, size );
+        hdr->dbcc_size = len;
+        hdr->dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
+        hdr->dbcc_reserved = 0;
+        hdr->dbcc_classguid = class_guid;
+        wcscpy( hdr->dbcc_name, path.c_str() );
+
+        dows_send_device_change( arrival ? DBT_DEVICEARRIVAL : DBT_DEVICEREMOVECOMPLETE, (DEV_BROADCAST_HDR *)hdr );
+    }
 }
 
-static bool cm_notification_matches( const cm_notification &notify, const GUID &class_guid )
-{
-    if (notify.filter.FilterType != CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE) return false;
-    if (notify.filter.Flags & CM_NOTIFY_FILTER_FLAG_ALL_INTERFACE_CLASSES) return true;
-    return IsEqualGUID( notify.filter.u.DeviceInterface.ClassGuid, class_guid );
-}
-
-typedef std::vector<std::pair<HCMNOTIFICATION, std::shared_ptr<cm_notification>>> cm_targets;
+typedef std::vector<std::pair<HCMNOTIFICATION, std::shared_ptr<CMNotification>>> cm_targets;
 
 /* g_cm_notify_cs must be held */
 static cm_targets cm_collect_targets( const GUID &class_guid )
 {
     cm_targets targets;
     for (auto &entry : g_cm_notifications)
-        if (cm_notification_matches( *entry.second, class_guid ))
+        if (entry.second->matches( class_guid ))
             targets.emplace_back( entry.first, entry.second );
     return targets;
 }
 
-/* callbacks run without any lock so they may unregister themselves */
-static void cm_send_interface_change( const cm_targets &targets, const GUID &class_guid,
-                                      const std::wstring &link, bool arrival )
-{
-    for (auto &target : targets)
-        cm_notify_interface( target.first, *target.second, class_guid, link, arrival );
-}
 
 CONFIGRET WINAPI CM_Register_Notification( CM_NOTIFY_FILTER *filter, void *context,
                                            PCM_NOTIFY_CALLBACK callback, HCMNOTIFICATION *notify )
@@ -1011,13 +1133,13 @@ CONFIGRET WINAPI CM_Register_Notification( CM_NOTIFY_FILTER *filter, void *conte
         FIXME( "filter type %d only registers, no events are delivered\n", filter->FilterType );
     }
 
-    auto entry = std::make_shared<cm_notification>();
+    auto entry = std::make_shared<CMNotification>();
     entry->filter = *filter;
     entry->context = context;
     entry->callback = callback;
 
     HCMNOTIFICATION handle = (HCMNOTIFICATION)entry.get();
-    std::vector<std::pair<GUID, std::wstring>> existing;
+    *notify = handle;
     {
         std::lock_guard<std::mutex> lock( g_cm_notify_cs );
         g_cm_notifications[handle] = entry;
@@ -1027,14 +1149,10 @@ CONFIGRET WINAPI CM_Register_Notification( CM_NOTIFY_FILTER *filter, void *conte
             std::lock_guard<std::mutex> ilock( g_iface_cs );
             for (auto &dev : g_device_interfaces)
                 for (auto &iface : dev.second)
-                    if (iface->enabled && cm_notification_matches( *entry, iface->class_guid ))
-                        existing.emplace_back( iface->class_guid, iface->link_name );
+                    if (iface->enabled && entry->matches( iface->class_guid ))
+                        get_event_dispatcher().post( { iface->class_guid, iface->link_name, true, entry } );
         }
     }
-    *notify = handle;
-
-    for (auto &item : existing)
-        cm_notify_interface( handle, *entry, item.first, item.second, true );
 
     return CR_SUCCESS;
 }
@@ -1043,8 +1161,19 @@ CONFIGRET WINAPI CM_Unregister_Notification( HCMNOTIFICATION notify )
 {
     TRACE( "%p\n", notify );
 
-    std::lock_guard<std::mutex> lock( g_cm_notify_cs );
-    if (!g_cm_notifications.erase( notify )) return CR_INVALID_POINTER;
+    std::shared_ptr<CMNotification> entry;
+    {
+        std::lock_guard<std::mutex> lock( g_cm_notify_cs );
+        auto it = g_cm_notifications.find( notify );
+        if (it == g_cm_notifications.end()) return CR_INVALID_POINTER;
+        entry = std::move( it->second );
+        g_cm_notifications.erase( it );
+    }
+
+    std::unique_lock<std::mutex> lock( entry->dispatch_cs );
+    entry->cancelled = true;
+    if (!EventDispatcher::on_dispatcher_thread())
+        entry->dispatch_cv.wait( lock, [&entry] { return !entry->running; } );
     return CR_SUCCESS;
 }
 
@@ -1076,7 +1205,6 @@ NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable 
 
     std::wstring link( buffer, length / sizeof(WCHAR) );
 
-    cm_targets targets;
     {
         /* g_cm_notify_cs first: see CM_Register_Notification() */
         std::lock_guard<std::mutex> cm_lock( g_cm_notify_cs );
@@ -1096,40 +1224,16 @@ NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable 
             }
         }
 
-        if (found) targets = cm_collect_targets( class_guid );
+        if (!found)
+        {
+            ERR( "interface %s not found\n", debugstr_w( name->Buffer ) );
+            return STATUS_OBJECT_NAME_NOT_FOUND;
+        }
+
+        get_event_dispatcher().post( { class_guid, link, (bool)enable, nullptr } );
+        for (auto &target : cm_collect_targets( class_guid ))
+            get_event_dispatcher().post( { class_guid, link, (bool)enable, target.second } );
     }
-
-    if (!found)
-    {
-        ERR( "interface %s not found\n", debugstr_w( name->Buffer ) );
-        return STATUS_OBJECT_NAME_NOT_FOUND;
-    }
-
-    /* dows does not create device symlinks: interface paths are resolved
-     * directly by the dows_CreateFileW() detour below. Broadcast the
-     * arrival/removal of the interface like Wine does, with the canonical
-     * "\\\\?\<link>" path in dbcc_name. */
-    {
-        std::wstring path = L"\\\\?\\";
-        size_t namelen = path.size() + link.size();
-        size_t len = FIELD_OFFSET( DEV_BROADCAST_DEVICEINTERFACE_W, dbcc_name[namelen + 1] );
-
-        std::vector<BYTE> broadcast( len );
-        auto hdr = (DEV_BROADCAST_DEVICEINTERFACE_W *)broadcast.data();
-
-        path += link;
-
-        hdr->dbcc_size = len;
-        hdr->dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
-        hdr->dbcc_reserved = 0;
-        hdr->dbcc_classguid = class_guid;
-        wcscpy( hdr->dbcc_name, path.c_str() );
-
-        dows_send_device_change( enable ? DBT_DEVICEARRIVAL : DBT_DEVICEREMOVECOMPLETE,
-                                 (DEV_BROADCAST_HDR *)hdr );
-    }
-
-    cm_send_interface_change( targets, class_guid, link, enable );
 
     return STATUS_SUCCESS;
 }
@@ -1183,10 +1287,12 @@ static ULONG device_interface_list_size( const GUID *class_guid, const WCHAR *in
 
 static std::wstring find_device_interface_link( const WCHAR *name )
 {
+    name = strip_nt_prefix( name );
+
     std::lock_guard<std::mutex> lock( g_iface_cs );
     for (auto &entry : g_device_interfaces)
         for (auto &iface : entry.second)
-            if (iface->link_name == name) return iface->link_name;
+            if (interface_paths_equal( iface->link_name.c_str(), name )) return iface->link_name;
     return {};
 }
 
@@ -1279,16 +1385,18 @@ CONFIGRET WINAPI CM_Get_Device_Interface_PropertyW( const WCHAR *iface, const DE
     start = link.c_str();
     len = wcschr( start, L'#' ) ? wcschr( start, L'#' ) - start : link.size();
 
-    if (*size < len + 1)
+    /* the size is in bytes */
+    ULONG needed = (len + 1) * sizeof(WCHAR);
+    *type = DEVPROP_TYPE_STRING;
+    if (!buffer || *size < needed)
     {
-        *size = len + 1;
+        *size = needed;
         return CR_BUFFER_SMALL;
     }
 
     wmemcpy( (WCHAR *)buffer, start, len );
     ((WCHAR *)buffer)[len] = 0;
-    *type = DEVPROP_TYPE_STRING;
-    *size = len + 1;
+    *size = needed;
     return CR_SUCCESS;
 }
 
@@ -1518,8 +1626,6 @@ static NTSTATUS dows_send_pnp_irp( DEVICE_OBJECT *device, UCHAR minor )
     return status;
 }
 
-}  /* extern "C" */
-
 namespace {
 
 /* Device extension of a root-enumerated PDO */
@@ -1636,8 +1742,6 @@ DRIVER_OBJECT *get_pnp_manager_driver( void )
 
 }  // anonymous namespace
 
-extern "C" {
-
 /* Creates the PDO of a root-enumerated device, calls the driver's AddDevice
  * with it and starts the device stack with IRP_MN_START_DEVICE. The PDO is
  * returned in *pdo so that it can be torn down with dows_shutdown_root_device(). */
@@ -1691,7 +1795,6 @@ NTSTATUS dows_shutdown_root_device( DEVICE_OBJECT *root_pdo )
     return STATUS_SUCCESS;
 }
 
-}  /* extern "C" */
 /***********************************************************************
  *              File handle detours for device I/O
  *
@@ -1901,26 +2004,6 @@ void device_io_release_cancelled( std::vector<device_io_record *> &records )
         device_io_cancel_irp( record->device, record->irp );
         std::lock_guard<std::mutex> lock( g_device_io_cs );
         if (!--record->ref) delete record;
-    }
-}
-
-/* Strips the "\??\" / "\\?\" prefix that NT object paths may carry. */
-const WCHAR *strip_nt_prefix( const WCHAR *path )
-{
-    if (!wcsncmp( path, L"\\??\\", 4 )) return path + 4;
-    if (!wcsncmp( path, L"\\\\?\\", 4 )) return path + 4;
-    return path;
-}
-
-/* Case-insensitive comparison of two device interface paths. */
-bool interface_paths_equal( const WCHAR *a, const WCHAR *b )
-{
-    for (;; a++, b++)
-    {
-        WCHAR ca = towupper( *a ), cb = towupper( *b );
-
-        if (ca != cb) return false;
-        if (!ca) return true;
     }
 }
 

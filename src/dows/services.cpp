@@ -22,10 +22,11 @@ extern "C"
 #include "ddk/wdm.h"
 }
 
-#include <stdio.h>
+NTSTATUS dows_boot_root_device( PDRIVER_OBJECT driver, const wchar_t *hardware_id,
+                                DEVICE_OBJECT **pdo );
+NTSTATUS dows_shutdown_root_device( DEVICE_OBJECT *pdo );
 
-extern "C"
-{
+#include <stdio.h>
 
 struct device_notify
 {
@@ -145,12 +146,6 @@ PVOID WINAPI ExAllocatePool(POOL_TYPE pt, SIZE_T sz)
     return malloc(sz);
 }
 
-/* dows has no object manager: device objects are reference counted through
- * their ReferenceCount field. Devices are created with a single reference
- * held by their owner (the PnP manager or the driver that created them),
- * devices attached on top of them hold an additional reference which is
- * released by IoDetachDevice(), and consumers of DEVICE_RELATIONS release
- * the references taken by the bus driver with ObDereferenceObject(). */
 void    FASTCALL ObfReferenceObject(void *object)
 {
     ((DEVICE_OBJECT *)object)->ReferenceCount++;
@@ -169,8 +164,6 @@ void    WINAPI ObDereferenceObject(void *object)
         free( device );
     }
 }
-
-}  /* extern "C" */
 
 /***********************************************************************
  *              driver loading (dows.@)
@@ -295,13 +288,6 @@ NTSTATUS register_device_values( const struct dows_driver_info &info )
     return status;
 }
 
-extern "C"
-{
-NTSTATUS dows_boot_root_device( PDRIVER_OBJECT driver, const wchar_t *hardware_id,
-                                DEVICE_OBJECT **pdo );
-NTSTATUS dows_shutdown_root_device( DEVICE_OBJECT *pdo );
-}
-
 /* An image loaded with DriverEntry invoked and a DRIVER_OBJECT instantiated */
 class LoadedDriver
 {
@@ -381,9 +367,6 @@ using LoadedDriverPtr = std::unique_ptr<LoadedDriver>;
 static std::map<std::wstring, LoadedDriverPtr> g_drivers;
 
 }  // anonymous namespace
-
-extern "C"
-{
 
 NTSTATUS dows_load_driver( const char *path, const struct dows_driver_info *info )
 {
@@ -499,6 +482,4 @@ PDRIVER_OBJECT dows_get_driver_object( const wchar_t *service_name )
     const std::wstring name = service_name;
     auto it = g_drivers.find( name );
     return it == g_drivers.end() ? nullptr : it->second->driver();
-}
-
 }
