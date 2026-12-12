@@ -148,18 +148,16 @@ PVOID WINAPI ExAllocatePool(POOL_TYPE pt, SIZE_T sz)
 
 void    FASTCALL ObfReferenceObject(void *object)
 {
-    ((DEVICE_OBJECT *)object)->ReferenceCount++;
+    InterlockedIncrement( &((DEVICE_OBJECT *)object)->ReferenceCount );
 }
 
 void    WINAPI ObDereferenceObject(void *object)
 {
     DEVICE_OBJECT *device = (DEVICE_OBJECT *)object;
-
     if (!device) return;
 
-    TRACE( "%p (refcount %d)\n", device, device->ReferenceCount - 1 );
-
-    if (!--device->ReferenceCount)
+    LONG count = InterlockedDecrement( &device->ReferenceCount );
+    if (!count)
     {
         free( device );
     }

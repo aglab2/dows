@@ -811,16 +811,31 @@ void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_
  * sent by IoSetDeviceInterfaceState() below.
  */
 
-struct device_interface
+struct DeviceInterface
 {
     ObCnt<DEVICE_OBJECT> device;  /* keeps the device alive while registered */
     GUID class_guid;
     std::wstring link_name;
     bool enabled = false;
+
+    bool matches_filter( const GUID *filter_class_guid, const WCHAR *instance_id, ULONG flags ) const
+    {
+        if (!(flags & CM_GET_DEVICE_INTERFACE_LIST_ALL_DEVICES) && !enabled) return FALSE;
+        if (!IsEqualGUID( *filter_class_guid, class_guid )) return FALSE;
+
+        if (instance_id && *instance_id)
+        {
+            size_t len = wcslen( instance_id );
+            if (link_name.size() < len || link_name.compare( 0, len, instance_id, len ))
+                return FALSE;
+        }
+
+        return TRUE;
+    }
 };
 
 static std::mutex g_iface_cs;
-static std::map<DEVICE_OBJECT *, std::vector<std::unique_ptr<device_interface>>> g_device_interfaces;
+static std::map<DEVICE_OBJECT *, std::vector<std::unique_ptr<DeviceInterface>>> g_device_interfaces;
 
 struct CMNotification;
 
@@ -988,7 +1003,7 @@ NTSTATUS WINAPI IoRegisterDeviceInterface( DEVICE_OBJECT *device, const GUID *cl
 
     TRACE( "interface %s\n", debugstr_w( device_instance_id ) );
 
-    auto iface = std::make_unique<device_interface>();
+    auto iface = std::make_unique<DeviceInterface>();
 
     /* the entry keeps the device alive for as long as the interface is
      * registered: assigning an ObCnt to the member takes a reference */
@@ -1246,41 +1261,17 @@ NTSTATUS WINAPI IoSetDeviceInterfaceState( UNICODE_STRING *name, BOOLEAN enable 
  * for example, lists the GUID_DEVINTERFACE_HID interfaces this way.
  */
 
-/* Whether a registered interface passes a CM_Get_Device_Interface_List*()
- * filter. */
-static BOOL interface_matches_filter( const device_interface &iface, const GUID *class_guid,
-                                      const WCHAR *instance_id, ULONG flags )
-{
-    /* CM_GET_DEVICE_INTERFACE_LIST_PRESENT only reports interfaces that
-     * are currently enabled */
-    if (!(flags & CM_GET_DEVICE_INTERFACE_LIST_ALL_DEVICES) && !iface.enabled) return FALSE;
-    if (!IsEqualGUID( *class_guid, iface.class_guid )) return FALSE;
-
-    /* instance_id, when given, must be a prefix of the link name, i.e. of
-     * the "<device id>\<instance id>" portion of the interface path */
-    if (instance_id && *instance_id)
-    {
-        size_t len = wcslen( instance_id );
-        if (iface.link_name.size() < len ||
-            iface.link_name.compare( 0, len, instance_id, len ))
-            return FALSE;
-    }
-
-    return TRUE;
-}
-
 /* Size in characters of the multi-string buffer that CM_Get_Device_Interface_ListW()
  * produces for the interfaces matching the filter, including the trailing
  * double null terminator. */
-static ULONG device_interface_list_size( const GUID *class_guid, const WCHAR *instance_id,
-                                         ULONG flags )
+static ULONG device_interface_list_size( const GUID *class_guid, const WCHAR *instance_id, ULONG flags )
 {
     ULONG size = 1;
 
     std::lock_guard<std::mutex> lock( g_iface_cs );
     for (auto &entry : g_device_interfaces)
         for (auto &iface : entry.second)
-            if (interface_matches_filter( *iface, class_guid, instance_id, flags ))
+            if (iface->matches_filter( class_guid, instance_id, flags ))
                 size += iface->link_name.size() + 1;
     return size + 1;
 }
@@ -1301,9 +1292,7 @@ static std::wstring find_device_interface_link( const WCHAR *name )
  * remove_device_subtree() once the devices have been torn down. */
 static void unregister_device_interfaces( const std::vector<ObCnt<DEVICE_OBJECT>> &devices )
 {
-    /* the erased entries drop their device references after the lock is
-     * released: the last one may run driver code */
-    std::vector<std::unique_ptr<device_interface>> dropped;
+    std::vector<std::unique_ptr<DeviceInterface>> dropped;
     {
         std::lock_guard<std::mutex> lock( g_iface_cs );
         for (const ObCnt<DEVICE_OBJECT> &device : devices)
@@ -1346,7 +1335,7 @@ CONFIGRET WINAPI CM_Get_Device_Interface_ListW( GUID *class_guid, DEVINSTID_W in
         {
             ULONG len;
 
-            if (!interface_matches_filter( *iface, class_guid, instance_id, flags )) continue;
+            if (!iface->matches_filter( class_guid, instance_id, flags )) continue;
 
             len = iface->link_name.size();
             if (used + len + 2 > size) return CR_BUFFER_SMALL;
