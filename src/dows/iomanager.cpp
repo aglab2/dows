@@ -752,20 +752,16 @@ static NTSTATUS query_bus_relations( DEVICE_OBJECT *device, DEVICE_RELATIONS **r
     return status;
 }
 
-void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_TYPE type )
+/* Serializes all device tree changes (child install / removal). Held by the
+ * PnP worker while it processes a request, and by dows_shutdown_root_device(). */
+static std::mutex g_pnp_work_cs;
+
+static void process_bus_relations( DEVICE_OBJECT *device )
 {
     ObCnt top( IoGetAttachedDevice( device ) );
     DEVICE_RELATIONS *relations = NULL;
     NTSTATUS status;
     ULONG i;
-
-    TRACE( "device %p, relation %#x\n", device, type );
-
-    if (type != BusRelations)
-    {
-        FIXME( "unsupported relation %#x on device %p\n", type, device );
-        return;
-    }
 
     if ((status = query_bus_relations( top, &relations )))
     {
@@ -798,6 +794,72 @@ void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_
     }
 
     free_device_relations( relations );
+}
+
+namespace {
+
+class PnpWorker
+{
+public:
+    void post( DEVICE_OBJECT *device )
+    {
+        std::lock_guard<std::mutex> lock( mutex_ );
+        for (const auto &queued : queue_)
+            if (queued.get() == device) return;  /* the pending request will see the latest state */
+
+        queue_.emplace_back( device );
+        if (!started_)
+        {
+            started_ = true;
+            std::thread( [this] { run(); } ).detach();
+        }
+        cv_.notify_one();
+    }
+
+private:
+    void run()
+    {
+        dows_thread_init();
+        for (;;)
+        {
+            ObCnt<DEVICE_OBJECT> device;
+            {
+                std::unique_lock<std::mutex> lock( mutex_ );
+                cv_.wait( lock, [this] { return !queue_.empty(); } );
+                device = std::move( queue_.front() );
+                queue_.pop_front();
+            }
+
+            std::lock_guard<std::mutex> work( g_pnp_work_cs );
+            process_bus_relations( device.get() );
+        }
+    }
+
+    std::mutex mutex_;
+    std::condition_variable cv_;
+    std::deque<ObCnt<DEVICE_OBJECT>> queue_;
+    bool started_ = false;
+};
+
+PnpWorker &get_pnp_worker()
+{
+    static PnpWorker *worker = new PnpWorker;
+    return *worker;
+}
+
+}  /* anonymous namespace */
+
+void WINAPI IoInvalidateDeviceRelations( DEVICE_OBJECT *device, DEVICE_RELATION_TYPE type )
+{
+    TRACE( "device %p, relation %#x\n", device, type );
+
+    if (type != BusRelations)
+    {
+        FIXME( "unsupported relation %#x on device %p\n", type, device );
+        return;
+    }
+
+    get_pnp_worker().post( device );
 }
 
 /***********************************************************************
@@ -1779,6 +1841,7 @@ NTSTATUS dows_shutdown_root_device( DEVICE_OBJECT *root_pdo )
 {
     if (!root_pdo) return STATUS_INVALID_PARAMETER;
 
+    std::lock_guard<std::mutex> work( g_pnp_work_cs );
     remove_device_subtree( root_pdo );
     IoDeleteDevice( root_pdo );
     return STATUS_SUCCESS;
