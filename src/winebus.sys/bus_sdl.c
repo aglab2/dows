@@ -24,10 +24,15 @@
 
 #include "config.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <glob.h>
+#include <limits.h>
 #include <stdarg.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <stdio.h>
 #include <unistd.h>
 #include <sys/types.h>
@@ -120,6 +125,7 @@ static Uint16 (*pSDL_GetJoystickProductVersion)(SDL_Joystick * joystick);
 static Uint16 (*pSDL_GetJoystickVendor)(SDL_Joystick * joystick);
 static SDL_JoystickType (*pSDL_GetJoystickType)(SDL_Joystick * joystick);
 static const char *(*pSDL_GetJoystickSerial)(SDL_Joystick * joystick);
+static const char *(*pSDL_GetJoystickPath)(SDL_Joystick * joystick);
 
 /* internal bits for extended rumble support, SDL_Haptic types are 16-bits */
 #define WINE_SDL_JOYSTICK_RUMBLE  0x40000000 /* using SDL_RumbleJoystick API */
@@ -927,6 +933,67 @@ static BOOL set_report_from_controller_event(struct sdl_device *impl, SDL_Event 
     return FALSE;
 }
 
+// Trick to remove some broken devices from SDL list.
+
+/* Keyboards often expose a second USB interface which SDL (through udev) reports as a
+ * joystick, with vendor specific axes and buttons. Such an interface has no keys of its own,
+ * so we detect it by looking for a sibling interface of the same USB device that has keyboard
+ * keys, using the sysfs capability bitmaps. */
+#define SYSFS_KEY_A_BIT 30  /* KEY_A */
+
+static BOOL sysfs_key_caps_has_key_a(const char *caps_path)
+{
+    unsigned long long words[16];
+    char line[1024], *tok, *save = NULL;
+    size_t count = 0;
+    FILE *f;
+    BOOL ret = FALSE;
+
+    if (!(f = fopen(caps_path, "r"))) return FALSE;
+    if (fgets(line, sizeof(line), f))
+    {
+        for (tok = strtok_r(line, " \n", &save); tok && count < ARRAY_SIZE(words); tok = strtok_r(NULL, " \n", &save))
+            words[count++] = strtoull(tok, NULL, 16);
+        if (count) ret = (words[count - 1] >> SYSFS_KEY_A_BIT) & 1;
+    }
+    fclose(f);
+    return ret;
+}
+
+static BOOL is_usb_device_dirname(const char *name)
+{
+    return isdigit((unsigned char)name[0]) && strchr(name, '-') && !strchr(name, ':');
+}
+
+static BOOL sdl_device_has_keyboard_companion(const char *evdev_path)
+{
+    char sys_path[PATH_MAX], usb_dir[PATH_MAX], pattern[PATH_MAX + 64], *slash;
+    const char *name;
+    BOOL found = FALSE, ret = FALSE;
+    glob_t globbuf;
+    size_t i;
+
+    if (!evdev_path || !(name = strrchr(evdev_path, '/'))) return FALSE;
+    snprintf(sys_path, sizeof(sys_path), "/sys/class/input%s/device", name);
+    if (!realpath(sys_path, usb_dir)) return FALSE;
+
+    while (!found && (slash = strrchr(usb_dir, '/')) && slash != usb_dir)
+    {
+        *slash = 0;
+        found = is_usb_device_dirname(strrchr(usb_dir, '/') + 1);
+    }
+    if (!found) return FALSE;
+
+    snprintf(pattern, sizeof(pattern), "%s/*:*/*/input/input*/capabilities/key", usb_dir);
+    if (glob(pattern, 0, NULL, &globbuf) != 0) return FALSE;
+    for (i = 0; !ret && i < globbuf.gl_pathc; i++)
+        ret = sysfs_key_caps_has_key_a(globbuf.gl_pathv[i]);
+
+    globfree(&globbuf);
+
+    return ret;
+}
+
 static void sdl_add_device(unsigned int index)
 {
     struct device_desc desc =
@@ -948,6 +1015,13 @@ static void sdl_add_device(unsigned int index)
     if ((joystick = pSDL_OpenJoystick(index)) == NULL)
     {
         WARN("Unable to open sdl device %i: %s\n", index, pSDL_GetError());
+        return;
+    }
+
+    if (pSDL_GetJoystickPath && sdl_device_has_keyboard_companion(pSDL_GetJoystickPath(joystick)))
+    {
+        TRACE("ignoring sdl device %i, its USB device also exposes a keyboard\n", index);
+        pSDL_CloseJoystick(joystick);
         return;
     }
 
@@ -1146,6 +1220,7 @@ NTSTATUS sdl_bus_init(void *args)
     pSDL_GetJoystickVendor = dlsym(sdl_handle, "SDL_GetJoystickVendor");
     pSDL_GetJoystickType = dlsym(sdl_handle, "SDL_GetJoystickType");
     pSDL_GetJoystickSerial = dlsym(sdl_handle, "SDL_GetJoystickSerial");
+    pSDL_GetJoystickPath = dlsym(sdl_handle, "SDL_GetJoystickPath");
 
     if (!pSDL_Init(SDL_INIT_GAMEPAD | SDL_INIT_HAPTIC))
     {
