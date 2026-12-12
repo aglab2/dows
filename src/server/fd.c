@@ -108,6 +108,7 @@
 
 #if defined(HAVE_SYS_EPOLL_H) && defined(HAVE_EPOLL_CREATE)
 # include <sys/epoll.h>
+# include <sys/eventfd.h>
 # define USE_EPOLL
 #endif /* HAVE_SYS_EPOLL_H && HAVE_EPOLL_CREATE */
 
@@ -371,6 +372,25 @@ void set_current_time(void)
     if (user_shared_data) set_user_shared_data_time();
 }
 
+#ifdef USE_EPOLL
+// This is needed to solve a very awful race condition.
+// Because we are using mutex to synchronize on access to server, epoll
+// might not be able to see that someone is changing the timeout as we epoll outside of mutex.
+// Timers are unable to be triggered in a timely mannger unless someone is to wake up a epoll server.
+// We are adding a tiny clutch for this to have a little eventfd to wake up server thread on timeout changes.
+
+static int timeout_wakeup_fd = -1;
+#define TIMEOUT_WAKEUP_TAG ((uint64_t)-1)
+
+static void wake_timeout_loop(void)
+{
+    uint64_t one = 1;
+    return (void)write( timeout_wakeup_fd, &one, sizeof(one) );
+}
+#else
+static inline void wake_timeout_loop(void) { }
+#endif
+
 /* add a timeout user */
 struct timeout_user *add_timeout_user( timeout_t when, timeout_callback func, void *private )
 {
@@ -401,6 +421,7 @@ struct timeout_user *add_timeout_user( timeout_t when, timeout_callback func, vo
         }
     }
     list_add_before( ptr, &user->entry );
+    wake_timeout_loop();
     return user;
 }
 
@@ -473,7 +494,17 @@ static int epoll_fd = -1;
 
 void init_epoll(void)
 {
+    struct epoll_event ev;
+
     epoll_fd = epoll_create( 128 );
+    if (epoll_fd == -1) abort();
+
+    timeout_wakeup_fd = eventfd( 0, EFD_NONBLOCK | EFD_CLOEXEC );
+    if (timeout_wakeup_fd == -1) abort();
+
+    ev.events = EPOLLIN;
+    ev.data.u64 = TIMEOUT_WAKEUP_TAG;
+    if (epoll_ctl( epoll_fd, EPOLL_CTL_ADD, timeout_wakeup_fd, &ev ) == -1) abort();
 }
 
 /* set the events that epoll waits for on this fd; helper for set_fd_events */
@@ -573,6 +604,13 @@ static inline void main_loop_epoll(void)
         /* put the events into the pollfd array first, like poll does */
         for (i = 0; i < ret; i++)
         {
+            if (events[i].data.u64 == TIMEOUT_WAKEUP_TAG)
+            {
+                uint64_t count;
+                (void)read( timeout_wakeup_fd, &count, sizeof(count) );
+                continue;
+            }
+
             int user = (int) events[i].data.u64;
             uint32_t unique_id = events[i].data.u64 >> 32;
             if (unique_ids[user] == unique_id)
@@ -582,8 +620,13 @@ static inline void main_loop_epoll(void)
         /* read events from the pollfd array, as set_fd_events may modify them */
         for (i = 0; i < ret; i++)
         {
-            int user = (int) events[i].data.u64;
-            uint32_t unique_id = events[i].data.u64 >> 32;
+            int user;
+            uint32_t unique_id;
+            if (events[i].data.u64 == TIMEOUT_WAKEUP_TAG)
+                continue;
+
+            user = (int) events[i].data.u64;
+            unique_id = events[i].data.u64 >> 32;
             if (unique_ids[user] == unique_id && pollfd[user].revents)
                 fd_poll_event( poll_users[user], pollfd[user].revents );
         }
