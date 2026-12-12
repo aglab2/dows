@@ -3409,6 +3409,26 @@ static NTSTATUS nt_to_unix_file_name_no_root( OBJECT_ATTRIBUTES *attr, UNICODE_S
     name     = attr->ObjectName->Buffer;
     name_len = attr->ObjectName->Length / sizeof(WCHAR);
 
+    if (name_len && name[0] == '/')
+    {
+        // dows added logic - absolute UNIX path: look it up from the unix root, skipping the leading slash
+        unix_len = name_len * 5 + MAX_DIR_ENTRY_LEN + 5;
+        if (!(unix_name = malloc( unix_len ))) return STATUS_NO_MEMORY;
+        unix_name[0] = 0;
+
+        status = lookup_unix_name( AT_FDCWD, attr, nt_name, 1, &unix_name, unix_len, 0,
+                                   disposition, open_reparse, TRUE, reparse_count );
+        if (status == STATUS_SUCCESS || status == STATUS_NO_SUCH_FILE)
+        {
+            *unix_name_ret = unix_name;
+        }
+        else
+        {
+            free( unix_name );
+        }
+        return status;
+    }
+
     if (!name_len || name[0] != '\\') return STATUS_OBJECT_PATH_SYNTAX_BAD;
 
     if (!(nt_pos = get_dos_prefix_len( attr->ObjectName )))
