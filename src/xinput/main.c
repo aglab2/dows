@@ -567,7 +567,7 @@ static void read_controller_state(struct xinput_controller *controller)
     char *report_buf = controller->hid.input_report_buf;
     XINPUT_STATE state;
     NTSTATUS status;
-    USAGE buttons[11];
+    USAGE buttons[16];
     ULONG i, button_length, value;
     BOOL ret;
 
@@ -608,7 +608,10 @@ static void read_controller_state(struct xinput_controller *controller)
     button_length = ARRAY_SIZE(buttons);
     status = HidP_GetUsages(HidP_Input, HID_USAGE_PAGE_VENDOR_DEFINED_BEGIN, 0, buttons, &button_length, controller->hid.preparsed, report_buf, report_len);
     if (status != HIDP_STATUS_SUCCESS) WARN("HidP_GetUsages HID_USAGE_PAGE_VENDOR_DEFINED_BEGIN returned %#lx\n", status);
-    if (button_length) state.Gamepad.wButtons |= XINPUT_GAMEPAD_GUIDE;
+    // Vendor usage 3 is Guide, else have no XInput equivalent
+    // To be fair, we do not _really_ expect anyone to use it in LMapper/NRage but nice to have anyways.
+    for (i = 0; i < button_length; i++)
+        if (buttons[i] == 3) state.Gamepad.wButtons |= XINPUT_GAMEPAD_GUIDE;
 
     status = HidP_GetUsageValue(HidP_Input, HID_USAGE_PAGE_GENERIC, 0, HID_USAGE_GENERIC_HATSWITCH, &value, controller->hid.preparsed, report_buf, report_len);
     if (status != HIDP_STATUS_SUCCESS) WARN("HidP_GetUsageValue HID_USAGE_PAGE_GENERIC / HID_USAGE_GENERIC_HATSWITCH returned %#lx\n", status);

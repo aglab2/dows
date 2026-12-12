@@ -95,6 +95,8 @@ MAKE_FUNCPTR(SDL_IsGamepad);
 MAKE_FUNCPTR(SDL_CloseGamepad);
 MAKE_FUNCPTR(SDL_GetGamepadAxis);
 MAKE_FUNCPTR(SDL_GetGamepadButton);
+MAKE_FUNCPTR(SDL_GetGamepadType);
+MAKE_FUNCPTR(SDL_GamepadHasButton);
 MAKE_FUNCPTR(SDL_GetGamepadName);
 MAKE_FUNCPTR(SDL_OpenGamepad);
 MAKE_FUNCPTR(SDL_SetGamepadEventsEnabled);
@@ -148,6 +150,7 @@ struct sdl_device
     SDL_Joystick *sdl_joystick;
     SDL_Gamepad *sdl_controller;
     SDL_JoystickID id;
+    BOOL gamecube;
     BOOL started;
 
     DWORD effect_support;
@@ -906,8 +909,32 @@ static BOOL set_report_from_controller_event(struct sdl_device *impl, SDL_Event 
             case SDL_GAMEPAD_BUTTON_DPAD_DOWN: button = 12; break;
             case SDL_GAMEPAD_BUTTON_DPAD_LEFT: button = 13; break;
             case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: button = 11; break;
+            case SDL_GAMEPAD_BUTTON_MISC1: button = 14; break;
+            case SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1: button = 15; break;
             case SDL_GAMEPAD_BUTTON_GUIDE: button = 16; break;
+            case SDL_GAMEPAD_BUTTON_LEFT_PADDLE1: button = 17; break;
+            case SDL_GAMEPAD_BUTTON_RIGHT_PADDLE2: button = 18; break;
+            case SDL_GAMEPAD_BUTTON_LEFT_PADDLE2: button = 19; break;
+            case SDL_GAMEPAD_BUTTON_TOUCHPAD: button = 20; break;
+            case SDL_GAMEPAD_BUTTON_MISC2: button = 21; break;
+            case SDL_GAMEPAD_BUTTON_MISC3: button = 22; break;
+            case SDL_GAMEPAD_BUTTON_MISC4: button = 23; break;
+            case SDL_GAMEPAD_BUTTON_MISC5: button = 24; break;
+            case SDL_GAMEPAD_BUTTON_MISC6: button = 25; break;
             default: button = -1; break;
+            }
+
+            if (impl->gamecube)
+            {
+                // 'Fun' remapping to handle GC controllers. For 'XInput' we would like to actually
+                // see the triggers as button, yet it is impossible to do because MISC* buttons are dropped.
+                // Do some remapping on fly - move MISC* on triggers, move Right Shoulder (aka Z) to Back. 
+                switch (ie->button)
+                {
+                case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: button = 6; break;
+                case SDL_GAMEPAD_BUTTON_MISC3: button = 4; break;
+                case SDL_GAMEPAD_BUTTON_MISC4: button = 5; break;
+                }
             }
 
             if (button == -1) break;
@@ -1084,6 +1111,11 @@ static void sdl_add_device(unsigned int index)
         list_add_tail(&device_list, &impl->unix_device.entry);
         impl->sdl_joystick = joystick;
         impl->sdl_controller = controller;
+        // Do some guesswork for gamecube adapter...
+        impl->gamecube = controller && pSDL_GetGamepadType(controller) == SDL_GAMEPAD_TYPE_GAMECUBE &&
+                         pSDL_GamepadHasButton(controller, SDL_GAMEPAD_BUTTON_MISC3) &&
+                         pSDL_GamepadHasButton(controller, SDL_GAMEPAD_BUTTON_MISC4) &&
+                         !pSDL_GamepadHasButton(controller, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
         impl->id = id;
         impl->axis_offset = axis_offset;
 
@@ -1212,6 +1244,8 @@ NTSTATUS sdl_bus_init(void *args)
     LOAD_FUNCPTR(SDL_CloseGamepad);
     LOAD_FUNCPTR(SDL_GetGamepadAxis);
     LOAD_FUNCPTR(SDL_GetGamepadButton);
+    LOAD_FUNCPTR(SDL_GetGamepadType);
+    LOAD_FUNCPTR(SDL_GamepadHasButton);
     LOAD_FUNCPTR(SDL_GetGamepadName);
     LOAD_FUNCPTR(SDL_OpenGamepad);
     LOAD_FUNCPTR(SDL_SetGamepadEventsEnabled);
