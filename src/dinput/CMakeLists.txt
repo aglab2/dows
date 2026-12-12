@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(dinput LANGUAGES C)
+project(dinput LANGUAGES C CXX)
 
 set(COMMON_SOURCES
     ../_dll/_lin.c
@@ -9,7 +9,9 @@ set(COMMON_SOURCES
     device.c
     dinput.c
     dinput_main.c
-    joystick_hid.c
+    sdl_joystick.cpp
+    sdl_effect.cpp
+    effect_convert.cpp
     keyboard.c
     mouse.c
 )
@@ -39,6 +41,8 @@ add_library(dinput SHARED
 )
 set_target_properties(dinput PROPERTIES
     POSITION_INDEPENDENT_CODE ON
+    CXX_STANDARD 20
+    CXX_STANDARD_REQUIRED ON
 )
 target_link_options(dinput PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/dinput.sym")
 
@@ -47,7 +51,6 @@ target_include_directories(dinput PRIVATE
 )
 
 target_link_libraries(dinput PRIVATE
-    hid
     dows
     user32
     gdi32

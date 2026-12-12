@@ -1742,3 +1742,13 @@ WINBASEAPI BOOL        WINAPI SwitchToThread(void)
     sched_yield();
     return TRUE;
 }
+
+HDEVNOTIFY __stdcall  I_ScRegisterDeviceNotification()
+{
+    abort();
+}
+
+BOOL WINAPI I_ScUnregisterDeviceNotification( HDEVNOTIFY handle )
+{
+    abort();
+}

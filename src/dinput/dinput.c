@@ -291,8 +291,6 @@ static HRESULT WINAPI dinput7_CreateDeviceEx( IDirectInput7W *iface, const GUID 
     else
     {
         hr = hid_joystick_create_device( impl, guid, &device );
-        if (hr == DIERR_DEVICENOTREG && SUCCEEDED(hr = hid_joystick_refresh_devices()))
-            hr = hid_joystick_create_device( impl, guid, &device );
     }
 
     if (FAILED(hr)) return hr;
@@ -343,13 +341,27 @@ static BOOL try_enum_device( DWORD type, LPDIENUMDEVICESCALLBACKW callback,
     return enum_callback_wrapper( callback, instance, context );
 }
 
+struct joystick_enum
+{
+    DWORD device_type;
+    LPDIENUMDEVICESCALLBACKW callback;
+    void *context;
+    DWORD flags;
+};
+
+static BOOL joystick_enum_callback( DIDEVICEINSTANCEW *instance, void *context )
+{
+    struct joystick_enum *enum_ctx = context;
+    return try_enum_device( enum_ctx->device_type, enum_ctx->callback, instance, enum_ctx->context, enum_ctx->flags )
+           != DIENUM_STOP;
+}
+
 static HRESULT WINAPI dinput8_EnumDevices( IDirectInput8W *iface, DWORD type, LPDIENUMDEVICESCALLBACKW callback, void *context,
                                            DWORD flags )
 {
     DIDEVICEINSTANCEW instance = {.dwSize = sizeof(DIDEVICEINSTANCEW)};
     struct dinput *impl = impl_from_IDirectInput8W( iface );
     DWORD device_class = 0, device_type = 0;
-    unsigned int i = 0;
     HRESULT hr;
 
     TRACE( "iface %p, type %#lx, callback %p, context %p, flags %#lx.\n", iface, type, callback, context, flags );
@@ -383,13 +395,8 @@ static HRESULT WINAPI dinput8_EnumDevices( IDirectInput8W *iface, DWORD type, LP
 
     if (device_class == DI8DEVCLASS_ALL || device_class == DI8DEVCLASS_GAMECTRL)
     {
-        hr = hid_joystick_refresh_devices();
-        while (SUCCEEDED(hr))
-        {
-            hr = hid_joystick_enum_device( type, flags, &instance, impl->dwVersion, i++ );
-            if (hr == DI_OK && try_enum_device( device_type, callback, &instance, context, flags ) == DIENUM_STOP)
-                return DI_OK;
-        }
+        struct joystick_enum enum_ctx = {device_type, callback, context, flags};
+        hid_joystick_enum_devices( impl->dwVersion, joystick_enum_callback, &enum_ctx );
     }
 
     return DI_OK;

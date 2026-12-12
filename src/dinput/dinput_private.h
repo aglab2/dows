@@ -54,10 +54,10 @@ extern HRESULT mouse_enum_device( DWORD type, DWORD flags, DIDEVICEINSTANCEW *in
 extern HRESULT mouse_create_device( struct dinput *dinput, const GUID *guid, IDirectInputDevice8W **out );
 extern HRESULT keyboard_enum_device( DWORD type, DWORD flags, DIDEVICEINSTANCEW *instance, DWORD version );
 extern HRESULT keyboard_create_device( struct dinput *dinput, const GUID *guid, IDirectInputDevice8W **out );
-extern HRESULT hid_joystick_enum_device( DWORD type, DWORD flags, DIDEVICEINSTANCEW *instance, DWORD version, int index );
+/* Returns FALSE to stop the enumeration. */
+typedef BOOL (*hid_joystick_enum_callback)( DIDEVICEINSTANCEW *instance, void *context );
+extern void hid_joystick_enum_devices( DWORD version, hid_joystick_enum_callback callback, void *context );
 extern HRESULT hid_joystick_create_device( struct dinput *dinput, const GUID *guid, IDirectInputDevice8W **out );
-extern HRESULT hid_joystick_refresh_devices(void);
-extern void hid_joystick_cleanup_devices(void);
 
 struct DevicePlayer {
     GUID instance_guid;

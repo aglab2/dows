@@ -1,15 +1,9 @@
 #include <windows.h>
 #include <commctrl.h>
 
-#include "dows.h"
 #include "dinput.h"
 #include "xinput.h"
 #include <thread>
-
-extern "C"
-{
-#include "ddk/wdm.h"
-}
 
 #include <malloc.h>
 #include <stdio.h>
