@@ -350,12 +350,12 @@ VOID WINAPI ReleaseActCtx(HANDLE ulCookie)
 
 void WINAPI memmove_s(void *dst, size_t size, const void *src, size_t count)
 {
-    abort();
+    memmove(dst, src, count);
 }
 
-void WINAPI memcpy_s(void *dst, size_t size, const void *src, size_t count)
+void WINAPI memcpy_s(void *dest, size_t numberOfElements, const void *src, size_t count)
 {
-    abort();
+    memcpy(dest, src, count);
 }
 
 void *WINAPI _recalloc(void *ptr, size_t count, size_t size)

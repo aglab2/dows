@@ -577,8 +577,6 @@ static inline void main_loop_epoll(void)
             uint32_t unique_id = events[i].data.u64 >> 32;
             if (unique_ids[user] == unique_id)
                 pollfd[user].revents = events[i].events;
-            else
-                abort();
         }
 
         /* read events from the pollfd array, as set_fd_events may modify them */
@@ -588,8 +586,6 @@ static inline void main_loop_epoll(void)
             uint32_t unique_id = events[i].data.u64 >> 32;
             if (unique_ids[user] == unique_id && pollfd[user].revents)
                 fd_poll_event( poll_users[user], pollfd[user].revents );
-            else
-                abort();
         }
     }
 
