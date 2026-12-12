@@ -18,7 +18,7 @@ void req_get_next_console_request() { abort(); }
 void sigchld_callback() { abort(); }
 void set_thread_context() { abort(); }
 const char *server_argv0 = NULL;
-void send_thread_signal() { abort(); }
+void send_thread_signal( struct thread *thread, int sig ) {}
 void req_socket_send_icmp_id() { abort(); }
 void req_set_debug_obj_info() { abort(); }
 void req_create_mailslot() { abort(); }

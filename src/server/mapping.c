@@ -307,7 +307,7 @@ int grow_file( int unix_fd, file_pos_t new_size )
 }
 
 /* simplified version of mkstemps() */
-static int make_temp_file( char name[16] )
+static int make_temp_file( int dirfd, char name[16] )
 {
     static unsigned int value;
     int i, fd = -1;
@@ -316,19 +316,19 @@ static int make_temp_file( char name[16] )
     for (i = 0; i < 0x8000 && fd < 0; i++, value += 7777)
     {
         snprintf( name, 16, "tmpmap-%08x", value );
-        fd = open( name, O_RDWR | O_CREAT | O_EXCL, 0600 );
+        fd = openat( dirfd, name, O_RDWR | O_CREAT | O_EXCL, 0600 );
     }
     return fd;
 }
 
-/* check if the current directory allows exec mappings */
-static int check_current_dir_for_exec(void)
+/* check whether a directory allows exec mappings */
+static int check_dir_for_exec( int dirfd )
 {
     int fd, ret = 0;
     char tmpfn[16];
     void *mem;
 
-    fd = make_temp_file( tmpfn );
+    fd = make_temp_file( dirfd, tmpfn );
     if (fd == -1) return 0;
     if (grow_file( fd, 1 ))
     {
@@ -340,7 +340,7 @@ static int check_current_dir_for_exec(void)
         }
     }
     close( fd );
-    unlink( tmpfn );
+    unlinkat( dirfd, tmpfn, 0 );
     return ret;
 }
 
@@ -361,19 +361,15 @@ static int create_temp_file( file_pos_t size )
     if (temp_dir_fd == -1)
     {
         temp_dir_fd = server_dir_fd;
-        if (!check_current_dir_for_exec())
+        if (!check_dir_for_exec( server_dir_fd ))
         {
             /* the server dir is noexec, try the config dir instead */
-            fchdir( config_dir_fd );
-            if (check_current_dir_for_exec())
+            if (check_dir_for_exec( config_dir_fd ))
                 temp_dir_fd = config_dir_fd;
-            else  /* neither works, fall back to server dir */
-                fchdir( server_dir_fd );
         }
     }
-    else if (temp_dir_fd != server_dir_fd) fchdir( temp_dir_fd );
 
-    fd = make_temp_file( tmpfn );
+    fd = make_temp_file( temp_dir_fd, tmpfn );
     if (fd != -1)
     {
         if (!grow_file( fd, size ))
@@ -381,11 +377,10 @@ static int create_temp_file( file_pos_t size )
             close( fd );
             fd = -1;
         }
-        unlink( tmpfn );
+        unlinkat( temp_dir_fd, tmpfn, 0 );
     }
     else file_set_error();
 
-    if (temp_dir_fd != server_dir_fd) fchdir( server_dir_fd );
     return fd;
 }
 

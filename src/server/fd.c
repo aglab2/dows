@@ -1918,18 +1918,18 @@ struct unicode_str get_nt_name( struct fd *fd )
     return name;
 }
 
-static int open_file_or_dir( const char *name, unsigned int access, int flags, mode_t mode )
+static int open_file_or_dir( int dirfd, const char *name, unsigned int access, int flags, mode_t mode )
 {
     int fd, rw_mode = O_RDONLY;
 
     if (access & (FILE_WRITE_DATA | FILE_APPEND_DATA))
         rw_mode = (access & FILE_READ_DATA) ? O_RDWR : O_WRONLY;
 
-    fd = open( name, rw_mode | flags | O_NONBLOCK, mode );
+    fd = openat( dirfd, name, rw_mode | flags | O_NONBLOCK, mode );
 
     /* if we tried to open a directory for write access, retry read-only */
     if (fd == -1 && errno == EISDIR && (rw_mode != O_RDONLY || (flags & O_CREAT)))
-        fd = open( name, O_RDONLY | O_NONBLOCK, mode );
+        fd = openat( dirfd, name, O_RDONLY | O_NONBLOCK, mode );
 
     return fd;
 }
@@ -1943,6 +1943,7 @@ struct fd *open_fd( struct fd *root, const char *name, struct unicode_str nt_nam
     struct closed_fd *closed_fd;
     struct fd *fd;
     int root_fd = -1;
+    int dirfd = AT_FDCWD;
     char *path;
 
     if ((options & FILE_DELETE_ON_CLOSE) && !(access & DELETE))
@@ -1963,12 +1964,7 @@ struct fd *open_fd( struct fd *root, const char *name, struct unicode_str nt_nam
     if (root)
     {
         if ((root_fd = get_unix_fd( root )) == -1) goto error;
-        if (fchdir( root_fd ) == -1)
-        {
-            file_set_error();
-            root_fd = -1;
-            goto error;
-        }
+        dirfd = root_fd;
     }
 
     if (options & FILE_DIRECTORY_FILE)
@@ -1977,7 +1973,7 @@ struct fd *open_fd( struct fd *root, const char *name, struct unicode_str nt_nam
         {
         case FILE_CREATE:
         case FILE_OPEN_IF:
-            if (mkdir( name, *mode ) != -1) break;
+            if (mkdirat( dirfd, name, *mode ) != -1) break;
             if (errno == EEXIST && disposition == FILE_OPEN_IF) break;
             file_set_error();
             goto error;
@@ -1989,27 +1985,27 @@ struct fd *open_fd( struct fd *root, const char *name, struct unicode_str nt_nam
             set_error( STATUS_INVALID_PARAMETER );
             goto error;
         }
-        fd->unix_fd = open( name, O_RDONLY | O_NONBLOCK, *mode );
+        fd->unix_fd = openat( dirfd, name, O_RDONLY | O_NONBLOCK, *mode );
     }
     else
     {
         switch (disposition)
         {
         case FILE_OPEN:
-            fd->unix_fd = open_file_or_dir( name, access, 0, *mode );
+            fd->unix_fd = open_file_or_dir( dirfd, name, access, 0, *mode );
             break;
         case FILE_CREATE:
-            fd->unix_fd = open_file_or_dir( name, access, O_CREAT | O_EXCL, *mode );
+            fd->unix_fd = open_file_or_dir( dirfd, name, access, O_CREAT | O_EXCL, *mode );
             break;
         case FILE_OVERWRITE:
-            fd->unix_fd = open_file_or_dir( name, access | FILE_WRITE_DATA, 0, *mode );
+            fd->unix_fd = open_file_or_dir( dirfd, name, access | FILE_WRITE_DATA, 0, *mode );
             break;
         case FILE_OVERWRITE_IF:
-            fd->unix_fd = open_file_or_dir( name, access | FILE_WRITE_DATA, O_CREAT, *mode );
+            fd->unix_fd = open_file_or_dir( dirfd, name, access | FILE_WRITE_DATA, O_CREAT, *mode );
             break;
         case FILE_OPEN_IF:
         case FILE_SUPERSEDE:
-            fd->unix_fd = open_file_or_dir( name, access, O_CREAT, *mode );
+            fd->unix_fd = open_file_or_dir( dirfd, name, access, O_CREAT, *mode );
             break;
         }
     }
@@ -2119,13 +2115,11 @@ struct fd *open_fd( struct fd *root, const char *name, struct unicode_str nt_nam
     }
 #endif
 
-    if (root_fd != -1) fchdir( server_dir_fd ); /* go back to the server dir */
     return fd;
 
 error:
     release_object( fd );
     free( closed_fd );
-    if (root_fd != -1) fchdir( server_dir_fd ); /* go back to the server dir */
     return NULL;
 }
 
