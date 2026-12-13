@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <wctype.h>
+#include <time.h>
 
 /* English (US) locale = 0x0409 */
 #define ENGLISH_US_LCID 0x0409
@@ -477,4 +478,104 @@ LONG WINAPI RtlCompareUnicodeStrings( const WCHAR *s1, SIZE_T len1, const WCHAR 
     }
     if (!ret) ret = len1 - len2;
     return ret;
+}
+
+static BOOL systemtime_to_tm(const SYSTEMTIME *st, struct tm *tm)
+{
+    if (st->wYear < 1601 || st->wMonth < 1 || st->wMonth > 12 || st->wDay < 1 || st->wDay > 31)
+        return FALSE;
+    *tm = (struct tm){ .tm_year = st->wYear - 1900, .tm_mon = st->wMonth - 1, .tm_mday = st->wDay,
+                       .tm_hour = st->wHour, .tm_min = st->wMinute, .tm_sec = st->wSecond };
+    return TRUE;
+}
+
+INT WINAPI GetDateFormatW(LCID locale, DWORD flags, const SYSTEMTIME *date,
+                          LPCWSTR format, LPWSTR output, int output_len)
+{
+    static const WCHAR short_fmt[] = L"M/d/yyyy", long_fmt[] = L"dddd, MMMM d, yyyy", ym_fmt[] = L"MMMM yyyy";
+    SYSTEMTIME now;
+    struct tm tm;
+    wchar_t buf[256];
+    size_t n = 0;
+
+    if (output_len < 0 || (output_len && !output)) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+    if ((locale & 0x3FF) != ENGLISH_US_LANGID) abort();
+
+    if (!date) { GetLocalTime(&now); date = &now; }
+    if (!systemtime_to_tm(date, &tm)) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+    timegm(&tm); /* normalizes and fills tm_wday */
+
+    if (!format)
+        format = (flags & DATE_LONGDATE) ? long_fmt : (flags & DATE_YEARMONTH) ? ym_fmt : short_fmt;
+
+    for (const WCHAR *f = format; *f && n < ARRAY_SIZE(buf) - 8; )
+    {
+        WCHAR c = *f;
+        if (c == L'\'')
+        {
+            for (f++; *f; f++)
+            {
+                if (*f == L'\'') { if (*++f != L'\'') break; }
+                if (n < ARRAY_SIZE(buf) - 1) buf[n++] = *f;
+            }
+            continue;
+        }
+        if (c != L'd' && c != L'M' && c != L'y') { buf[n++] = *f++; continue; }
+
+        int cnt = 0;
+        while (*f == c) { cnt++; f++; }
+        switch (c)
+        {
+        case L'd':
+            if (cnt <= 2) n += swprintf(buf + n, 8, cnt == 1 ? L"%d" : L"%02d", tm.tm_mday);
+            else n += wcsftime(buf + n, 64, cnt == 3 ? L"%a" : L"%A", &tm);
+            break;
+        case L'M':
+            if (cnt <= 2) n += swprintf(buf + n, 8, cnt == 1 ? L"%d" : L"%02d", tm.tm_mon + 1);
+            else n += wcsftime(buf + n, 64, cnt == 3 ? L"%b" : L"%B", &tm);
+            break;
+        case L'y':
+            if (cnt == 1) n += swprintf(buf + n, 8, L"%d", (tm.tm_year + 1900) % 100);
+            else if (cnt == 2) n += swprintf(buf + n, 8, L"%02d", (tm.tm_year + 1900) % 100);
+            else n += swprintf(buf + n, 8, L"%04d", tm.tm_year + 1900);
+            break;
+        }
+    }
+    buf[n] = 0;
+
+    if (!output_len) return n + 1;
+    if (n + 1 > (size_t)output_len) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; }
+    wcscpy(output, buf);
+    return n + 1;
+}
+
+BOOL WINAPI SystemTimeToTzSpecificLocalTime(const TIME_ZONE_INFORMATION *timezone,
+                                            const SYSTEMTIME *universal,
+                                            LPSYSTEMTIME local)
+{
+    if (timezone) abort();
+
+    struct tm tm, out;
+    time_t t;
+
+    if (!universal || !local || !systemtime_to_tm(universal, &tm))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    t = timegm(&tm);
+    if (!localtime_r(&t, &out))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    local->wYear = out.tm_year + 1900;
+    local->wMonth = out.tm_mon + 1;
+    local->wDay = out.tm_mday;
+    local->wDayOfWeek = out.tm_wday;
+    local->wHour = out.tm_hour;
+    local->wMinute = out.tm_min;
+    local->wSecond = out.tm_sec;
+    local->wMilliseconds = universal->wMilliseconds;
+    return TRUE;
 }

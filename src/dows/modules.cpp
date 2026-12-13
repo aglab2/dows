@@ -258,8 +258,15 @@ static std::string get_exe_path() {
 
 extern void dows_thread_init();
 extern void virtual_init();
+extern "C" void dows_set_image_name(const char* name);
+
 void dows_init(HMODULE hm)
 {
+    std::string exe = get_exe_path();
+    size_t dir_end = exe.find_last_of('/');
+    std::string name = (dir_end != std::string::npos) ? exe.substr(dir_end + 1) : exe;
+    dows_set_image_name(name.c_str());
+
     dows_server_init();
     dows_pid_register(dows_server_process_create());
     dows_thread_init();
@@ -280,10 +287,6 @@ void dows_init(HMODULE hm)
 
     // Main executable is technically reinterpreted as dll as well
     {
-        std::string exe = get_exe_path();
-        size_t dir_end = exe.find_last_of('/');
-        std::string name = (dir_end != std::string::npos) ? exe.substr(dir_end + 1) : exe;
-
         auto dll = std::make_shared<Dll>(hm, hm, std::move(exe), std::move(name), nullptr);
 
         g_dlls     [dll->id]   = dll;

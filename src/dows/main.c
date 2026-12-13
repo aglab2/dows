@@ -1385,13 +1385,6 @@ UINT WINAPI DragQueryFileA(HDROP drop, UINT index, LPSTR buffer, UINT length)
     abort();
 }
 
-BOOL WINAPI SystemTimeToTzSpecificLocalTime(const TIME_ZONE_INFORMATION *timezone,
-                                            const SYSTEMTIME *universal,
-                                            LPSYSTEMTIME local)
-{
-    abort();
-}
-
 BOOL WINAPI GetVolumePathNameW(LPCWSTR path, LPWSTR volume, DWORD length)
 {
     abort();
@@ -1455,14 +1448,6 @@ WINBASEAPI BOOL WINAPI IsBadWritePtr(LPVOID ptr, UINT_PTR size)
 HRESULT WINAPI LresultFromObject(REFIID riid, WPARAM wParam, void* punk)
 {
     abort();
-}
-
-INT WINAPI GetDateFormatW(LCID locale, DWORD flags, const SYSTEMTIME *date,
-                          LPCWSTR format, LPWSTR output, int output_len)
-{
-    if (!output || output_len <= 0) return 0;
-    output[0] = 0;
-    return 0;
 }
 
 HMMIO WINAPI mmioOpenW(LPWSTR filename, LPMMIOINFO info, DWORD open_flags)

@@ -4,18 +4,31 @@
 
 #include <asm/prctl.h>
 #include <sys/syscall.h>
+#include <stdlib.h>
 #include <unistd.h>
+#include <wchar.h>
 
-static const WCHAR gImagePathNameW[255] = L"stub";
+static WCHAR gImagePathNameW[255] = L"";
 
 static RTL_USER_PROCESS_PARAMETERS gProcessParams = {
     .wShowWindow = 1,
     .ImagePathName = {
-        .Length = 4,
+        .Length = 0,
         .MaximumLength = sizeof(gImagePathNameW),
         .Buffer = (PWCHAR)gImagePathNameW,
     },
 };
+
+extern "C" void dows_set_image_name(const char* name)
+{
+    const size_t capacity = sizeof(gImagePathNameW) / sizeof(WCHAR) - 1;
+    size_t len = mbstowcs(gImagePathNameW, name, capacity);
+    if (len == (size_t)-1)
+        len = 0;
+
+    gImagePathNameW[len] = L'\0';
+    gProcessParams.ImagePathName.Length = (USHORT)(len * sizeof(WCHAR));
+}
 
 static struct _PEB gPeb = {
     .ProcessParameters = &gProcessParams,
