@@ -45,6 +45,7 @@ void Device::Impl::device_open()
 
 void Device::Impl::device_close()
 {
+    haptic_rumble_stop();
     haptic_close();
     if (gamepad_) SDL_CloseGamepad(gamepad_);
     if (joystick_) SDL_CloseJoystick(joystick_);

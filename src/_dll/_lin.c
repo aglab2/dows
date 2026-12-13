@@ -21,7 +21,7 @@ static void _enter()
     dows_dll_register(info.dli_fname, DllMain, (HMODULE) &__ImageBase);
 }
 
-__attribute__((constructor))
+__attribute__((destructor))
 static void _exit()
 {
     dows_dll_unregister((HMODULE) &__ImageBase);

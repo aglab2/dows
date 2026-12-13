@@ -93,6 +93,29 @@ void refresh_slots()
     seen_generation.store(generation, std::memory_order_release);
 }
 
+void release_all_slots_impl()
+{
+    for (auto &slot : slots)
+    {
+        std::lock_guard<std::mutex> slot_guard(slot.mutex);
+        slot.device = Device();
+        slot.id = 0;
+        slot.enabled = true;
+        slot.vibration = {};
+        slot.vibration_sent = false;
+        slot.state = {};
+        slot.last_keystroke = {};
+    }
+    seen_generation.store(0, std::memory_order_release);
+    first_scan = true;
+}
+
+void release_all_slots()
+{
+    std::lock_guard<std::mutex> lock(slots_mutex);
+    release_all_slots_impl();
+}
+
 bool slot_lock(DWORD index, std::unique_lock<std::mutex> &lock)
 {
     refresh_slots();
@@ -218,10 +241,20 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
     {
         DisableThreadLibraryCalls(inst);
     }
+    else if (reason == DLL_PROCESS_DETACH)
+    {
+        release_all_slots_impl();
+    }
     return TRUE;
 }
 
 extern "C" {
+
+// Custom dows API to allow explicitly teardown XInput to release all the devices.
+void WINAPI DECLSPEC_HOTPATCH XInputShutdown()
+{
+    release_all_slots();
+}
 
 void WINAPI DECLSPEC_HOTPATCH XInputEnable(BOOL enable)
 {
