@@ -1566,16 +1566,6 @@ NTSYSAPI NTSTATUS  WINAPI RtlUnicodeToOemN(LPSTR,DWORD,LPDWORD,LPCWSTR,DWORD)
     abort();
 }
 
-NTSYSAPI void      WINAPI RtlTimeToTimeFields(const LARGE_INTEGER*,PTIME_FIELDS)
-{
-    abort();
-}
-
-NTSYSAPI BOOLEAN   WINAPI RtlTimeFieldsToTime(PTIME_FIELDS,PLARGE_INTEGER)
-{
-    abort();
-}
-
 NTSYSAPI void      WINAPI RtlReleasePath(PWSTR)
 {
     abort();
@@ -1660,16 +1650,6 @@ WINSHLWAPI LPWSTR WINAPI PathFindFileNameW(LPCWSTR path)
 }
 
 NTSYSAPI BOOLEAN   WINAPI RtlDoesFileExists_U(LPCWSTR)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI RtlSystemTimeToLocalTime(const LARGE_INTEGER*,PLARGE_INTEGER)
-{
-    abort();
-}
-
-NTSYSAPI NTSTATUS  WINAPI RtlLocalTimeToSystemTime(const LARGE_INTEGER*,PLARGE_INTEGER)
 {
     abort();
 }

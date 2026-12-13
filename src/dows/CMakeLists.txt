@@ -31,6 +31,7 @@ set(COMMON_SOURCES
     setjmp.c
     kernel32/atom.c
     ntdll/atom.c
+    ntdll/time.c
     ntdll/handletable.c
     thread.cpp
     mbstring.c
