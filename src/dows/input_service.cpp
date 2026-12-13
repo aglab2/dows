@@ -9,6 +9,9 @@
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_timer.h>
 
+#include <algorithm>
+#include <vector>
+
 #include <ctype.h>
 #include <dlfcn.h>
 #include <glob.h>
@@ -28,28 +31,48 @@ namespace {
 /* ---- keyboard companion filter ------------------------------------------------------------ */
 
 /* Keyboards often expose a second USB interface which SDL (through udev) reports as a
- * joystick, with vendor specific axes and buttons. Such an interface has no keys of its own,
- * so we detect it by looking for a sibling interface of the same USB device that has keyboard
- * keys, using the sysfs capability bitmaps. */
-constexpr int SysfsKeyABit = 30; /* KEY_A */
+ * joystick, with vendor specific axes and buttons. Such an interface has no gamepad buttons of
+ * its own, so we detect it by looking for a sibling interface of the same USB device that has
+ * keyboard keys, using the sysfs capability bitmaps. A device with BTN_GAMEPAD buttons is a real
+ * controller and is never filtered, even if its USB device also has a keyboard interface, as
+ * with 8BitDo controllers. */
+constexpr unsigned SysfsKeyABit = 30;        /* KEY_A */
+constexpr unsigned SysfsBtnGamepadBit = 0x130; /* BTN_GAMEPAD */
+constexpr unsigned SysfsBtnGamepadLast = 0x13f;
+
+/* Sysfs prints the key bitmap as space separated hex words, most significant word first. */
+std::vector<unsigned long long> read_key_caps(const char *caps_path)
+{
+    std::vector<unsigned long long> words;
+    char line[4096], *save = nullptr;
+    FILE *f;
+
+    if (!(f = fopen(caps_path, "r"))) return words;
+    if (fgets(line, sizeof(line), f))
+        for (char *tok = strtok_r(line, " \n", &save); tok; tok = strtok_r(nullptr, " \n", &save))
+            words.push_back(strtoull(tok, nullptr, 16));
+    fclose(f);
+    return words;
+}
+
+bool key_bit_set(const std::vector<unsigned long long> &words, unsigned bit)
+{
+    size_t index = bit / 64;
+    if (index >= words.size()) return false;
+    return (words[words.size() - 1 - index] >> (bit % 64)) & 1;
+}
 
 bool sysfs_key_caps_has_key_a(const char *caps_path)
 {
-    unsigned long long words[16];
-    char line[1024], *tok, *save = nullptr;
-    size_t count = 0;
-    bool ret = false;
-    FILE *f;
+    return key_bit_set(read_key_caps(caps_path), SysfsKeyABit);
+}
 
-    if (!(f = fopen(caps_path, "r"))) return false;
-    if (fgets(line, sizeof(line), f))
-    {
-        for (tok = strtok_r(line, " \n", &save); tok && count < 16; tok = strtok_r(nullptr, " \n", &save))
-            words[count++] = strtoull(tok, nullptr, 16);
-        if (count) ret = (words[count - 1] >> SysfsKeyABit) & 1;
-    }
-    fclose(f);
-    return ret;
+bool sysfs_key_caps_has_gamepad_button(const char *caps_path)
+{
+    auto words = read_key_caps(caps_path);
+    for (unsigned bit = SysfsBtnGamepadBit; bit <= SysfsBtnGamepadLast; bit++)
+        if (key_bit_set(words, bit)) return true;
+    return false;
 }
 
 bool is_usb_device_dirname(const char *name)
@@ -59,14 +82,19 @@ bool is_usb_device_dirname(const char *name)
 
 bool has_keyboard_companion(const char *evdev_path)
 {
-    char sys_path[PATH_MAX], usb_dir[PATH_MAX], pattern[PATH_MAX + 64], *slash;
+    char sys_path[PATH_MAX], usb_dir[PATH_MAX], caps_path[PATH_MAX + 32], pattern[PATH_MAX + 64], *slash;
     bool found = false, ret = false;
     const char *name;
     glob_t globbuf;
 
-    if (!evdev_path || !(name = strrchr(evdev_path, '/'))) return false;
+    if (!evdev_path || strncmp(evdev_path, "/dev/input/event", 16) != 0 || !(name = strrchr(evdev_path, '/')))
+        return false;
+
     snprintf(sys_path, sizeof(sys_path), "/sys/class/input%s/device", name);
     if (!realpath(sys_path, usb_dir)) return false;
+
+    snprintf(caps_path, sizeof(caps_path), "%s/capabilities/key", usb_dir);
+    if (sysfs_key_caps_has_gamepad_button(caps_path)) return false;
 
     while (!found && (slash = strrchr(usb_dir, '/')) && slash != usb_dir)
     {

@@ -383,6 +383,8 @@ static void poll_dinput(int argc, const char** argv)
             IDirectInput8_Release( dinput );
         }
     }
+
+    _Exit(0);
 }
 
 int main(int argc, const char* argv[]) {
