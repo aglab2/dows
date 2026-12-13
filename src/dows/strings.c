@@ -296,7 +296,7 @@ static int mbstowcs_utf8( DWORD flags, const char *src, int srclen, WCHAR *dst, 
 INT WINAPI WideCharToMultiByte(UINT codepage, DWORD flags, LPCWSTR src, INT srclen,
                                LPSTR dst, INT dstlen, LPCSTR defchar, BOOL *used)
 {
-    if (codepage != CP_UTF8 && codepage != CP_ACP && codepage != 1252) abort();
+    (void) codepage;
     if (!src || srclen == 0 || srclen < -1) return 0;
     if (dst && dstlen <= 0) return 0;
 
@@ -307,7 +307,7 @@ INT WINAPI WideCharToMultiByte(UINT codepage, DWORD flags, LPCWSTR src, INT srcl
 INT WINAPI MultiByteToWideChar(UINT codepage, DWORD flags, const char *src, INT srclen,
                                WCHAR *dst, INT dstlen)
 {
-    if (codepage != CP_UTF8 && codepage != CP_ACP && codepage != 1252) abort();
+    (void) codepage;
     if (!src || srclen == 0 || srclen < -1) return 0;
     if (dst && dstlen <= 0) return 0;
 
