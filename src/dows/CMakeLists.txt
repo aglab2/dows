@@ -44,6 +44,7 @@ set(COMMON_SOURCES
     input_device.cpp
     input_haptic.cpp
     cfgmgr.cpp
+    profile.cpp
 )
 
 include_directories(dows ./)
