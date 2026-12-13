@@ -30,7 +30,6 @@ extern "C" {
 #include <vector>
 
 #include "../dows/input.h"
-#include "sdl_joystick.h"
 
 namespace dinput_sdl {
 

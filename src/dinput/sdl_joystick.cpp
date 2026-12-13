@@ -681,11 +681,6 @@ using namespace dinput_sdl;
 
 extern "C" {
 
-void sdl_joystick_start(void)
-{
-    dows::input::start();
-}
-
 void hid_joystick_enum_devices(DWORD version, hid_joystick_enum_callback callback, void *context)
 {
     for (FoundInstance device : enumerate_devices())

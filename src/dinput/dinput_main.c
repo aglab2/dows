@@ -37,7 +37,6 @@
 #include "dinputd.h"
 
 #include "dinput_private.h"
-#include "sdl_joystick.h"
 #include "device_private.h"
 
 #include "wine/asm.h"
@@ -520,7 +519,6 @@ BOOL WINAPI DllMain( HINSTANCE inst, DWORD reason, void *reserved )
         DisableThreadLibraryCalls(inst);
         DINPUT_instance = inst;
         register_di_em_win_class();
-        sdl_joystick_start();
         break;
       case DLL_PROCESS_DETACH:
         if (reserved) break;
