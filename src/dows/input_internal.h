@@ -30,78 +30,84 @@ constexpr uint32_t SupportPhysical = SDL_HAPTIC_CONSTANT | SDL_HAPTIC_RAMP | SDL
 
 struct Device::Impl
 {
-    /* protected by the Service table lock; access through Service methods */
-    DeviceInfo info;
-    int refs = 0;
+    explicit Impl(DeviceInfo info) : info_(std::move(info)) {}
 
-    /* written on the service thread under the Service table lock; stable while refs > 0 */
-    bool open = false;
-    SDL_Joystick *joystick = nullptr;
-    SDL_Gamepad *gamepad = nullptr;
-    bool gamecube = false;
-    Counts counts;
+    const DeviceInfo &info() const { return info_; }
+    bool connected() const { return info_.connected; }
+    void mark_disconnected() { info_.connected = false; }
+    int refs() const { return refs_; }
+    void add_ref() { ++refs_; }
+    void drop_ref() { --refs_; }
 
-    /* service thread only (see input_haptic.cpp) */
-    SDL_Haptic *haptic = nullptr;
-    bool haptic_probed = false;
-    uint32_t effect_support = 0;             /* SDL_GetHapticFeatures() result, SDL bits only */
-    RumbleBackend rumble = RumbleBackend::none;
-    int haptic_effect_id = 0;
-    int effect_ids[MaxEffects] = {};
+    bool open() const { return open_; }
+    SDL_Joystick *joystick() const { return joystick_; }
+    SDL_Gamepad *gamepad() const { return gamepad_; }
+    bool gamecube() const { return gamecube_; }
 
-    /* event delivery */
-    std::mutex events_mutex;
-    std::map<uint64_t, HANDLE> events;
+    SDL_Haptic *haptic() const { return haptic_; }
+    uint32_t effect_support() const { return effect_support_; }
+    RumbleBackend rumble() const { return rumble_; }
 
-    /* input_device.cpp: service-thread lifecycle. Service thread, mutex not held. */
+    void set_event(uint64_t token, HANDLE event);
+
+    void signal_events();
+
     void device_open();
     void device_close();
     void device_reconcile();
-    /* Signals every registered event of this device. Service thread. */
-    void signal_events();
-    /* input_haptic.cpp: service-thread haptic code. */
+
     void haptic_close();
     void haptic_ensure();
     void haptic_rumble(uint16_t low, uint16_t high, unsigned duration_ms);
-    void haptic_rumble_triggers(uint16_t left, uint16_t right, unsigned duration_ms);
     void haptic_rumble_stop();
     void haptic_set_gain(uint8_t percent);
-    void haptic_set_autocenter(uint8_t percent);
     void haptic_effect_update(uint8_t index, const EffectParams &params);
     void haptic_effect_control(uint8_t index, EffectControl control, uint8_t iterations);
     void haptic_effect_destroy(uint8_t index);
     bool haptic_effect_playing(uint8_t index);
-    /* The EffectParams -> SDL_HapticEffect mapping alone (false when the effect cannot be played). */
+
     static bool haptic_build_effect(const EffectParams &params, SDL_HapticEffect &effect);
+
+private:
+    DeviceInfo info_;
+    int refs_ = 0;
+
+    bool open_ = false;
+    SDL_Joystick *joystick_ = nullptr;
+    SDL_Gamepad *gamepad_ = nullptr;
+    bool gamecube_ = false;
+    Counts counts_;
+
+    SDL_Haptic *haptic_ = nullptr;
+    bool haptic_probed_ = false;
+    uint32_t effect_support_ = 0;
+    RumbleBackend rumble_ = RumbleBackend::none;
+    int haptic_effect_id_ = 0;
+    int effect_ids_[MaxEffects] = {};
+
+    std::mutex events_mutex_;
+    std::map<uint64_t, HANDLE> events_;
 };
 
-/* The input service: device table, SDL event thread and command queue. A single instance that is
- * never destroyed. Its state is private and guarded by one lock that never leaves this class, so
- * callers cannot hold it across a call that takes it again. */
 class Service
 {
 public:
     static Service &instance();
 
-    /* Starts the service thread if it is not running yet. */
     void start();
-    /* Runs fn on the service thread and waits for it (inline when already there). */
     void run(std::function<void()> fn);
-    /* Queues fn on the service thread without waiting (inline when already there). */
     void post(std::function<void()> fn);
 
-    /* Public API backing. */
     uint32_t generation();
     std::vector<DeviceInfo> list();
     std::optional<DeviceInfo> info(DeviceId id);
-    void set_hotplug_event(HANDLE event);
 
-    /* Table access for Device handles. Each call takes the lock itself. */
+    uint64_t subscribe_hotplug(HotplugCallback callback);
+    void unsubscribe_hotplug(uint64_t token);
+
     std::shared_ptr<Device::Impl> find(DeviceId id);
-    /* Drops a disconnected, unreferenced entry from the table. */
     void prune(DeviceId id);
     void record_counts(const DeviceInfo &info, const Counts &counts);
-    /* Takes a reference; false when the device is disconnected. */
     bool ref(Device::Impl &impl);
     void unref(Device::Impl &impl);
     bool connected(const Device::Impl &impl);
@@ -110,15 +116,16 @@ public:
 private:
     Service() = default;
 
-    void ensure_started();
     void spawn();
     void main_loop();
-    void add_device(DeviceId id);
+    /* announce is false for the initial scan: devices that were there before anyone subscribed
+     * do not count as arrivals */
+    void add_device(DeviceId id, bool announce);
     void remove_device(DeviceId id);
     void handle_event(const SDL_Event &event);
     void drain_commands();
-    void notify_hotplug();
-    /* Caller holds mutex_. */
+    void notify_hotplug(bool connected, const DeviceInfo &info);
+
     DeviceInfo snapshot(const Device::Impl &impl);
 
     std::mutex mutex_;
@@ -126,8 +133,10 @@ private:
     std::map<std::array<uint8_t, 16>, Counts> counts_cache_;
     std::atomic<uint32_t> generation_{0};
 
+    /* held while the callbacks run, so unsubscribe can wait for them */
     std::mutex hotplug_mutex_;
-    HANDLE hotplug_event_ = nullptr;
+    std::map<uint64_t, HotplugCallback> hotplug_callbacks_;
+    uint64_t next_hotplug_token_ = 1;
 
     std::mutex command_mutex_;
     std::deque<std::function<void()>> commands_;

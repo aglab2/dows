@@ -12,6 +12,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -82,23 +83,16 @@ enum class EffectControl
 
 constexpr size_t MaxEffects = 256;
 
-/* Starts the service in the background without waiting for the initial device scan. Every other
- * function starts it as needed and waits for the scan; call this early to hide the latency. */
 void start();
-
-/* Number bumped on every add/remove. */
 uint32_t generation();
 
 std::vector<DeviceInfo> list();
 std::optional<DeviceInfo> info(DeviceId);
 
-/* Optional event signalled on each device add/remove. */
-void set_hotplug_event(HANDLE event);
+using HotplugCallback = std::function<void(bool connected, const DeviceInfo &device)>;
+uint64_t subscribe_hotplug(HotplugCallback callback);
+void unsubscribe_hotplug(uint64_t token);
 
-/* An active device: move-only RAII reference. The destructor releases it (see spec §4).
- * An empty Device (default-constructed, moved-from, or a failed acquire()) is only valid for
- * operator bool, move and destruction. Every other member dereferences the handle and crashes
- * on an empty one, on purpose: calling it without checking operator bool is a bug. */
 class Device
 {
 public:
@@ -109,24 +103,20 @@ public:
     Device &operator=(const Device &) = delete;
     ~Device();
 
-    explicit operator bool() const { return impl_ != nullptr; }
-    DeviceId id() const;
-    bool connected() const;
-    SDL_Joystick *joystick() const; /* valid while *this is alive */
-    SDL_Gamepad *gamepad() const;   /* nullptr if unmapped */
-    bool is_gamecube() const;
-    Counts counts() const;
+    static Device acquire(DeviceId id);
 
-    /* signalled on every SDL event for this device and on removal */
+    explicit operator bool() const { return impl_ != nullptr; }
+    bool connected() const;
+    SDL_Joystick *joystick() const;
+    SDL_Gamepad *gamepad() const; // nullable!
+    bool is_gamecube() const;
+
     void set_event(HANDLE event);
 
-    /* output: executed on the service thread */
     void rumble(uint16_t low, uint16_t high, std::chrono::milliseconds duration);
-    void rumble_triggers(uint16_t left, uint16_t right, std::chrono::milliseconds duration);
     void rumble_stop();
     bool supports_rumble() const;
 
-    /* haptic effects, mirror of the PID layer; blocks until executed */
     bool effects_supported() const;
     uint32_t supported_effect_types() const; /* mask of 1 << EffectType */
     int haptic_axes() const;
@@ -135,25 +125,13 @@ public:
     void effect_destroy(uint8_t index);
     bool effect_playing(uint8_t index);
     void haptic_set_gain(uint8_t percent);
-    void haptic_set_autocenter(uint8_t percent);
 
-    struct Impl; /* opaque, defined by the service */
+    struct Impl;
 
 private:
-    friend Device acquire(DeviceId);
+    explicit Device(std::shared_ptr<Impl> impl);
     std::shared_ptr<Impl> impl_;
     uint64_t token_ = 0;
 };
-
-/* Gamepad state helpers shared by the xinput and dinput views, so both agree on the GameCube
- * adapter remapping. The device must be an active mapped gamepad.
- * gamepad_button: the logical button state; on a GameCube adapter the digital triggers (MISC3/MISC4)
- * become left/right shoulder and Z (right shoulder) becomes back.
- * gamepad_axis: the axis in XUSB/GIP convention (the Y axes inverted, up is positive). */
-bool gamepad_button(const Device &device, SDL_GamepadButton button);
-int16_t gamepad_axis(const Device &device, SDL_GamepadAxis axis);
-
-/* Empty Device on failure. */
-Device acquire(DeviceId);
 
 } // namespace dows::input

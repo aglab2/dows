@@ -1,7 +1,3 @@
-/*
- * Starts the dows input service (see docs/input-service-spec.md) for the dinput joystick backend,
- * implemented in sdl_joystick.cpp.
- */
 #ifndef __DOWS_DINPUT_SDL_JOYSTICK_H
 #define __DOWS_DINPUT_SDL_JOYSTICK_H
 

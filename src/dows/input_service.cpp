@@ -1,7 +1,3 @@
-/*
- * dows input service: device table, service thread, SDL event loop.
- * See docs/input-service-spec.md.
- */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE /* dladdr */
 #endif
@@ -115,7 +111,6 @@ void load_gamecontrollerdb()
 
 Service &Service::instance()
 {
-    /* never destroyed: the service thread outlives static destruction */
     static Service *service = new Service;
     return *service;
 }
@@ -126,11 +121,6 @@ void Service::spawn()
 }
 
 void Service::start()
-{
-    spawn();
-}
-
-void Service::ensure_started()
 {
     if (service_ready_.load(std::memory_order_acquire)) return;
     spawn();
@@ -146,8 +136,9 @@ void Service::main_loop()
 
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     bool ok = SDL_Init(SDL_INIT_GAMEPAD | SDL_INIT_HAPTIC);
-    if (!ok) { ERR("could not init SDL: %s\n", SDL_GetError()); }
-    else
+    if (!ok) 
+        abort();
+
     {
         command_event_ = SDL_RegisterEvents(1);
         SDL_SetJoystickEventsEnabled(true);
@@ -157,17 +148,9 @@ void Service::main_loop()
         int count = 0;
         if (SDL_JoystickID *ids = SDL_GetJoysticks(&count))
         {
-            for (int i = 0; i < count; i++) add_device(ids[i]);
+            for (int i = 0; i < count; i++) add_device(ids[i], false);
             SDL_free(ids);
         }
-    }
-
-    /* Devices (HIDAPI ones in particular) show up asynchronously after SDL_Init: pump the events for
-     * a moment so the first list() already has the devices that were plugged before startup. */
-    for (Uint64 end = SDL_GetTicks() + 300; ok && SDL_GetTicks() < end;)
-    {
-        SDL_Event event;
-        if (SDL_WaitEventTimeout(&event, 50) && event.type != command_event_) handle_event(event);
     }
 
     {
@@ -202,24 +185,26 @@ void Service::drain_commands()
 
 void Service::handle_event(const SDL_Event &event)
 {
-    if (event.type == SDL_EVENT_JOYSTICK_ADDED) add_device(event.jdevice.which);
-    else if (event.type == SDL_EVENT_JOYSTICK_REMOVED) remove_device(event.jdevice.which);
+    if (event.type == SDL_EVENT_JOYSTICK_ADDED)
+        add_device(event.jdevice.which, true);
+    else if (event.type == SDL_EVENT_JOYSTICK_REMOVED)
+        remove_device(event.jdevice.which);
     else if ((event.type >= SDL_EVENT_JOYSTICK_AXIS_MOTION && event.type <= SDL_EVENT_JOYSTICK_UPDATE_COMPLETE) ||
              (event.type >= SDL_EVENT_GAMEPAD_AXIS_MOTION && event.type <= SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED))
     {
         /* every joystick and gamepad event starts with the same header + `which` */
-        if (auto impl = find(event.jaxis.which)) impl->signal_events();
+        if (auto impl = find(event.jaxis.which))
+            impl->signal_events();
     }
 }
 
-void Service::notify_hotplug()
+void Service::notify_hotplug(bool connected, const DeviceInfo &info)
 {
     std::lock_guard<std::mutex> lock(hotplug_mutex_);
-    if (hotplug_event_) SetEvent(hotplug_event_);
+    for (auto &entry : hotplug_callbacks_) entry.second(connected, info);
 }
 
-/* service thread */
-void Service::add_device(DeviceId id)
+void Service::add_device(DeviceId id, bool announce)
 {
     DeviceInfo info;
 
@@ -239,8 +224,7 @@ void Service::add_device(DeviceId id)
     info.path = path ? path : "";
     info.joystick_type = SDL_GetJoystickTypeForID(id);
     const char *name = nullptr;
-    if (SDL_IsGamepad(id) && info.joystick_type != SDL_JOYSTICK_TYPE_WHEEL &&
-        info.joystick_type != SDL_JOYSTICK_TYPE_FLIGHT_STICK)
+    if (SDL_IsGamepad(id) && info.joystick_type != SDL_JOYSTICK_TYPE_WHEEL && info.joystick_type != SDL_JOYSTICK_TYPE_FLIGHT_STICK)
     {
         info.gamepad_type = SDL_GetGamepadTypeForID(id);
         name = SDL_GetGamepadNameForID(id);
@@ -255,15 +239,14 @@ void Service::add_device(DeviceId id)
     memcpy(info.guid.data(), guid.data, sizeof(guid.data));
     info.connected = true;
 
-    auto impl = std::make_shared<Device::Impl>();
-    impl->info = info;
+    auto impl = std::make_shared<Device::Impl>(info);
     {
         std::lock_guard<std::mutex> lock(mutex_);
         table_.emplace(id, std::move(impl));
         generation_++;
     }
     TRACE("added device %u %s %04x:%04x\n", (unsigned)id, info.name.c_str(), info.vid, info.pid);
-    notify_hotplug();
+    if (announce) notify_hotplug(true, info);
 }
 
 /* service thread */
@@ -276,14 +259,14 @@ void Service::remove_device(DeviceId id)
         auto it = table_.find(id);
         if (it == table_.end()) return;
         impl = it->second;
-        impl->info.connected = false;
+        impl->mark_disconnected();
         /* a referenced device stays until its last release; SDL keeps the handles valid */
-        if (!impl->refs) table_.erase(it);
+        if (!impl->refs()) table_.erase(it);
         generation_++;
     }
     TRACE("removed device %u\n", (unsigned)id);
     impl->signal_events();
-    notify_hotplug();
+    notify_hotplug(false, impl->info());
 }
 
 /* ---- Service: table ------------------------------------------------------------------------ */
@@ -299,7 +282,7 @@ void Service::prune(DeviceId id)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = table_.find(id);
-    if (it != table_.end() && !it->second->info.connected && !it->second->refs) table_.erase(it);
+    if (it != table_.end() && !it->second->connected() && !it->second->refs()) table_.erase(it);
 }
 
 void Service::record_counts(const DeviceInfo &device, const Counts &counts)
@@ -311,32 +294,32 @@ void Service::record_counts(const DeviceInfo &device, const Counts &counts)
 bool Service::ref(Device::Impl &impl)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!impl.info.connected) return false;
-    impl.refs++;
+    if (!impl.connected()) return false;
+    impl.add_ref();
     return true;
 }
 
 void Service::unref(Device::Impl &impl)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    impl.refs--;
+    impl.drop_ref();
 }
 
 bool Service::connected(const Device::Impl &impl)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    return impl.info.connected;
+    return impl.connected();
 }
 
 bool Service::referenced(const Device::Impl &impl)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    return impl.refs > 0;
+    return impl.refs() > 0;
 }
 
 DeviceInfo Service::snapshot(const Device::Impl &impl)
 {
-    DeviceInfo out = impl.info;
+    DeviceInfo out = impl.info();
     if (!out.counts)
     {
         auto it = counts_cache_.find(out.guid);
@@ -349,7 +332,6 @@ DeviceInfo Service::snapshot(const Device::Impl &impl)
 
 void Service::post(std::function<void()> fn)
 {
-    ensure_started();
     if (std::this_thread::get_id() == thread_id_)
     {
         fn();
@@ -366,7 +348,6 @@ void Service::post(std::function<void()> fn)
 
 void Service::run(std::function<void()> fn)
 {
-    ensure_started();
     if (std::this_thread::get_id() == thread_id_)
     {
         fn();
@@ -390,41 +371,38 @@ void Service::run(std::function<void()> fn)
 
 uint32_t Service::generation()
 {
-    ensure_started();
     return generation_.load();
 }
 
 std::vector<DeviceInfo> Service::list()
 {
-    ensure_started();
     std::lock_guard<std::mutex> lock(mutex_);
     std::vector<DeviceInfo> out;
     for (auto &entry : table_)
-        if (entry.second->info.connected) out.push_back(snapshot(*entry.second));
+        if (entry.second->connected()) out.push_back(snapshot(*entry.second));
     return out;
 }
 
 std::optional<DeviceInfo> Service::info(DeviceId id)
 {
-    ensure_started();
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = table_.find(id);
     if (it == table_.end()) return std::nullopt;
     return snapshot(*it->second);
 }
 
-void Service::set_hotplug_event(HANDLE event)
+uint64_t Service::subscribe_hotplug(HotplugCallback callback)
 {
     std::lock_guard<std::mutex> lock(hotplug_mutex_);
-    hotplug_event_ = event;
+    uint64_t token = next_hotplug_token_++;
+    hotplug_callbacks_.emplace(token, std::move(callback));
+    return token;
 }
 
-/* ---- Device::Impl ------------------------------------------------------------------------- */
-
-void Device::Impl::signal_events()
+void Service::unsubscribe_hotplug(uint64_t token)
 {
-    std::lock_guard<std::mutex> lock(events_mutex);
-    for (auto &entry : events) SetEvent(entry.second);
+    std::lock_guard<std::mutex> lock(hotplug_mutex_);
+    hotplug_callbacks_.erase(token);
 }
 
 /* ---- public API ---------------------------------------------------------------------------- */
@@ -449,9 +427,14 @@ std::optional<DeviceInfo> info(DeviceId id)
     return Service::instance().info(id);
 }
 
-void set_hotplug_event(HANDLE event)
+uint64_t subscribe_hotplug(HotplugCallback callback)
 {
-    Service::instance().set_hotplug_event(event);
+    return Service::instance().subscribe_hotplug(std::move(callback));
+}
+
+void unsubscribe_hotplug(uint64_t token)
+{
+    Service::instance().unsubscribe_hotplug(token);
 }
 
 } // namespace dows::input

@@ -10,41 +10,41 @@ namespace dows::input {
 
 void Device::Impl::haptic_close()
 {
-    if (haptic) SDL_CloseHaptic(haptic);
-    haptic = nullptr;
-    haptic_probed = false;
-    effect_support = 0;
-    rumble = RumbleBackend::none;
-    haptic_effect_id = 0;
-    memset(effect_ids, 0, sizeof(effect_ids));
+    if (haptic_) SDL_CloseHaptic(haptic_);
+    haptic_ = nullptr;
+    haptic_probed_ = false;
+    effect_support_ = 0;
+    rumble_ = RumbleBackend::none;
+    haptic_effect_id_ = 0;
+    memset(effect_ids_, 0, sizeof(effect_ids_));
 }
 
 void Device::Impl::haptic_ensure()
 {
-    if (haptic_probed || !open) return;
-    haptic_probed = true;
-    effect_support = 0;
-    rumble = RumbleBackend::none;
+    if (haptic_probed_ || !open_) return;
+    haptic_probed_ = true;
+    effect_support_ = 0;
+    rumble_ = RumbleBackend::none;
 
-    if (SDL_IsJoystickHaptic(joystick) && (haptic = SDL_OpenHapticFromJoystick(joystick)))
-        effect_support = SDL_GetHapticFeatures(haptic);
+    if (SDL_IsJoystickHaptic(joystick_) && (haptic_ = SDL_OpenHapticFromJoystick(joystick_)))
+        effect_support_ = SDL_GetHapticFeatures(haptic_);
 
     /* Priority: joystick rumble, then LEFTRIGHT effect, then haptic rumble. */
-    if (SDL_RumbleJoystick(joystick, 0, 0, 0)) /* zero-strength probe; stops nothing we started */
-        rumble = RumbleBackend::joystick;
-    else if (haptic && (effect_support & SDL_HAPTIC_LEFTRIGHT))
-        rumble = RumbleBackend::haptic_leftright;
-    else if (haptic && SDL_HapticRumbleSupported(haptic) && SDL_InitHapticRumble(haptic))
-        rumble = RumbleBackend::haptic_rumble;
+    if (SDL_RumbleJoystick(joystick_, 0, 0, 0)) /* zero-strength probe; stops nothing we started */
+        rumble_ = RumbleBackend::joystick;
+    else if (haptic_ && (effect_support_ & SDL_HAPTIC_LEFTRIGHT))
+        rumble_ = RumbleBackend::haptic_leftright;
+    else if (haptic_ && SDL_HapticRumbleSupported(haptic_) && SDL_InitHapticRumble(haptic_))
+        rumble_ = RumbleBackend::haptic_rumble;
 }
 
 void Device::Impl::haptic_rumble(uint16_t low, uint16_t high, unsigned duration_ms)
 {
     haptic_ensure();
 
-    if (rumble == RumbleBackend::joystick)
-        SDL_RumbleJoystick(joystick, low, high, duration_ms);
-    else if (rumble == RumbleBackend::haptic_leftright)
+    if (rumble_ == RumbleBackend::joystick)
+        SDL_RumbleJoystick(joystick_, low, high, duration_ms);
+    else if (rumble_ == RumbleBackend::haptic_leftright)
     {
         SDL_HapticEffect effect;
 
@@ -54,80 +54,67 @@ void Device::Impl::haptic_rumble(uint16_t low, uint16_t high, unsigned duration_
         effect.leftright.large_magnitude = low;
         effect.leftright.small_magnitude = high;
 
-        if (haptic_effect_id != 0) SDL_DestroyHapticEffect(haptic, haptic_effect_id);
-        haptic_effect_id = SDL_CreateHapticEffect(haptic, &effect);
-        if (haptic_effect_id != 0) SDL_RunHapticEffect(haptic, haptic_effect_id, 1);
+        if (haptic_effect_id_ != 0) SDL_DestroyHapticEffect(haptic_, haptic_effect_id_);
+        haptic_effect_id_ = SDL_CreateHapticEffect(haptic_, &effect);
+        if (haptic_effect_id_ != 0) SDL_RunHapticEffect(haptic_, haptic_effect_id_, 1);
     }
-    else if (rumble == RumbleBackend::haptic_rumble)
+    else if (rumble_ == RumbleBackend::haptic_rumble)
     {
         float magnitude = (low + high) / 2.0 / 32767.0;
-        SDL_PlayHapticRumble(haptic, magnitude, duration_ms);
+        SDL_PlayHapticRumble(haptic_, magnitude, duration_ms);
     }
-}
-
-void Device::Impl::haptic_rumble_triggers(uint16_t left, uint16_t right, unsigned duration_ms)
-{
-    haptic_ensure();
-    if (rumble == RumbleBackend::joystick)
-        SDL_RumbleJoystickTriggers(joystick, left, right, duration_ms);
 }
 
 void Device::Impl::haptic_rumble_stop()
 {
     haptic_ensure();
-    if (rumble == RumbleBackend::joystick)
+    if (rumble_ == RumbleBackend::joystick)
     {
-        SDL_RumbleJoystick(joystick, 0, 0, 0);
-        SDL_RumbleJoystickTriggers(joystick, 0, 0, 0);
+        SDL_RumbleJoystick(joystick_, 0, 0, 0);
+        SDL_RumbleJoystickTriggers(joystick_, 0, 0, 0);
     }
-    else if (rumble == RumbleBackend::haptic_leftright) SDL_StopHapticEffects(haptic);
-    else if (rumble == RumbleBackend::haptic_rumble) SDL_StopHapticRumble(haptic);
+    else if (rumble_ == RumbleBackend::haptic_leftright) SDL_StopHapticEffects(haptic_);
+    else if (rumble_ == RumbleBackend::haptic_rumble) SDL_StopHapticRumble(haptic_);
 }
 
 void Device::Impl::haptic_set_gain(uint8_t percent)
 {
     haptic_ensure();
-    if (haptic) SDL_SetHapticGain(haptic, percent);
-}
-
-void Device::Impl::haptic_set_autocenter(uint8_t percent)
-{
-    haptic_ensure();
-    if (haptic) SDL_SetHapticAutocenter(haptic, percent);
+    if (haptic_) SDL_SetHapticGain(haptic_, percent);
 }
 
 void Device::Impl::haptic_effect_control(uint8_t index, EffectControl control, uint8_t iterations)
 {
     haptic_ensure();
-    if (!haptic) return;
-    int id = effect_ids[index];
+    if (!haptic_) return;
+    int id = effect_ids_[index];
     if (id == 0) return;
 
     switch (control)
     {
     case EffectControl::start_solo:
-        SDL_StopHapticEffects(haptic);
+        SDL_StopHapticEffects(haptic_);
         [[fallthrough]];
     case EffectControl::start:
-        SDL_RunHapticEffect(haptic, id, (iterations == 0xff ? SDL_HAPTIC_INFINITY : iterations));
+        SDL_RunHapticEffect(haptic_, id, (iterations == 0xff ? SDL_HAPTIC_INFINITY : iterations));
         break;
-    case EffectControl::stop: SDL_StopHapticEffect(haptic, id); break;
+    case EffectControl::stop: SDL_StopHapticEffect(haptic_, id); break;
     }
 }
 
 void Device::Impl::haptic_effect_destroy(uint8_t index)
 {
-    if (!haptic || effect_ids[index] == 0) return;
-    SDL_StopHapticEffect(haptic, effect_ids[index]);
-    SDL_DestroyHapticEffect(haptic, effect_ids[index]);
-    effect_ids[index] = 0;
+    if (!haptic_ || effect_ids_[index] == 0) return;
+    SDL_StopHapticEffect(haptic_, effect_ids_[index]);
+    SDL_DestroyHapticEffect(haptic_, effect_ids_[index]);
+    effect_ids_[index] = 0;
 }
 
 bool Device::Impl::haptic_effect_playing(uint8_t index)
 {
-    if (!haptic || effect_ids[index] == 0) return false;
-    if (!(effect_support & SDL_HAPTIC_STATUS)) return true;
-    return SDL_GetHapticEffectStatus(haptic, effect_ids[index]);
+    if (!haptic_ || effect_ids_[index] == 0) return false;
+    if (!(effect_support_ & SDL_HAPTIC_STATUS)) return true;
+    return SDL_GetHapticEffectStatus(haptic_, effect_ids_[index]);
 }
 
 bool Device::Impl::haptic_build_effect(const EffectParams &params, SDL_HapticEffect &effect)
@@ -144,7 +131,7 @@ bool Device::Impl::haptic_build_effect(const EffectParams &params, SDL_HapticEff
     }
 
     /* The first direction we get from PID is in polar coordinate space, so we need to
-     * remove 90° to make it match SDL spherical coordinates. */
+     * remove 90 degrees to make it match SDL spherical coordinates. */
     direction = (params.direction[0] + 27000) % 36000;
 
     const Uint32 length = (params.duration == 0xffff ? SDL_HAPTIC_INFINITY : params.duration);
@@ -178,7 +165,6 @@ bool Device::Impl::haptic_build_effect(const EffectParams &params, SDL_HapticEff
         effect.constant.level = (params.constant_force.magnitude * params.gain_percent) / 100;
         break;
 
-    /* According to the SDL documentation, ramp effect doesn't support SDL_HAPTIC_INFINITY. */
     case EffectType::ramp:
         effect.ramp.length = params.duration;
         effect.ramp.delay = params.start_delay;
@@ -198,14 +184,14 @@ bool Device::Impl::haptic_build_effect(const EffectParams &params, SDL_HapticEff
 void Device::Impl::haptic_effect_update(uint8_t index, const EffectParams &params)
 {
     haptic_ensure();
-    if (!haptic) return;
+    if (!haptic_) return;
 
-    int id = effect_ids[index];
+    int id = effect_ids_[index];
     SDL_HapticEffect effect;
     if (!haptic_build_effect(params, effect)) return;
 
-    if (id == 0) effect_ids[index] = SDL_CreateHapticEffect(haptic, &effect);
-    else SDL_UpdateHapticEffect(haptic, id, &effect);
+    if (id == 0) effect_ids_[index] = SDL_CreateHapticEffect(haptic_, &effect);
+    else SDL_UpdateHapticEffect(haptic_, id, &effect);
 }
 
 } // namespace dows::input

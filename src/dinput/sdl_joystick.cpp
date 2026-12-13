@@ -1,25 +1,3 @@
-/*
- * DirectInput joystick backend on top of the dows input service (see docs/input-service-spec.md).
- * Replaces the HID based joystick_hid.c: the device layout is derived from SDL's own view of the
- * device (a fixed layout for mapped gamepads, SDL's axis/hat/button counts for raw joysticks).
- *
- * Copyright 2021 Rémi Bernon for CodeWeavers
- *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 2.1 of the License, or (at your option) any later version.
- *
- * This library is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
- *
- * You should have received a copy of the GNU Lesser General Public
- * License along with this library; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
- */
-
 #include "sdl_joystick_private.hpp"
 
 #include "initguid.h"
@@ -423,7 +401,7 @@ HRESULT acquire(IDirectInputDevice8W *iface)
     Joystick &joystick = *joystick_from(iface);
 
     if (joystick.device) return DI_OK;
-    if (!(joystick.device = dows::input::acquire( joystick.info.id ))) return DIERR_UNPLUGGED;
+    if (!(joystick.device = dows::input::Device::acquire( joystick.info.id ))) return DIERR_UNPLUGGED;
 
     joystick.device.set_event( joystick.read_event );
     /* SDL emits no event for a state that already holds (a held button), read it right away */
@@ -587,16 +565,16 @@ bool read_raw_state(const Device &device, const Layout &layout, RawState &state)
             SDL_GAMEPAD_BUTTON_DPAD_LEFT,
         };
 
-        state.axes[0] = gamepad_axis(device, SDL_GAMEPAD_AXIS_LEFTX);
-        state.axes[1] = gamepad_axis(device, SDL_GAMEPAD_AXIS_LEFTY);
-        state.axes[2] = gamepad_axis(device, SDL_GAMEPAD_AXIS_RIGHTX);
-        state.axes[3] = gamepad_axis(device, SDL_GAMEPAD_AXIS_RIGHTY);
+        state.axes[0] = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
+        state.axes[1] = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY);
+        state.axes[2] = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTX);
+        state.axes[3] = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTY);
         state.axes[4] = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
         state.axes[5] = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
-        for (int i = 0; i < gamepad_buttons; i++) state.buttons[i] = gamepad_button(device, buttons[i]) ? 0x80 : 0;
+        for (int i = 0; i < gamepad_buttons; i++) state.buttons[i] = SDL_GetGamepadButton(gamepad, buttons[i]) ? 0x80 : 0;
 
-        const int x = gamepad_button(device, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) - gamepad_button(device, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
-        const int y = gamepad_button(device, SDL_GAMEPAD_BUTTON_DPAD_DOWN) - gamepad_button(device, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        const int x = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) - SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+        const int y = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) - SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_UP);
         state.hats[0] = hat_from_xy(x, y);
     }
     else
@@ -738,7 +716,7 @@ HRESULT hid_joystick_create_device(struct dinput *dinput, const GUID *guid, IDir
      * its haptic capabilities */
     FfbCaps ffb;
     {
-        Device probe = dows::input::acquire( found.sdl_id );
+        Device probe = dows::input::Device::acquire( found.sdl_id );
         if (!probe) return DIERR_UNPLUGGED;
         ffb = query_ffb( probe );
     }

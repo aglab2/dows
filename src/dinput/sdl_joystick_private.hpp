@@ -71,22 +71,20 @@ private:
 
 enum class Kind
 {
-    joystick,    /* any other raw joystick */
-    gamepad,     /* mapped gamepad, visible to xinput as well */
+    joystick,
+    gamepad,
     wheel,
     flight,
-    raw_gamepad, /* unmapped joystick that SDL says is a gamepad */
+    raw_gamepad,
 };
 
-/* The objects of a device, in the dinput order: axes, hats, buttons. */
 struct Layout
 {
     Kind kind = Kind::joystick;
-    bool has_counts = false; /* raw joysticks: unknown until the first activation */
+    bool has_counts = false;
     int axes = 0, hats = 0, buttons = 0;
 };
 
-/* the absolute axes of a raw joystick, in SDL order */
 constexpr std::array<USHORT, 8> absolute_axis_usages =
 {
     HID_USAGE_GENERIC_X, HID_USAGE_GENERIC_Y, HID_USAGE_GENERIC_Z, HID_USAGE_GENERIC_RX,
@@ -149,15 +147,10 @@ struct Joystick : dinput_device
 Joystick *joystick_from(IDirectInputDevice8W *iface);
 bool is_exclusively_acquired(const Joystick &joystick);
 
-/* Calls `callback` on the objects matching the filter, DIENUM_STOP or DIENUM_CONTINUE as it answers. */
-HRESULT enum_joystick_objects(IDirectInputDevice8W *iface, const DIPROPHEADER *filter, DWORD flags,
-                              enum_object_callback callback, void *data);
-
-/* ---- force feedback (sdl_effect.cpp) ------------------------------------------------------- */
+HRESULT enum_joystick_objects(IDirectInputDevice8W *iface, const DIPROPHEADER *filter, DWORD flags, enum_object_callback callback, void *data);
 
 HRESULT get_effect_info(IDirectInputDevice8W *iface, DIEFFECTINFOW *info, const GUID *guid);
 HRESULT create_effect(IDirectInputDevice8W *iface, IDirectInputEffect **out);
-HRESULT enum_created_effect_objects(IDirectInputDevice8W *iface, LPDIENUMCREATEDEFFECTOBJECTSCALLBACK callback,
-                                    void *context, DWORD flags);
+HRESULT enum_created_effect_objects(IDirectInputDevice8W *iface, LPDIENUMCREATEDEFFECTOBJECTSCALLBACK callback, void *context, DWORD flags);
 
 } // namespace dinput_sdl
