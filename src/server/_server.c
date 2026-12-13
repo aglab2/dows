@@ -29,9 +29,11 @@ int config_dir_fd = -1;    /* file descriptor for the config dir */
 
 static pthread_mutex_t g_mutex = PTHREAD_MUTEX_INITIALIZER;
 
+extern void set_current_time();
 void dows_server_lock()
 {
     pthread_mutex_lock(&g_mutex);
+    set_current_time();
 }
 
 void dows_server_unlock()
@@ -282,7 +284,6 @@ static void* server_thread(void * _)
 }
 
 extern void init_epoll(void);
-extern void set_current_time();
 extern void init_memory();
 extern void init_directories();
 void dows_server_init()
@@ -294,6 +295,8 @@ void dows_server_init()
     init_directories();
     init_threading();
     init_registry();
+
+    server_start_time = current_time;
 
     pthread_t thrId;
     pthread_create(&thrId, NULL, server_thread, NULL);

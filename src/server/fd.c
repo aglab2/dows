@@ -579,8 +579,6 @@ static inline void main_loop_epoll(void)
     dows_server_lock();
     while (active_users)
     {
-        set_current_time();
-
         timeout = get_next_timeout( &ts );
 
         if (!active_users) break;  /* last user removed by a timeout */
@@ -600,8 +598,6 @@ static inline void main_loop_epoll(void)
             ret = epoll_wait( epoll_fd, events, ARRAY_SIZE( events ), timeout );
 
         dows_server_lock();
-
-        set_current_time();
 
         /* put the events into the pollfd array first, like poll does */
         for (i = 0; i < ret; i++)
@@ -1019,9 +1015,6 @@ void main_loop(void)
 #else
 void dows_server_drain()
 {
-    set_current_time();
-    server_start_time = current_time;
-
     main_loop_epoll();
 }
 #endif
