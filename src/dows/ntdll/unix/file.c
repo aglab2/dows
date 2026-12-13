@@ -1404,8 +1404,8 @@ static int fd_get_file_info( HANDLE handle, int fd, unsigned int options,
 #ifdef ENOATTR
         if (errno == ENOATTR) return ret;
 #endif
-        WARN( "Failed to get extended attribute " SAMBA_XATTR_DOS_ATTRIB ". errno %d (%s)\n",
-              errno, strerror( errno ) );
+        // WARN( "Failed to get extended attribute " SAMBA_XATTR_DOS_ATTRIB ". errno %d (%s)\n",
+        //       errno, strerror( errno ) );
     }
     return ret;
 }
@@ -4391,7 +4391,7 @@ NTSTATUS WINAPI NtCreateFile( HANDLE *handle, ACCESS_MASK access, OBJECT_ATTRIBU
         status = open_unix_file( handle, unix_name, access, &new_attr, attributes,
                                  sharing, disposition, options, ea_buffer, ea_length );
     }
-    else WARN( "%s not found (%x)\n", debugstr_us(attr->ObjectName), status );
+    // else WARN( "%s not found (%x)\n", debugstr_us(attr->ObjectName), status );
 
     if (status == STATUS_SUCCESS)
     {
