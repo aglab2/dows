@@ -1,6 +1,7 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#include <string.h>
 #include <strings.h>
 
 #include <fstream>
@@ -18,8 +19,6 @@
 WINE_DEFAULT_DEBUG_CHANNEL(profile);
 
 namespace {
-
-std::mutex g_profile_mutex;
 
 std::string trim(const std::string &s)
 {
@@ -56,6 +55,19 @@ bool parse_key(const std::string &line, std::string &key)
     return true;
 }
 
+std::vector<std::string> read_lines(const char *path)
+{
+    std::vector<std::string> lines;
+    std::ifstream in(path, std::ios::binary);
+    std::string line;
+    while (std::getline(in, line))
+    {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        lines.push_back(line);
+    }
+    return lines;
+}
+
 } // namespace
 
 WINBASEAPI BOOL WINAPI WritePrivateProfileStringA(LPCSTR section, LPCSTR key, LPCSTR value, LPCSTR path)
@@ -70,16 +82,7 @@ WINBASEAPI BOOL WINAPI WritePrivateProfileStringA(LPCSTR section, LPCSTR key, LP
         return TRUE;
     }
 
-    std::vector<std::string> lines;
-    {
-        std::ifstream in(path, std::ios::binary);
-        std::string line;
-        while (std::getline(in, line))
-        {
-            if (!line.empty() && line.back() == '\r') line.pop_back();
-            lines.push_back(line);
-        }
-    }
+    std::vector<std::string> lines = read_lines(path);
 
     // Locate the section: [start, end) covers its header and body.
     size_t start = lines.size(), end = lines.size();
@@ -154,4 +157,85 @@ WINBASEAPI BOOL WINAPI WritePrivateProfileStringA(LPCSTR section, LPCSTR key, LP
         return FALSE;
     }
     return TRUE;
+}
+
+WINBASEAPI INT WINAPI GetPrivateProfileStringA(LPCSTR section, LPCSTR key, LPCSTR def, LPSTR buffer, UINT size, LPCSTR path)
+{
+    if (!buffer || !size) return 0;
+
+    std::string result;
+    bool multi = !section || !key; // result is a double-NUL terminated list
+    bool found = false;
+
+    {
+        std::vector<std::string> lines;
+        if (path) lines = read_lines(path);
+
+        bool in_section = false;
+        for (const std::string &line : lines)
+        {
+            std::string name, k;
+            if (parse_section(line, name))
+            {
+                if (!section)
+                {
+                    result.append(name).push_back('\0');
+                    found = true;
+                    continue;
+                }
+                if (in_section) break;
+                in_section = iequals(name, section);
+                continue;
+            }
+            if (!section || !in_section || !parse_key(line, k)) continue;
+
+            if (!key)
+            {
+                result.append(k).push_back('\0');
+                found = true;
+            }
+            else if (iequals(k, key))
+            {
+                std::string t = trim(line);
+                std::string v = trim(t.substr(t.find('=') + 1));
+                if (v.size() >= 2 && (v[0] == '"' || v[0] == '\'') && v.back() == v[0])
+                    v = v.substr(1, v.size() - 2);
+                result = v;
+                found = true;
+                break;
+            }
+        }
+    }
+
+    if (!found)
+    {
+        multi = false;
+        result = def ? def : "";
+    }
+
+    if (multi)
+    {
+        // Need room for the final extra NUL terminator.
+        if (size < 2)
+        {
+            buffer[0] = 0;
+            return 0;
+        }
+        size_t n = result.size();
+        if (n > size - 2)
+        {
+            n = size - 2;
+            result.resize(n);
+        }
+        memcpy(buffer, result.data(), n);
+        buffer[n] = 0;
+        buffer[n + 1] = 0;
+        return (INT)n;
+    }
+
+    size_t n = result.size();
+    if (n > size - 1) n = size - 1;
+    memcpy(buffer, result.data(), n);
+    buffer[n] = 0;
+    return (INT)n;
 }
