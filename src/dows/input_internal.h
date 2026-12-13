@@ -1,4 +1,3 @@
-/* Internal declarations shared by the input service translation units. */
 #pragma once
 
 #include "input.h"
@@ -19,22 +18,16 @@
 
 namespace dows::input {
 
-/* Which API delivers simple rumble for a device. Kept separate from SDL's SDL_HAPTIC_* feature mask
- * so that SDL adding new feature bits can never collide with our state. */
 enum class RumbleBackend : uint8_t
 {
     none,
-    joystick,        /* SDL_RumbleJoystick / SDL_RumbleJoystickTriggers */
+    joystick,         /* SDL_RumbleJoystick / SDL_RumbleJoystickTriggers */
     haptic_leftright, /* SDL_HAPTIC_LEFTRIGHT effect on the haptic device */
-    haptic_rumble,   /* SDL_PlayHapticRumble on the haptic device */
+    haptic_rumble,    /* SDL_PlayHapticRumble on the haptic device */
 };
 
-/* Only SDL's own feature bits, referenced by name; never OR anything of ours into this mask. */
-constexpr uint32_t SupportPhysical = SDL_HAPTIC_CONSTANT | SDL_HAPTIC_RAMP | SDL_HAPTIC_SINE | SDL_HAPTIC_TRIANGLE |
-                                     SDL_HAPTIC_SAWTOOTHUP | SDL_HAPTIC_SAWTOOTHDOWN | SDL_HAPTIC_SPRING |
-                                     SDL_HAPTIC_DAMPER | SDL_HAPTIC_INERTIA | SDL_HAPTIC_FRICTION | SDL_HAPTIC_CUSTOM;
+constexpr uint32_t SupportPhysical = SDL_HAPTIC_CONSTANT | SDL_HAPTIC_RAMP | SDL_HAPTIC_SINE;
 
-/* One device table entry; also the shared state behind every Device handle. */
 struct Device::Impl
 {
     /* protected by the Service table lock; access through Service methods */
@@ -72,7 +65,6 @@ struct Device::Impl
     void haptic_rumble(uint16_t low, uint16_t high, unsigned duration_ms);
     void haptic_rumble_triggers(uint16_t left, uint16_t right, unsigned duration_ms);
     void haptic_rumble_stop();
-    void haptic_control(HapticControl control);
     void haptic_set_gain(uint8_t percent);
     void haptic_set_autocenter(uint8_t percent);
     void haptic_effect_update(uint8_t index, const EffectParams &params);

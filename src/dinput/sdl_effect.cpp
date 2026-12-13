@@ -1,24 +1,3 @@
-/*
- * DirectInput force feedback effects of the joystick backend (sdl_joystick.cpp): the IDirectInputEffect
- * objects keep what the application set and hand the converted effect to the dows input service.
- *
- * Copyright 2022 Rémi Bernon for CodeWeavers
- *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 2.1 of the License, or (at your option) any later version.
- *
- * This library is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
- *
- * You should have received a copy of the GNU Lesser General Public
- * License along with this library; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
- */
-
 #include "sdl_joystick_private.hpp"
 
 #include <new>
@@ -40,11 +19,9 @@ struct Effect : IDirectInputEffect
 
     std::vector<DWORD> axes;
     std::vector<LONG> directions;
-    std::vector<DICONDITION> condition; /* one per axis */
+    DIPERIODIC periodic{};
     DICONSTANTFORCE constant_force{};
     DIRAMPFORCE ramp_force{};
-    DIENVELOPE envelope{};
-    DIPERIODIC periodic{};
     DIEFFECT params{};
     DWORD modified = ~0u;
     DWORD flags = 0;
@@ -65,67 +42,41 @@ struct EffectName
 
 const EffectName effect_names[] =
 {
-    {EffectType::custom, GUID_CustomForce, L"GUID_CustomForce"},
+    {EffectType::sine          , GUID_Sine         , L"GUID_Sine"},
     {EffectType::constant_force, GUID_ConstantForce, L"GUID_ConstantForce"},
-    {EffectType::ramp, GUID_RampForce, L"GUID_RampForce"},
-    {EffectType::square, GUID_Square, L"GUID_Square"},
-    {EffectType::sine, GUID_Sine, L"GUID_Sine"},
-    {EffectType::triangle, GUID_Triangle, L"GUID_Triangle"},
-    {EffectType::sawtooth_up, GUID_SawtoothUp, L"GUID_SawtoothUp"},
-    {EffectType::sawtooth_down, GUID_SawtoothDown, L"GUID_SawtoothDown"},
-    {EffectType::spring, GUID_Spring, L"GUID_Spring"},
-    {EffectType::damper, GUID_Damper, L"GUID_Damper"},
-    {EffectType::inertia, GUID_Inertia, L"GUID_Inertia"},
-    {EffectType::friction, GUID_Friction, L"GUID_Friction"},
+    {EffectType::ramp          , GUID_RampForce    , L"GUID_RampForce"},
 };
 
 EffectType effect_type_of(const GUID &guid)
 {
     for (const EffectName &entry : effect_names)
         if (same_guid(entry.guid, guid)) return entry.type;
-    return EffectType::none;
+
+    abort();
 }
 
 const EffectName *find_effect_name(EffectType type)
 {
     for (const EffectName &entry : effect_names)
         if (entry.type == type) return &entry;
+
     return nullptr;
 }
 
 bool is_periodic(EffectType type)
 {
-    switch (type)
-    {
-    case EffectType::sine:
-    case EffectType::square:
-    case EffectType::triangle:
-    case EffectType::sawtooth_up:
-    case EffectType::sawtooth_down:
-        return true;
-    default:
-        return false;
-    }
+    return type == EffectType::sine;
 }
 
-bool is_condition(EffectType type)
+void require_cartesian(DWORD direction_flags)
 {
-    switch (type)
-    {
-    case EffectType::spring:
-    case EffectType::damper:
-    case EffectType::inertia:
-    case EffectType::friction:
-        return true;
-    default:
-        return false;
-    }
+    if (direction_flags & (DIEFF_POLAR | DIEFF_SPHERICAL))
+        abort();
 }
 
 bool is_effect_type_supported(const Joystick &joystick, EffectType type)
 {
-    return joystick.ffb.supported && type > EffectType::none && type < EffectType::custom &&
-           (joystick.ffb.type_mask & (1u << static_cast<unsigned int>(type)));
+    return joystick.ffb.supported && type != EffectType::none && (joystick.ffb.type_mask & (1u << static_cast<unsigned int>(type)));
 }
 
 Effect &effect_from(IDirectInputEffect *iface)
@@ -241,9 +192,8 @@ HRESULT WINAPI effect_Initialize(IDirectInputEffect *iface, HINSTANCE inst, DWOR
     if (!is_effect_type_supported( effect.joystick, type )) return DIERR_DEVICENOTREG;
 
     if (is_periodic( type )) effect.params.lpvTypeSpecificParams = &effect.periodic;
-    else if (is_condition( type )) effect.params.lpvTypeSpecificParams = effect.condition.data();
     else if (type == EffectType::constant_force) effect.params.lpvTypeSpecificParams = &effect.constant_force;
-    else if (type == EffectType::ramp) effect.params.lpvTypeSpecificParams = &effect.ramp_force;
+    else effect.params.lpvTypeSpecificParams = &effect.ramp_force;
 
     effect.type = type;
     effect.pid.effect_type = type;
@@ -294,15 +244,15 @@ HRESULT WINAPI effect_GetParameters(IDirectInputEffect *iface, DIEFFECT *params,
     if (flags & DIEP_DIRECTION)
     {
         if (!direction_flags) return DIERR_INVALIDPARAM;
+        require_cartesian( direction_flags );
 
         const ULONG count = params->cAxes = effect.params.cAxes;
-        if (!count) params->dwFlags &= ~(DIEFF_CARTESIAN | DIEFF_POLAR | DIEFF_SPHERICAL);
-        if ((direction_flags & DIEFF_POLAR) && count != 2) return DIERR_INVALIDPARAM;
+        if (!count) params->dwFlags &= ~DIEFF_CARTESIAN;
         if (capacity < params->cAxes) return DIERR_MOREDATA;
 
         if (!count) params->rglDirection = nullptr;
         else if (!params->rglDirection) return DIERR_INVALIDPARAM;
-        else convert_directions( effect.params, *params );
+        else std::copy_n( effect.params.rglDirection, count, params->rglDirection );
     }
 
     if (flags & DIEP_TYPESPECIFICPARAMS)
@@ -322,8 +272,7 @@ HRESULT WINAPI effect_GetParameters(IDirectInputEffect *iface, DIEFFECT *params,
     {
         if (!params->lpEnvelope) return E_POINTER;
         if (params->lpEnvelope->dwSize != sizeof(DIENVELOPE)) return DIERR_INVALIDPARAM;
-        if (!effect.params.lpEnvelope) params->lpEnvelope = nullptr;
-        else std::memcpy( params->lpEnvelope, effect.params.lpEnvelope, sizeof(DIENVELOPE) );
+        params->lpEnvelope = nullptr;
     }
 
     if (flags & DIEP_DURATION) params->dwDuration = effect.params.dwDuration;
@@ -356,27 +305,11 @@ HRESULT check_type_specific_params(const Effect &effect, const DIEFFECT &params)
     switch (effect.type)
     {
     case EffectType::sine:
-    case EffectType::square:
-    case EffectType::triangle:
-    case EffectType::sawtooth_up:
-    case EffectType::sawtooth_down:
         return params.cbTypeSpecificParams == sizeof(DIPERIODIC) ? DI_OK : DIERR_INVALIDPARAM;
-    case EffectType::spring:
-    case EffectType::damper:
-    case EffectType::inertia:
-    case EffectType::friction:
-        if (params.cbTypeSpecificParams > effect.condition.size() * sizeof(DICONDITION)) return DIERR_INVALIDPARAM;
-        if (params.cbTypeSpecificParams != sizeof(DICONDITION) && effect.params.cAxes &&
-            params.cbTypeSpecificParams != effect.params.cAxes * sizeof(DICONDITION))
-            return DIERR_INVALIDPARAM;
-        return DI_OK;
     case EffectType::constant_force:
         return params.cbTypeSpecificParams == sizeof(DICONSTANTFORCE) ? DI_OK : DIERR_INVALIDPARAM;
     case EffectType::ramp:
         return params.cbTypeSpecificParams == sizeof(DIRAMPFORCE) ? DI_OK : DIERR_INVALIDPARAM;
-    case EffectType::custom:
-        FIXME( "custom force data not implemented!\n" );
-        return DIERR_UNSUPPORTED;
     case EffectType::none:
         break;
     }
@@ -420,12 +353,11 @@ HRESULT WINAPI effect_SetParameters(IDirectInputEffect *iface, const DIEFFECT *p
     if (flags & DIEP_DIRECTION)
     {
         if (!direction_flags) return DIERR_INVALIDPARAM;
+        require_cartesian( direction_flags );
         if (!params->rglDirection) return DIERR_INVALIDPARAM;
 
         const ULONG count = mine.cAxes;
-        if (params->cAxes < count) return DIERR_INVALIDPARAM;
-        if ((direction_flags & DIEFF_POLAR) && count != 2) return DIERR_INVALIDPARAM;
-        if ((direction_flags & DIEFF_CARTESIAN) && params->cAxes != count) return DIERR_INVALIDPARAM;
+        if (params->cAxes != count) return DIERR_INVALIDPARAM;
 
         mine.dwFlags &= ~(DIEFF_CARTESIAN | DIEFF_POLAR | DIEFF_SPHERICAL);
         mine.dwFlags |= direction_flags;
@@ -448,12 +380,7 @@ HRESULT WINAPI effect_SetParameters(IDirectInputEffect *iface, const DIEFFECT *p
     if (!(flags & DIEP_ENVELOPE))
         TRACE( "Keeping previous effect envelope\n" );
     else if (params->lpEnvelope)
-    {
-        if (params->lpEnvelope->dwSize != sizeof(DIENVELOPE)) return DIERR_INVALIDPARAM;
-        mine.lpEnvelope = &effect.envelope;
-        if (std::memcmp( mine.lpEnvelope, params->lpEnvelope, sizeof(DIENVELOPE) )) effect.modified |= DIEP_ENVELOPE;
-        std::memcpy( mine.lpEnvelope, params->lpEnvelope, sizeof(DIENVELOPE) );
-    }
+        abort();
     else
     {
         flags &= ~DIEP_ENVELOPE;
@@ -545,13 +472,10 @@ HRESULT WINAPI effect_Download(IDirectInputEffect *iface)
         EffectSource source;
         source.type = effect.type;
         source.modified = effect.modified;
-        source.flags = effect.flags;
         source.params = &effect.params;
         source.periodic = &effect.periodic;
-        source.condition = effect.condition;
         source.constant_force = &effect.constant_force;
         source.ramp_force = &effect.ramp_force;
-        source.envelope = &effect.envelope;
         source.direction_count = joystick.ffb.axes;
 
         convert_effect( effect.pid, source );
@@ -679,9 +603,7 @@ Effect::Effect(Joystick &joystick_) : joystick(joystick_)
     lpVtbl = &effect_vtbl;
     axes.resize(axis_capacity);
     directions.resize(axis_capacity);
-    condition.resize(axis_capacity);
 
-    envelope.dwSize = sizeof(DIENVELOPE);
     params.dwSize = sizeof(DIEFFECT);
     params.rgdwAxes = axes.data();
     params.rglDirection = directions.data();
@@ -699,20 +621,13 @@ HRESULT get_effect_info(IDirectInputDevice8W *iface, DIEFFECTINFOW *info, const 
 
     /* every field of the PID reports winebus exposes exists, see hid_device_add_physical */
     info->dwDynamicParams = DIEP_TYPESPECIFICPARAMS | DIEP_AXES | DIEP_DURATION | DIEP_GAIN | DIEP_SAMPLEPERIOD |
-                            DIEP_STARTDELAY | DIEP_DIRECTION;
+                            DIEP_STARTDELAY | DIEP_DIRECTION | DIEP_TRIGGERBUTTON | DIEP_TRIGGERREPEATINTERVAL;
 
     ULONG type;
     if (is_periodic( effect )) type = DIEFT_PERIODIC;
-    else if (is_condition( effect )) type = DIEFT_CONDITION | DIEFT_SATURATION | DIEFT_DEADBAND;
     else if (effect == EffectType::constant_force) type = DIEFT_CONSTANTFORCE;
     else type = DIEFT_RAMPFORCE;
     type |= DIEFT_STARTDELAY;
-
-    if (DIEFT_GETTYPE( type ) != DIEFT_CONDITION)
-    {
-        info->dwDynamicParams |= DIEP_ENVELOPE | DIEP_TRIGGERBUTTON | DIEP_TRIGGERREPEATINTERVAL;
-        type |= DIEFT_FFATTACK | DIEFT_FFFADE;
-    }
 
     info->guid = *guid;
     info->dwEffType = type;

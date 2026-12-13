@@ -141,7 +141,6 @@ struct Joystick : dinput_device
     FfbCaps ffb;
     std::bitset<dows::input::MaxEffects> effect_in_use; /* slot 0 is not an effect */
     std::vector<Effect *> effects;
-    bool ffb_paused = false, ffb_actuators_on = false;
 
     IDirectInputDevice8W *iface() { return &IDirectInputDevice8W_iface; }
     unsigned int ffb_axes() const;

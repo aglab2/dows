@@ -223,13 +223,6 @@ uint32_t Device::supported_effect_types() const
         const uint32_t s = impl_->effect_support;
         auto set = [&](EffectType t, uint32_t flag) { if (s & flag) mask |= 1u << (unsigned)t; };
         set(EffectType::sine, SDL_HAPTIC_SINE);
-        set(EffectType::triangle, SDL_HAPTIC_TRIANGLE);
-        set(EffectType::sawtooth_up, SDL_HAPTIC_SAWTOOTHUP);
-        set(EffectType::sawtooth_down, SDL_HAPTIC_SAWTOOTHDOWN);
-        set(EffectType::spring, SDL_HAPTIC_SPRING);
-        set(EffectType::damper, SDL_HAPTIC_DAMPER);
-        set(EffectType::inertia, SDL_HAPTIC_INERTIA);
-        set(EffectType::friction, SDL_HAPTIC_FRICTION);
         set(EffectType::constant_force, SDL_HAPTIC_CONSTANT);
         set(EffectType::ramp, SDL_HAPTIC_RAMP);
     });
@@ -275,13 +268,6 @@ bool Device::effect_playing(uint8_t index)
         if (impl_->open) ret = impl_->haptic_effect_playing(index);
     });
     return ret;
-}
-
-void Device::haptic_control(HapticControl control)
-{
-    Service::instance().post([impl = impl_, control] {
-        if (impl->open) impl->haptic_control(control);
-    });
 }
 
 void Device::haptic_set_gain(uint8_t percent)

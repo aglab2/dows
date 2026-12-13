@@ -41,32 +41,12 @@ struct DeviceInfo
     bool is_gamepad() const { return gamepad_type.has_value(); }
 };
 
-/* Parameters of one haptic effect, in the units wine's PID layer used (see input_haptic.cpp). */
 enum class EffectType
 {
     none,
     sine,
-    square,
-    triangle,
-    sawtooth_up,
-    sawtooth_down,
-    spring,
-    damper,
-    inertia,
-    friction,
     constant_force,
-    ramp,
-    custom
-};
-
-struct EffectCondition
-{
-    int16_t center_point_offset = 0;
-    int16_t positive_coefficient = 0;
-    int16_t negative_coefficient = 0;
-    uint16_t positive_saturation = 0;
-    uint16_t negative_saturation = 0;
-    uint16_t dead_band = 0;
+    ramp
 };
 
 struct EffectParams
@@ -77,15 +57,11 @@ struct EffectParams
     uint16_t trigger_button = 0xffff;
     uint16_t trigger_repeat_interval = 0;
     uint8_t gain_percent = 100;
-    int32_t direction[2] = {0, 0}; /* 1/100 degree, PID polar space */
-    struct
-    {
-        uint16_t attack_level = 0, attack_time = 0, fade_level = 0, fade_time = 0;
-    } envelope;
+    int32_t direction[2] = {0, 0}; /* spherical, 1/100 degree */
     struct
     {
         int16_t magnitude = 0, offset = 0;
-        uint16_t phase = 0, period = 0;
+        uint16_t phase = 0, period = 0; /* period in ms */
     } periodic;
     struct
     {
@@ -95,18 +71,6 @@ struct EffectParams
     {
         int16_t ramp_start = 0, ramp_end = 0;
     } ramp_force;
-    EffectCondition condition[3];
-    int condition_count = 0;
-};
-
-enum class HapticControl
-{
-    enable_actuators,
-    disable_actuators,
-    stop_all,
-    reset,
-    pause,
-    continue_
 };
 
 enum class EffectControl
@@ -170,7 +134,6 @@ public:
     void effect_control(uint8_t index, EffectControl control, uint8_t iterations);
     void effect_destroy(uint8_t index);
     bool effect_playing(uint8_t index);
-    void haptic_control(HapticControl control);
     void haptic_set_gain(uint8_t percent);
     void haptic_set_autocenter(uint8_t percent);
 

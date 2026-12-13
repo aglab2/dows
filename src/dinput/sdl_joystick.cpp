@@ -218,14 +218,6 @@ FfbCaps query_ffb(const Device &device)
     return caps;
 }
 
-void update_ffb_state(Joystick &joystick)
-{
-    DWORD state = joystick.force_feedback_state & DIGFFS_EMPTY;
-    if (joystick.ffb_paused) state |= DIGFFS_PAUSED;
-    state |= joystick.ffb_actuators_on ? DIGFFS_ACTUATORSON : DIGFFS_ACTUATORSOFF;
-    joystick.force_feedback_state = state;
-}
-
 /* ---- objects ------------------------------------------------------------------------------- */
 
 void add_object(Joystick &joystick, ObjectKind kind, USHORT usage, LONG logical_min, LONG logical_max, USHORT bits)
@@ -410,14 +402,6 @@ HRESULT get_property(IDirectInputDevice8W *iface, DWORD property, DIPROPHEADER *
     return DIERR_UNSUPPORTED;
 }
 
-HRESULT send_force_feedback_command(IDirectInputDevice8W *iface, DWORD command, BOOL unacquire);
-
-BOOL CALLBACK unload_effect_object(IDirectInputEffect *effect, void *)
-{
-    IDirectInputEffect_Unload( effect );
-    return DIENUM_CONTINUE;
-}
-
 HRESULT send_device_gain(IDirectInputDevice8W *iface, LONG device_gain)
 {
     Joystick &joystick = *joystick_from(iface);
@@ -431,45 +415,7 @@ HRESULT send_device_gain(IDirectInputDevice8W *iface, LONG device_gain)
 
 HRESULT send_force_feedback_command(IDirectInputDevice8W *iface, DWORD command, BOOL unacquire)
 {
-    Joystick &joystick = *joystick_from(iface);
-    HapticControl control;
-
-    TRACE( "iface %p, command %#lx.\n", iface, command );
-
-    switch (command)
-    {
-    case DISFFC_RESET: control = HapticControl::reset; break;
-    case DISFFC_STOPALL: control = HapticControl::stop_all; break;
-    case DISFFC_PAUSE: control = HapticControl::pause; break;
-    case DISFFC_CONTINUE: control = HapticControl::continue_; break;
-    case DISFFC_SETACTUATORSON: control = HapticControl::enable_actuators; break;
-    case DISFFC_SETACTUATORSOFF: control = HapticControl::disable_actuators; break;
-    default: return DIERR_INVALIDPARAM;
-    }
-
-    if (!joystick.device) return DIERR_INPUTLOST;
-
-    if (command == DISFFC_RESET)
-    {
-        IDirectInputDevice8_EnumCreatedEffectObjects( iface, unload_effect_object, nullptr, 0 );
-        joystick.force_feedback_state = DIGFFS_STOPPED | DIGFFS_EMPTY;
-    }
-    else if (command == DISFFC_PAUSE) joystick.ffb_paused = true;
-    else if (command == DISFFC_CONTINUE) joystick.ffb_paused = false;
-    else if (command == DISFFC_SETACTUATORSON) joystick.ffb_actuators_on = true;
-    else if (command == DISFFC_SETACTUATORSOFF) joystick.ffb_actuators_on = false;
-
-    joystick.device.haptic_control( control );
-    if (command != DISFFC_RESET) update_ffb_state( joystick );
-
-    if (!unacquire && command == DISFFC_RESET)
-    {
-        if (joystick.autocenter == DIPROPAUTOCENTER_OFF)
-            send_force_feedback_command( iface, DISFFC_STOPALL, FALSE );
-        send_device_gain( iface, joystick.device_gain );
-    }
-
-    return DI_OK;
+    abort();
 }
 
 HRESULT acquire(IDirectInputDevice8W *iface)
@@ -482,8 +428,6 @@ HRESULT acquire(IDirectInputDevice8W *iface)
     joystick.device.set_event( joystick.read_event );
     /* SDL emits no event for a state that already holds (a held button), read it right away */
     SetEvent( joystick.read_event );
-
-    IDirectInputDevice8_SendForceFeedbackCommand( iface, DISFFC_RESET );
     return DI_OK;
 }
 
@@ -492,8 +436,6 @@ HRESULT unacquire(IDirectInputDevice8W *iface)
     Joystick &joystick = *joystick_from(iface);
 
     if (!joystick.device) return DI_NOEFFECT;
-    if ((joystick.caps.dwFlags & DIDC_FORCEFEEDBACK) && is_exclusively_acquired( joystick ))
-        send_force_feedback_command( iface, DISFFC_RESET, TRUE );
     joystick.device = Device{}; /* clears the event */
     return DI_OK;
 }
