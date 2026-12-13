@@ -557,6 +557,7 @@ enum unix_call
     unix_vkGetDynamicRenderingTilePropertiesQCOM,
     unix_vkGetEncodedVideoSessionParametersKHR,
     unix_vkGetEventStatus,
+    unix_vkGetFenceFdKHR,
     unix_vkGetFenceStatus,
     unix_vkGetFenceWin32HandleKHR,
     unix_vkGetFramebufferTilePropertiesQCOM,
@@ -583,6 +584,8 @@ enum unix_call
     unix_vkGetImageViewOpaqueCaptureDescriptorDataEXT,
     unix_vkGetLatencyTimingsLegacyNV,
     unix_vkGetLatencyTimingsNV,
+    unix_vkGetMemoryFdKHR,
+    unix_vkGetMemoryFdPropertiesKHR,
     unix_vkGetMemoryHostPointerPropertiesEXT,
     unix_vkGetMemoryWin32HandleKHR,
     unix_vkGetMemoryWin32HandlePropertiesKHR,
@@ -673,6 +676,7 @@ enum unix_call
     unix_vkGetSamplerOpaqueCaptureDescriptorDataEXT,
     unix_vkGetSemaphoreCounterValue,
     unix_vkGetSemaphoreCounterValueKHR,
+    unix_vkGetSemaphoreFdKHR,
     unix_vkGetSemaphoreWin32HandleKHR,
     unix_vkGetShaderBinaryDataEXT,
     unix_vkGetShaderInfoAMD,
@@ -689,7 +693,9 @@ enum unix_call
     unix_vkGetTensorViewOpaqueCaptureDescriptorDataARM,
     unix_vkGetValidationCacheDataEXT,
     unix_vkGetVideoSessionMemoryRequirementsKHR,
+    unix_vkImportFenceFdKHR,
     unix_vkImportFenceWin32HandleKHR,
+    unix_vkImportSemaphoreFdKHR,
     unix_vkImportSemaphoreWin32HandleKHR,
     unix_vkInitializePerformanceApiINTEL,
     unix_vkInvalidateMappedMemoryRanges,
@@ -4839,6 +4845,14 @@ struct vkGetEventStatus_params
     VkResult result;
 };
 
+struct vkGetFenceFdKHR_params
+{
+    VkDevice device;
+    const VkFenceGetFdInfoKHR *pGetFdInfo;
+    int *pFd;
+    VkResult result;
+};
+
 struct vkGetFenceStatus_params
 {
     VkDevice device;
@@ -5036,6 +5050,23 @@ struct vkGetLatencyTimingsNV_params
     VkDevice device;
     VkSwapchainKHR DECLSPEC_ALIGN(8) swapchain;
     VkGetLatencyMarkerInfoNV *pLatencyMarkerInfo;
+};
+
+struct vkGetMemoryFdKHR_params
+{
+    VkDevice device;
+    const VkMemoryGetFdInfoKHR *pGetFdInfo;
+    int *pFd;
+    VkResult result;
+};
+
+struct vkGetMemoryFdPropertiesKHR_params
+{
+    VkDevice device;
+    VkExternalMemoryHandleTypeFlagBits handleType;
+    int fd;
+    VkMemoryFdPropertiesKHR *pMemoryFdProperties;
+    VkResult result;
 };
 
 struct vkGetMemoryHostPointerPropertiesEXT_params
@@ -5760,6 +5791,14 @@ struct vkGetSemaphoreCounterValueKHR_params
     VkResult result;
 };
 
+struct vkGetSemaphoreFdKHR_params
+{
+    VkDevice device;
+    const VkSemaphoreGetFdInfoKHR *pGetFdInfo;
+    int *pFd;
+    VkResult result;
+};
+
 struct vkGetSemaphoreWin32HandleKHR_params
 {
     VkDevice device;
@@ -5895,10 +5934,24 @@ struct vkGetVideoSessionMemoryRequirementsKHR_params
     VkResult result;
 };
 
+struct vkImportFenceFdKHR_params
+{
+    VkDevice device;
+    const VkImportFenceFdInfoKHR *pImportFenceFdInfo;
+    VkResult result;
+};
+
 struct vkImportFenceWin32HandleKHR_params
 {
     VkDevice device;
     const VkImportFenceWin32HandleInfoKHR *pImportFenceWin32HandleInfo;
+    VkResult result;
+};
+
+struct vkImportSemaphoreFdKHR_params
+{
+    VkDevice device;
+    const VkImportSemaphoreFdInfoKHR *pImportSemaphoreFdInfo;
     VkResult result;
 };
 

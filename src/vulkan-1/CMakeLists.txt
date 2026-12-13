@@ -4,9 +4,8 @@ project(vulkan-1 LANGUAGES C)
 set(COMMON_SOURCES
     ../_dll/_lin.c
     loader.c
-    loader_thunks.c
+    xthunks.c
     vulkan.c
-    vulkan_thunks.c
 )
 
 add_library(vulkan-1 SHARED ${COMMON_SOURCES})

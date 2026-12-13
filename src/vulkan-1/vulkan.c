@@ -21,7 +21,8 @@
 #pragma makedep unix
 #endif
 
-#include "config.h"
+// #include "config.h"
+#define HAVE_CLOCK_GETTIME
 #include <time.h>
 
 #include "vulkan_private.h"

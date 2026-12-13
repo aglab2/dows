@@ -21,6 +21,12 @@
 #include "vulkan_loader.h"
 #include "winreg.h"
 
+#include <limits.h>
+
+typedef NTSTATUS (*unixlib_entry_t)(void *);
+extern const unixlib_entry_t __wine_unix_call_funcs[];
+#define UNIX_CALL(code,args) __wine_unix_call_funcs[unix_##code](args)
+
 WINE_DEFAULT_DEBUG_CHANNEL(vulkan);
 
 /* For now default to 4 as it felt like a reasonable version feature wise to support.

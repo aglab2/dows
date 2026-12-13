@@ -143,7 +143,6 @@ struct is_available_device_function_params
     const char *name;
 };
 
-#define UNIX_CALL(code, params) WINE_UNIX_CALL(unix_ ## code, params)
 #define UNIX_CALL_CHECKED(code, params)                           \
     do {                                                          \
         NTSTATUS status = UNIX_CALL(code, params);                \

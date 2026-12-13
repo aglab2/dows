@@ -21,7 +21,6 @@
 #include <stdint.h>
 
 #ifdef WINE_UNIX_LIB
-#define VK_NO_PROTOTYPES
 #define VKAPI_CALL
 #define WINE_VK_ALIGN(x)
 #endif
@@ -23853,10 +23852,13 @@ VkResult VKAPI_CALL vkWriteSamplerDescriptorsEXT(VkDevice device, uint32_t sampl
     USE_VK_EXT(VK_KHR_dynamic_rendering_local_read) \
     USE_VK_EXT(VK_KHR_extended_flags) \
     USE_VK_EXT(VK_KHR_external_fence) \
+    USE_VK_EXT(VK_KHR_external_fence_fd) \
     USE_VK_EXT(VK_KHR_external_fence_win32) \
     USE_VK_EXT(VK_KHR_external_memory) \
+    USE_VK_EXT(VK_KHR_external_memory_fd) \
     USE_VK_EXT(VK_KHR_external_memory_win32) \
     USE_VK_EXT(VK_KHR_external_semaphore) \
+    USE_VK_EXT(VK_KHR_external_semaphore_fd) \
     USE_VK_EXT(VK_KHR_external_semaphore_win32) \
     USE_VK_EXT(VK_KHR_format_feature_flags2) \
     USE_VK_EXT(VK_KHR_fragment_shader_barycentric) \
@@ -24048,10 +24050,7 @@ VkResult VKAPI_CALL vkWriteSamplerDescriptorsEXT(VkDevice device, uint32_t sampl
     USE_VK_EXT(VK_EXT_external_memory_metal) \
     USE_VK_EXT(VK_EXT_image_drm_format_modifier) \
     USE_VK_EXT(VK_EXT_map_memory_placed) \
-    USE_VK_EXT(VK_EXT_physical_device_drm) \
-    USE_VK_EXT(VK_KHR_external_fence_fd) \
-    USE_VK_EXT(VK_KHR_external_memory_fd) \
-    USE_VK_EXT(VK_KHR_external_semaphore_fd)
+    USE_VK_EXT(VK_EXT_physical_device_drm)
 
 #define ALL_VK_INSTANCE_FUNCS \
     USE_VK_FUNC(vkCreateDebugReportCallbackEXT) \
