@@ -36,12 +36,20 @@ static inline const char *debugstr_us( const UNICODE_STRING *us )
 
 /***********************************************************************
  *           is_comctl32_class
+ *
+ * dows has no manifest/activation context support: comctl32 v6 is always the
+ * implementation of these classes. Keep in sync with classes[] in comctl32/commctrl.c.
  */
 static BOOL is_comctl32_class( const WCHAR *name )
 {
     static const WCHAR *classesW[] =
     {
+        L"Button",
+        L"ComboBox",
         L"ComboBoxEx32",
+        L"ComboLBox",
+        L"Edit",
+        L"ListBox",
         L"msctls_hotkey32",
         L"msctls_progress32",
         L"msctls_statusbar32",
@@ -49,6 +57,7 @@ static BOOL is_comctl32_class( const WCHAR *name )
         L"msctls_updown32",
         L"NativeFontCtl",
         L"ReBarWindow32",
+        L"Static",
         L"SysAnimate32",
         L"SysDateTimePick32",
         L"SysHeader32",
@@ -63,15 +72,8 @@ static BOOL is_comctl32_class( const WCHAR *name )
         L"tooltips_class32",
     };
 
-    int min = 0, max = ARRAY_SIZE( classesW ) - 1;
-
-    while (min <= max)
-    {
-        int res, pos = (min + max) / 2;
-        if (!(res = wcsicmp( name, classesW[pos] ))) return TRUE;
-        if (res < 0) max = pos - 1;
-        else min = pos + 1;
-    }
+    for (unsigned int i = 0; i < ARRAY_SIZE( classesW ); i++)
+        if (!wcsicmp( name, classesW[i] )) return TRUE;
     return FALSE;
 }
 
@@ -207,7 +209,6 @@ static ULONG_PTR get_menu_nameA( HWND hwnd )
 
 void get_class_version( UNICODE_STRING *name, UNICODE_STRING *version, BOOL load )
 {
-    ACTCTX_SECTION_KEYED_DATA data = {.cbSize = sizeof(data)};
     const WCHAR *class_name = name->Buffer;
     HMODULE hmod = NULL;
 
@@ -215,36 +216,24 @@ void get_class_version( UNICODE_STRING *name, UNICODE_STRING *version, BOOL load
 
     if (IS_INTRESOURCE( name->Buffer ) || is_builtin_class( name->Buffer )) return;
 
-    if (!RtlFindActivationContextSectionString( 0, NULL, ACTIVATION_CONTEXT_SECTION_WINDOW_CLASS_REDIRECTION, name, &data ))
+    if (is_comctl32_class( name->Buffer ))
     {
-        struct wndclass_redirect_data
-        {
-            ULONG size;
-            DWORD res;
-            ULONG name_len;
-            ULONG name_offset;
-            ULONG module_len;
-            ULONG module_offset;
-        } *wndclass = (struct wndclass_redirect_data *)data.lpData;
-        const WCHAR *module, *ptr;
+        // Fake that we are comctl32 v6
+        static const WCHAR prefix[] = L"6.0.2600.2982!";
+        const UINT prefix_len = (ARRAY_SIZE( prefix ) - 1) * sizeof(WCHAR);
 
-        module = (const WCHAR *)((BYTE *)data.lpSectionBase + wndclass->module_offset);
-        if (load && !(hmod = GetModuleHandleW( module ))) hmod = LoadLibraryW( module );
+        if (name->Length + prefix_len + sizeof(WCHAR) > name->MaximumLength) return;
+
+        memmove( (BYTE *)name->Buffer + prefix_len, name->Buffer, name->Length + sizeof(WCHAR) );
+        memcpy( name->Buffer, prefix, prefix_len );
+        name->Length += prefix_len;
 
         *version = *name;
-        version->Length = wndclass->name_len - name->Length;
-        class_name += version->Length / sizeof(WCHAR);
+        version->Length = prefix_len;
+        class_name = name->Buffer + prefix_len / sizeof(WCHAR);
 
-        ptr = (const WCHAR *)((BYTE *)wndclass + wndclass->name_offset);
-        memcpy( name->Buffer, ptr, wndclass->name_len );
-        name->Length = wndclass->name_len;
-        name->Buffer[name->Length / sizeof(WCHAR)] = 0;
-    }
-    /* comctl32 v5 */
-    else if (load && is_comctl32_class( name->Buffer ))
-    {
-        hmod = GetModuleHandleW( L"C:\\windows\\system32\\comctl32.dll" );
-        if (!hmod) hmod = LoadLibraryW( L"C:\\windows\\system32\\comctl32.dll" );
+        if (load && !(hmod = GetModuleHandleW( L"comctl32.dll" )))
+            hmod = LoadLibraryW( L"comctl32.dll" );
     }
 
     if (load && hmod)
