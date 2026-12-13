@@ -46,11 +46,6 @@ HANDLE      WINAPI OpenProcess(DWORD,BOOL,DWORD)
     abort();
 }
 
-BOOL        WINAPI DuplicateHandle(HANDLE,HANDLE,HANDLE,HANDLE*,DWORD,BOOL,DWORD)
-{
-    abort();
-}
-
 HRESULT WINAPI CreateStreamOnHGlobal (HGLOBAL hGlobal, BOOL fDeleteOnRelease, IStream** ppstm)
 {
     abort();
@@ -494,11 +489,6 @@ NTSYSAPI NTSTATUS  WINAPI NtCreateUserProcess(HANDLE*,HANDLE*,ACCESS_MASK,ACCESS
 {
     printf("%s\n", __func__);
     return -1;
-}
-
-NTSTATUS WINAPI NtDuplicateObject(HANDLE SourceProcessHandle, HANDLE SourceHandle, HANDLE TargetProcessHandle, PHANDLE TargetHandle, ACCESS_MASK DesiredAccess, ULONG HandleAttributes, ULONG Options)
-{
-    abort();
 }
 
 BOOL WINAPI EnumWindowStationsW(WINSTAENUMPROCW,LPARAM)
