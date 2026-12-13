@@ -319,8 +319,8 @@ static struct menu *grab_menu_ptr( HMENU handle )
 
     if (menu)
         menu->refcount++;
-    else
-        WARN( "invalid menu handle=%p\n", handle );
+    // else
+    //     WARN( "invalid menu handle=%p\n", handle );
     return menu;
 }
 

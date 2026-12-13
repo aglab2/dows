@@ -391,8 +391,8 @@ int main(int argc, const char* argv[]) {
     dows_init((HMODULE) &__ImageBase);
 
     // poll_xinput();
-    poll_dinput(argc, argv);
-    return 0;
+    // poll_dinput(argc, argv);
+    // return 0;
 
     // Load this library deferred, things explode if you dont
     HMODULE comctl32 = LoadLibraryA("comctl32.dll");

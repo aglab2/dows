@@ -189,11 +189,25 @@ void fatal_error( const char *err, ... )
     abort();
 }
 
+/* return a monotonic time counter */
+extern timeout_t current_time;
 timeout_t monotonic_counter(void)
 {
+#ifdef __APPLE__
+    static mach_timebase_info_data_t timebase;
+
+    if (!timebase.denom) mach_timebase_info( &timebase );
+    return mach_continuous_time() * timebase.numer / timebase.denom / 100;
+#elif defined(HAVE_CLOCK_GETTIME)
     struct timespec ts;
-    clock_gettime(CLOCK_BOOTTIME, &ts);
-    return (timeout_t)ts.tv_sec * TICKS_PER_SEC + ts.tv_nsec / 100;
+#ifdef CLOCK_BOOTTIME
+    if (!clock_gettime( CLOCK_BOOTTIME, &ts ))
+        return (timeout_t)ts.tv_sec * TICKS_PER_SEC + ts.tv_nsec / 100;
+#endif
+    if (!clock_gettime( CLOCK_MONOTONIC, &ts ))
+        return (timeout_t)ts.tv_sec * TICKS_PER_SEC + ts.tv_nsec / 100;
+#endif
+    return current_time - server_start_time;
 }
 
 static const struct object_attributes empty_attributes;

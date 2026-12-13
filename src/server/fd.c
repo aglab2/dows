@@ -579,6 +579,8 @@ static inline void main_loop_epoll(void)
     dows_server_lock();
     while (active_users)
     {
+        set_current_time();
+
         timeout = get_next_timeout( &ts );
 
         if (!active_users) break;  /* last user removed by a timeout */
