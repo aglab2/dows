@@ -259,7 +259,7 @@ static std::string get_exe_path() {
 extern void dows_thread_init();
 extern void virtual_init();
 extern "C" void dows_set_image_name(const char* name);
-
+extern "C" void signal_init_process( TEB *teb );
 void dows_init(HMODULE hm)
 {
     std::string exe = get_exe_path();
@@ -270,6 +270,7 @@ void dows_init(HMODULE hm)
     dows_server_init();
     dows_pid_register(dows_server_process_create());
     dows_thread_init();
+    signal_init_process(NtCurrentTeb());
 
     dows_dirs_init();
     install_fonts();

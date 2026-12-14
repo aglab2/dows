@@ -33,6 +33,7 @@ set(COMMON_SOURCES
     ntdll/atom.c
     ntdll/time.c
     ntdll/handletable.c
+    ntdll/unix/signal_x86_64.c
     thread.cpp
     mbstring.c
     kernelbase/file.c

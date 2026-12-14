@@ -4561,6 +4561,7 @@ static NTSTATUS grow_thread_stack( struct thread_data *data, char *page, struct 
     return ret;
 }
 
+#endif
 
 /***********************************************************************
  *           virtual_handle_fault
@@ -4585,22 +4586,11 @@ NTSTATUS virtual_handle_fault( struct thread_data *data, EXCEPTION_RECORD *rec, 
     }
 #endif
 
-    if (!is_inside_signal_stack( data, stack ) && (vprot & VPROT_GUARD))
-    {
-        struct thread_stack_info stack_info;
-        if (!is_inside_thread_stack( data, page, &stack_info ))
-        {
-            set_page_vprot_bits( page, host_page_size, 0, VPROT_GUARD );
-            mprotect_range( page, host_page_size, 0, 0 );
-            ret = STATUS_GUARD_PAGE_VIOLATION;
-        }
-        else ret = grow_thread_stack( data, page, &stack_info );
-    }
-    else if (err == EXCEPTION_WRITE_FAULT)
+    if (err == EXCEPTION_WRITE_FAULT)
     {
         if (vprot & VPROT_WRITEWATCH)
         {
-            if (enable_write_exceptions && is_vprot_exec_write( vprot ) && !data->allow_writes)
+            if (enable_write_exceptions && is_vprot_exec_write( vprot ))
             {
                 rec->NumberParameters = 3;
                 rec->ExceptionInformation[2] = STATUS_EXECUTABLE_MEMORY_WRITE;
@@ -4637,6 +4627,7 @@ NTSTATUS virtual_handle_fault( struct thread_data *data, EXCEPTION_RECORD *rec, 
     return ret;
 }
 
+#if 0
 
 /***********************************************************************
  *           virtual_setup_exception

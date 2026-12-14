@@ -68,3 +68,4 @@ static const ULONG_PTR limit_4g = (ULONG_PTR)((ULONGLONG)1 << 32);
 #define HAVE_SYS_RESOURCE_H
 #define USE_FUTEX
 #define HAVE_SCHED_YIELD
+#define HAVE_SYS_UCONTEXT_H
