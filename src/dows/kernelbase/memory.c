@@ -117,18 +117,21 @@ DWORD WINAPI DECLSPEC_HOTPATCH DiscardVirtualMemory( void *addr, SIZE_T size )
     return RtlNtStatusToDosError( status );
 }
 
-#if 0
 /***********************************************************************
  *             FlushViewOfFile   (kernelbase.@)
  */
 BOOL WINAPI DECLSPEC_HOTPATCH FlushViewOfFile( const void *base, SIZE_T size )
 {
+#if 0
     NTSTATUS status = NtFlushVirtualMemory( GetCurrentProcess(), &base, &size, NULL );
 
     if (status == STATUS_NOT_MAPPED_DATA) status = STATUS_SUCCESS;
     return set_ntstatus( status );
-}
+#else
+    // This is horribly slow on Linux, ignore.
+    return TRUE;
 #endif
+}
 
 /****************************************************************************
  *           FlushInstructionCache   (kernelbase.@)
