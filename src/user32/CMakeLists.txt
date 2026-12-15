@@ -98,6 +98,6 @@ target_compile_definitions(user32 PRIVATE
 )
 
 target_include_directories(user32 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(user32 PRIVATE ${PNG_LIBRARIES})
+target_link_libraries(user32 PRIVATE ${PNG_LIBRARIES} dows)
 
 add_dependencies(user32 user32_res)

@@ -43,6 +43,7 @@ set_target_properties(ole32 PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
 target_link_options(ole32 PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/ole32.sym")
+target_link_libraries(ole32 PRIVATE dows)
 
 target_compile_definitions(ole32 PRIVATE
     -D_OLE32_ -DENTRY_PREFIX=OLE32_ -DPROXY_CLSID=CLSID_PSFactoryBuffer -DWINE_REGISTER_DLL

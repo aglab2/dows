@@ -516,31 +516,6 @@ BOOL WINAPI WDML_NotifyThreadDetach(void)
     return TRUE;
 }
 
-// ==================== Wine internal ====================
-extern DWORD __cdecl __wine_exception_handler( EXCEPTION_RECORD *record,
-                                               EXCEPTION_REGISTRATION_RECORD *frame,
-                                               CONTEXT *context,
-                                               EXCEPTION_REGISTRATION_RECORD **pdispatcher )
-{
-    abort();
-}
-
-extern DWORD __cdecl __wine_exception_handler_all( EXCEPTION_RECORD *record,
-                                                   EXCEPTION_REGISTRATION_RECORD *frame,
-                                                   CONTEXT *context,
-                                                   EXCEPTION_REGISTRATION_RECORD **pdispatcher )
-{
-    abort();
-}
-
-extern DWORD __cdecl __wine_exception_handler_page_fault( EXCEPTION_RECORD *record,
-                                                          EXCEPTION_REGISTRATION_RECORD *frame,
-                                                          CONTEXT *context,
-                                                          EXCEPTION_REGISTRATION_RECORD **pdispatcher )
-{
-    abort();
-}
-
 // ==================== OLEAUT32 ====================
 HRESULT WINAPI OLEAUTPS_DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID *ppv)
 {

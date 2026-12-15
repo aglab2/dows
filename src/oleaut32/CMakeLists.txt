@@ -31,6 +31,7 @@ set_target_properties(oleaut32 PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
 target_link_options(oleaut32 PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/oleaut32.sym")
+target_link_libraries(oleaut32 PRIVATE dows)
 
 target_compile_definitions(oleaut32 PRIVATE
     -D_OLEAUT32_ -DENTRY_PREFIX=OLEAUTPS_ -DPROXY_DELEGATION -DWINE_REGISTER_DLL -DPROXY_CLSID=CLSID_PSFactoryBuffer

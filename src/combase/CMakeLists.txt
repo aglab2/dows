@@ -21,5 +21,6 @@ set_target_properties(combase PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
 target_link_options(combase PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/combase.sym")
+target_link_libraries(combase PRIVATE dows)
 
 target_include_directories(combase PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

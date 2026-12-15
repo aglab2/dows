@@ -23,6 +23,7 @@ set_target_properties(uxtheme PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
 target_link_options(uxtheme PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/uxtheme.sym")
+target_link_libraries(uxtheme PRIVATE dows)
 
 target_compile_definitions(uxtheme PRIVATE
     -D_UXTHEME_

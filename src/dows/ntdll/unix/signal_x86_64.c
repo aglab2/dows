@@ -702,24 +702,21 @@ static void setup_raise_exception( struct thread_data *data, ucontext_t *sigcont
     EXCEPTION_REGISTRATION_RECORD * er = __wine_get_frame();
     while (er)
     {
-        if (er->Handler != (PEXCEPTION_HANDLER) EXCEPTION_EXECUTE_HANDLER)
+        status = er->Handler( rec, er, (CONTEXT*) xcontext, &er );
+        switch (status)
         {
-            status = er->Handler( rec, er, (CONTEXT*) xcontext, &er );
-            switch (status)
-            {
-                case ExceptionContinueExecution:
-                    restore_context(data, xcontext, sigcontext);
-                    break;
-                case ExceptionContinueSearch:
-                    er = er->Prev;
-                    break;
-                case ExceptionNestedException:
-                    abort();
-                    break;
-                case ExceptionCollidedUnwind:
-                    abort();
-                    break;
-            }
+            case ExceptionContinueExecution:
+                restore_context(data, xcontext, sigcontext);
+                break;
+            case ExceptionContinueSearch:
+                er = er->Prev;
+                break;
+            case ExceptionNestedException:
+                abort();
+                break;
+            case ExceptionCollidedUnwind:
+                abort();
+                break;
         }
     }
     

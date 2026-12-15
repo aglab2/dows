@@ -28,7 +28,7 @@ set(COMMON_SOURCES
     uuid.c
     ntdll/unix/file.c
     config.c
-    setjmp.c
+    except.c
     kernel32/atom.c
     ntdll/atom.c
     ntdll/time.c

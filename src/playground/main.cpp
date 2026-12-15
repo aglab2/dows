@@ -3,6 +3,7 @@
 
 #include "dinput.h"
 #include "xinput.h"
+#include "wine/exception.h"
 #include <thread>
 
 #include <malloc.h>
@@ -387,8 +388,22 @@ static void poll_dinput(int argc, const char** argv)
     _Exit(0);
 }
 
+static volatile int* test = (volatile int*) 0x1234;
+
 int main(int argc, const char* argv[]) {
     dows_init((HMODULE) &__ImageBase);
+
+    __TRY
+    {
+        // *test = 1234;
+    }
+    __EXCEPT_ALL
+    {
+        printf("!\n");
+    }
+    __ENDTRY
+
+    return 0;
 
     // poll_xinput();
     // poll_dinput(argc, argv);
