@@ -94,13 +94,12 @@ else
     log_info "  Copied $lib_count shared libraries"
 fi
 
-# libSDL3.so.0 is a symlink to the bundled libSDL3.so; copy it preserving the link
-for sdl in "$BUILD_RELEASE/lib/libSDL3.so" "$BUILD_RELEASE/lib/libSDL3.so.0"; do
-    if [ -e "$sdl" ]; then
-        cp -a "$sdl" "$BUNDLE_DIR/lib/"
-        log_info "  Bundled $(basename "$sdl") (SDL3 runtime)"
-    fi
-done
+# libSDL3.so has SONAME libSDL3.so (patched), so no .so.0 symlink is needed
+sdl="$BUILD_RELEASE/lib/libSDL3.so"
+if [ -e "$sdl" ]; then
+    cp -a "$sdl" "$BUNDLE_DIR/lib/"
+    log_info "  Bundled $(basename "$sdl") (SDL3 runtime)"
+fi
 
 cp "$PROJECT_DIR/gamecontrollerdb.txt" "$BUNDLE_DIR/lib/"
 
