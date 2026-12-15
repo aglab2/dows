@@ -928,7 +928,6 @@ static void stringtable2res(stringtable_t *stt)
 			{
 				if (win32) {
 					put_dword(0);
-					put_dword(0);
 				} else {
 					put_byte(0);
 				}
