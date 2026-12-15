@@ -32,6 +32,7 @@ extern "C" void dows_set_image_name(const char* name)
 
 static struct _PEB gPeb = {
     .ProcessParameters = &gProcessParams,
+    .OSPlatformId = 2,
     .SessionId = 1,
 };
 
