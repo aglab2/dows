@@ -1720,9 +1720,6 @@ BOOL WINAPI CopyContext( CONTEXT *dst, DWORD context_flags, CONTEXT *src )
 {
     return set_ntstatus( RtlCopyContext( dst, context_flags, src ));
 }
-#endif
-
-#if 0
 
 /***********************************************************************
  *             GetEnabledXStateFeatures   (kernelbase.@)
@@ -1732,6 +1729,8 @@ DWORD64 WINAPI GetEnabledXStateFeatures(void)
     TRACE( "\n" );
     return RtlGetEnabledExtendedFeatures( ~(ULONG64)0 );
 }
+
+#endif
 
 /***********************************************************************
  *           LocateXStateFeature   (kernelbase.@)
@@ -1758,6 +1757,8 @@ void * WINAPI LocateXStateFeature( CONTEXT *context, DWORD feature_id, DWORD *le
 
     return &context->FltSave;
 }
+
+#if 0
 
 /***********************************************************************
  *           SetXStateFeaturesMask (kernelbase.@)

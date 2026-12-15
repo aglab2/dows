@@ -26,6 +26,7 @@
  * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
  */
 
+#include <stdlib.h>
 #include <stdarg.h>
 #include "excpt.h"
 #undef USE_COMPILER_EXCEPTIONS
@@ -184,4 +185,27 @@ DWORD __cdecl __wine_finally_ctx_handler( EXCEPTION_RECORD *record,
         wine_frame->u.finally_func_ctx( FALSE, wine_frame->ctx );
     }
     return ExceptionContinueSearch;
+}
+
+/**********************************************************************
+ *              RtlLocateExtendedFeature    (NTDLL.@)
+ *
+ * Only XSTATE_AVX (feature 2, upper halves of ymm0-ymm15) is supported.
+ *
+ */
+void * WINAPI RtlLocateExtendedFeature( CONTEXT_EX *xctx, ULONG feature_id, ULONG *length )
+{
+    const ULONG avx_size = 16 * sizeof(M128A);
+    XSAVE_AREA_HEADER *hdr;
+
+    if (feature_id != XSTATE_AVX) abort();
+    hdr = (XSAVE_AREA_HEADER *)((BYTE *)xctx + xctx->XState.Offset);
+
+    if (!(hdr->Mask & XSTATE_MASK_GSSE))
+        return NULL;
+    if (hdr->CompactionMask)
+        abort();
+
+    if (length) *length = avx_size;
+    return hdr + 1;
 }
