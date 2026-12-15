@@ -160,7 +160,9 @@ log_info "  Copied $exe_count executables"
 # Step 7: Copy Fonts directory
 if [ -d "$BUILD_RELEASE/Fonts" ]; then
     log_info "Copying Fonts..."
-    cp -r "$BUILD_RELEASE/Fonts" "$BUNDLE_DIR/"
+    # install_fonts() (src/dows/config.c) only installs *.ttf, skip the rest
+    mkdir -p "$BUNDLE_DIR/Fonts"
+    cp "$BUILD_RELEASE/Fonts"/*.ttf "$BUNDLE_DIR/Fonts/"
 fi
 
 cp -r "$BUILD_RELEASE/src/atl/libatl.a" "$BUNDLE_DIR/"
