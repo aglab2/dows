@@ -706,17 +706,14 @@ static void setup_raise_exception( struct thread_data *data, ucontext_t *sigcont
         switch (status)
         {
             case ExceptionContinueExecution:
-                restore_context(data, xcontext, sigcontext);
-                break;
+                return restore_context(data, xcontext, sigcontext);
             case ExceptionContinueSearch:
                 er = er->Prev;
                 break;
             case ExceptionNestedException:
                 abort();
-                break;
             case ExceptionCollidedUnwind:
                 abort();
-                break;
         }
     }
     
