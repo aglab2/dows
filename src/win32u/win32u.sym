@@ -499,6 +499,8 @@ WINE_1.0 {
     opengl_drawable_add_ref;
     opengl_drawable_release;
     set_window_opengl_drawable;
+    d3dkmt_create_resource;
+    update_client_surfaces;
   local:
     *;
 };
