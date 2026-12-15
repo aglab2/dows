@@ -46,6 +46,7 @@ set(COMMON_SOURCES
     input_haptic.cpp
     cfgmgr.cpp
     profile.cpp
+    kernel32/sync.c
 )
 
 include_directories(dows ./)

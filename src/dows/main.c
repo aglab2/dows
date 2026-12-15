@@ -195,13 +195,6 @@ int __cdecl __stdio_common_vswscanf(unsigned __int64 opts, const wchar_t *str, s
     abort();
 }
 
-HANDLE WINAPI CreateFileMappingA(HANDLE hFile, LPSECURITY_ATTRIBUTES lpAttributes,
-                                  DWORD flProtect, DWORD dwMaximumSizeHigh, DWORD dwMaximumSizeLow,
-                                  LPCSTR lpName)
-{
-    abort();
-}
-
 DWORD WINAPI GetEnvironmentVariableW(LPCWSTR lpName, LPWSTR lpBuffer, DWORD nSize)
 {
     char buf[4096];
