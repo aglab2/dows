@@ -477,7 +477,7 @@ static inline struct amd64_thread_data *amd64_thread_data( struct thread_data *d
 
 static unsigned int frame_size;
 static unsigned int xstate_size = sizeof(XSAVE_AREA_HEADER);
-static UINT64 xstate_extended_features;
+static UINT64 xstate_extended_features = 1;
 
 static inline struct thread_data *get_current_thread_data(void)
 {
