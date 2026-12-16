@@ -91,8 +91,8 @@
 #include "unix_private.h"
 #include "wine/debug.h"
 
-#define server_enter_uninterrupted_section(...)
-#define server_leave_uninterrupted_section(...)
+#define server_enter_uninterrupted_section(mutex, sigset) mutex_lock( mutex )
+#define server_leave_uninterrupted_section(mutex, sigset) mutex_unlock( mutex )
 #define is_win64 1
 #define get_system_affinity_mask(...) 0
 #define is_old_wow64(...) 0
@@ -187,8 +187,9 @@ static const UINT_PTR host_page_size = 0x1000;
 static const UINT_PTR host_page_mask = 0xfff;
 #endif
 
-static void *dos_space_start     = (void *)0x80000000;         /* start of available DOS space (between 0 and 64K) */
-static void *address_space_start = (void *)0x80000000;
+/* Note: these are Windows limits, you cannot change them. */
+static void *dos_space_start     = (void *)0x10000;         /* start of available DOS space (between 0 and 64K) */
+static void *address_space_start = (void *)0x10000;
 #ifdef _WIN64
 static void *address_space_limit = (void *)0x7fffffff0000;  /* top of the total available address space */
 static void *user_space_limit    = (void *)0x7fffffff0000;  /* top of the user address space */
@@ -275,7 +276,7 @@ struct alloc_range
 };
 
 #ifdef _WIN64
-static struct alloc_range low_range  = { (void *)0x80000000, (void *)0x200000000 };
+static struct alloc_range low_range  = { (void *)0x10000, (void *)0x200000000 };
 static struct alloc_range high_range = { (void *)0x7ff600000000, (void *)0x7ff600000000 };
 #else
 static struct alloc_range low_range  = { (void *)0x10000, (void *)0x40000000 };
