@@ -95,6 +95,7 @@ static LPCSTR MENU_ParseResource( LPCSTR res, HMENU hMenu )
             id = GET_WORD(res);
             res += sizeof(WORD);
         }
+        res += (~((UINT_PTR)res - 1)) & (sizeof(WCHAR) - 1);
         str = (LPCWSTR)res;
         res += (lstrlenW(str) + 1) * sizeof(WCHAR);
         if (flags & MF_POPUP)
@@ -135,8 +136,7 @@ static LPCSTR MENUEX_ParseResource( LPCSTR res, HMENU hMenu)
         res += sizeof(DWORD);
 	resinfo = GET_WORD(res); /* FIXME: for 16-bit apps this is a byte.  */
         res += sizeof(WORD);
-	/* Align the text on a word boundary.  */
-	res += (~((UINT_PTR)res - 1)) & 1;
+	res += (~((UINT_PTR)res - 1)) & (sizeof(WCHAR) - 1);
 	mii.dwTypeData = (LPWSTR) res;
 	res += (1 + lstrlenW(mii.dwTypeData)) * sizeof(WCHAR);
 	/* Align the following fields on a dword boundary.  */

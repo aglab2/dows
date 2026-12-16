@@ -537,6 +537,7 @@ static void menuitem2res(menu_item_t *menitem, language_t lang)
 		put_word(itm->state | (itm->popup ? MF_POPUP : 0) | (!itm->next ? MF_END : 0));
 		if(!itm->popup)
 			put_word(itm->id);
+		align_wchar_output();
 		if(itm->name)
 			put_string(itm->name, TRUE, lang);
 		else
@@ -566,6 +567,7 @@ static void menuexitem2res(menu_item_t *menitem, language_t lang)
 		put_dword(itm->gotstate ? itm->state : 0);
 		put_dword(itm->gotid ? itm->id : 0);
 		put_word((itm->popup ? 0x01 : 0) | (!itm->next ? MF_END : 0));
+		align_wchar_output();
 		if(itm->name)
 			put_string(itm->name, TRUE, lang);
 		else
