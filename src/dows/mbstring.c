@@ -732,3 +732,24 @@ int __cdecl sprintf_s(char *buffer, size_t size, const char *format, ...)
     va_end(args);
     return ret;
 }
+
+int strcpy_s(char* dst, size_t n, const char* src)
+{
+    if (!dst || !n) return EINVAL;
+    if (!src) { *dst = 0; return EINVAL; }
+    size_t l = strlen(src);
+    if (l >= n) { *dst = 0; return ERANGE; }
+    memcpy(dst, src, l + 1);
+    return 0;
+}
+
+int strncpy_s(char* dst, size_t n, const char* src, size_t count)
+{
+    if (!dst || !n) return EINVAL;
+    if (!src) { *dst = 0; return EINVAL; }
+    size_t l = strnlen(src, count == (size_t)-1 ? n - 1 : count);
+    if (l >= n) { *dst = 0; return count == (size_t)-1 ? 80 : ERANGE; }
+    memcpy(dst, src, l);
+    dst[l] = 0;
+    return 0;
+}

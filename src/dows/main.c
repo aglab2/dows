@@ -100,6 +100,17 @@ BOOL        WINAPI GetVersionExW(OSVERSIONINFOW* lpVersionInformation)
     return true;
 }
 
+BOOL WINAPI GetVersionExA(OSVERSIONINFOA* info)
+{
+    if (!info) return FALSE;
+    info->dwMajorVersion = 10;
+    info->dwMinorVersion = 0;
+    info->dwBuildNumber = 19045;
+    info->dwPlatformId = VER_PLATFORM_WIN32_NT;
+    *info->szCSDVersion = 0;
+    return TRUE;
+}
+
 UINT        WINAPI GetDriveTypeW(LPCWSTR)
 {
     abort();
@@ -1669,4 +1680,64 @@ HDEVNOTIFY __stdcall  I_ScRegisterDeviceNotification()
 BOOL WINAPI I_ScUnregisterDeviceNotification( HDEVNOTIFY handle )
 {
     abort();
+}
+
+HRESULT WINAPI CoGetMalloc(DWORD ctx, void** malloc);
+HRESULT WINAPI SHGetMalloc(void** ppmalloc) { return CoGetMalloc(1 /* MEMCTX_TASK */, ppmalloc); }
+
+HRESULT WINAPI SHGetDesktopFolder(void** folder)
+{
+    abort();
+}
+
+void* WINAPI SHBrowseForFolderA(void* info)
+{
+    abort();
+}
+
+void* WINAPI SHBrowseForFolderW(void* info)
+{
+    abort();
+}
+
+BOOL WINAPI SHGetPathFromIDListA(const void* pidl, LPSTR path)
+{
+    abort();
+}
+
+BOOL WINAPI SHGetPathFromIDListW(const void* pidl, LPWSTR path)
+{
+    abort();
+}
+
+BOOL WINAPI ChooseColorW(void* cc)
+{
+    abort();
+}
+
+int swprintf_s(wchar_t* buf, size_t count, const wchar_t* fmt, ...)
+{
+    va_list ap;
+    int ret;
+    if (!buf || !count || !fmt) abort();
+    va_start(ap, fmt);
+    ret = vswprintf(buf, count, fmt, ap);
+    va_end(ap);
+    if (ret < 0) buf[0] = 0;
+    return ret;
+}
+
+int _swprintf(wchar_t* buf, const wchar_t* fmt, ...)
+{
+    va_list ap;
+    int ret;
+    va_start(ap, fmt);
+    ret = vswprintf(buf, 0x7fffffff / sizeof(wchar_t), fmt, ap);
+    va_end(ap);
+    return ret;
+}
+
+LPSTR WINAPI CharNextA(LPCSTR str)
+{
+    return (LPSTR)(str + (*str ? 1 : 0));
 }

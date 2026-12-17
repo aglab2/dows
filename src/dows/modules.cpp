@@ -922,3 +922,46 @@ void dows_foreach_dll(int what)
             dll->dllMain((HINSTANCE) dll->id, what, NULL);
     }
 }
+
+template<class C>
+static BOOL enum_resource_languages(HMODULE hm, const C* type, const C* name,
+                                    BOOL (CALLBACK *proc)(HMODULE, const C*, const C*, WORD, LONG_PTR),
+                                    LONG_PTR param)
+{
+    std::vector<DWORD> langs;
+    {
+        std::lock_guard<std::recursive_mutex> lck(g_mutex);
+        const Resources* rsrc = get_module_resources(hm);
+        if (!rsrc) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+        const ResIdent type_ident = make_type_ident(hm, type);
+        const ResIdent name_ident = make_name_ident(name);
+        auto it = rsrc->resources.find(ResourceKey{type_ident, name_ident});
+        if (it == rsrc->resources.end())
+            it = rsrc->resources.find(ResourceKey{name_ident, type_ident});
+        if (it == rsrc->resources.end()) { SetLastError(ERROR_RESOURCE_TYPE_NOT_FOUND); return FALSE; }
+        for (auto& kv : it->second) langs.push_back(kv.first);
+    }
+    for (DWORD lang : langs)
+        if (!proc(hm, type, name, (WORD)lang, param))
+            break;
+    return TRUE;
+}
+
+BOOL WINAPI EnumResourceLanguagesA(HMODULE hm, LPCSTR type, LPCSTR name, ENUMRESLANGPROCA proc, LONG_PTR param)
+{
+    if (!hm) HM_RESOLVE(hm);
+    return enum_resource_languages<char>(hm, type, name, proc, param);
+}
+
+BOOL WINAPI EnumResourceLanguagesW(HMODULE hm, LPCWSTR type, LPCWSTR name, ENUMRESLANGPROCW proc, LONG_PTR param)
+{
+    if (!hm) HM_RESOLVE(hm);
+    return enum_resource_languages<WCHAR>(hm, type, name, proc, param);
+}
+
+HMODULE WINAPI LoadLibraryExA(LPCSTR name, HANDLE file, DWORD flags)
+{
+    if (file) abort();
+    (void)flags;
+    return LoadLibraryA(name);
+}

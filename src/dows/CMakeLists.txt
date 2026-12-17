@@ -47,6 +47,7 @@ set(COMMON_SOURCES
     cfgmgr.cpp
     profile.cpp
     kernel32/sync.c
+    format.cpp
 )
 
 include_directories(dows ./)
