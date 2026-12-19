@@ -1636,7 +1636,7 @@ static BOOL write_gpu_to_registry( const struct gpu *gpu, const struct pci_id *p
 
 
     snprintf( buffer, sizeof(buffer), "Class\\%s\\%04X", guid_devclass_displayA, gpu->index );
-    if (!(hkey = reg_create_ascii_key( control_key, buffer, 0, NULL ))) abort(); // return FALSE;
+    if (!(hkey = reg_create_ascii_key( control_key, buffer, 0, NULL ))) return FALSE;
 
     set_reg_value( hkey, driver_dateW, REG_SZ, bufferW, format_date( bufferW, ft.QuadPart ));
     set_reg_value( hkey, driver_date_dataW, REG_BINARY, &ft, sizeof(ft) );

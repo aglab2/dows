@@ -164,7 +164,7 @@ include/wownt32.h
 include/xaudio2.h
 include/xinput.h"
 
-NEW=wine-12.0-rc1
+NEW=wine-12.0-rc3
 
 for header in $HEADERS; do
     cp $NEW/$header $header
