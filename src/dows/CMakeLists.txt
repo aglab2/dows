@@ -48,6 +48,7 @@ set(COMMON_SOURCES
     profile.cpp
     kernel32/sync.c
     format.cpp
+    winhttp.cpp
 )
 
 include_directories(dows ./)
@@ -65,6 +66,10 @@ set(SDL_ROOT "${CMAKE_SOURCE_DIR}/../sdl-release")
 set(SDL_LIBRARY "${SDL_ROOT}/libSDL3.so")
 target_include_directories(dows PUBLIC "${SDL_ROOT}/include")
 target_link_libraries(dows PUBLIC "${SDL_LIBRARY}")
+target_link_libraries(dows PUBLIC server)
+
+find_package(CURL REQUIRED)
+target_link_libraries(dows PUBLIC CURL::libcurl)
 
 # Bundle libSDL3 and gamecontrollerdb.txt next to libdows.so so they are found via the $ORIGIN runpath:
 #   - libSDL3.so      (SONAME patched to libSDL3.so, so no .so.0 symlink is needed)
