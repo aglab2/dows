@@ -39,7 +39,7 @@ set(COMMON_SOURCES
     uuid.c
     wincodecs_common.c
 
-    # dlldata.c
+    dlldata.c
     windowscodecs_wincodec_i.c
     windowscodecs_wincodec_p.c
 )
@@ -50,5 +50,9 @@ set_target_properties(windowscodecs PROPERTIES
 )
 target_link_options(windowscodecs PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/windowscodecs.sym")
 target_link_libraries(windowscodecs PRIVATE dows PNG::PNG JPEG::JPEG TIFF::TIFF)
+
+target_compile_definitions(windowscodecs PRIVATE
+    -DENTRY_PREFIX=WIC_ -DPROXY_DELEGATION -DWINE_REGISTER_DLL
+)
 
 target_include_directories(windowscodecs PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
