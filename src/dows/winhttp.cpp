@@ -1,7 +1,3 @@
-/* Minimal WinHTTP on top of libcurl.
- * Supports only what Luna-Project64 and RAIntegration use: synchronous
- * GET/POST, status code and content length queries, whole-body reads.
- * Anything else aborts through UNSUPPORTED(). */
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
