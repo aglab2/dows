@@ -1275,6 +1275,32 @@ BOOL WINAPI GetSaveFileNameW(LPOPENFILENAMEW save_filename)
     abort();
 }
 
+/* windowscodecs dependencies */
+HRESULT WINAPI InitPropVariantFromCLSID(const void *clsid, void *ppropvar)
+{
+    abort();
+}
+
+HRESULT WINAPI PropVariantChangeType(void *dest, const void *src, DWORD flags, WORD vt)
+{
+    abort();
+}
+
+INT WINAPI PropVariantCompareEx(const void *propvar1, const void *propvar2, DWORD unit, DWORD flags)
+{
+    abort();
+}
+
+HRESULT WINAPI SHCreateStreamOnFileW(LPCWSTR file, DWORD mode, void **stream)
+{
+    abort();
+}
+
+HRESULT WINAPI SHStrDupW(LPCWSTR src, WCHAR **dest)
+{
+    abort();
+}
+
 UINT WINAPI DECLSPEC_HOTPATCH GetErrorMode(void)
 {
     UINT mode;
