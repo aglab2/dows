@@ -353,7 +353,7 @@ static HICON STATIC_LoadIconW( HINSTANCE hInstance, LPCWSTR name, DWORD style )
 {
     HICON hicon = 0;
 
-    if (hInstance && ((ULONG_PTR)hInstance >> 16))
+    if (hInstance)
     {
         if ((style & SS_REALSIZEIMAGE) != 0)
             hicon = LoadImageW(hInstance, name, IMAGE_ICON, 0, 0, LR_SHARED);
@@ -564,7 +564,7 @@ static LRESULT CALLBACK STATIC_WindowProc( HWND hwnd, UINT uMsg, WPARAM wParam, 
                 }
                 break;
             case SS_BITMAP:
-                if ((ULONG_PTR)cs->hInstance >> 16)
+                if (cs->hInstance)
                 {
                     HBITMAP hBitmap;
                     hBitmap = LoadBitmapW(cs->hInstance, window_name);
