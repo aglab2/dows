@@ -1,6 +1,8 @@
 
 #include "windef.h"
 #include "initguid.h"
+#include "objbase.h"
+#include "wincodec.h"
 
 /* FIXME: cguids declares GUIDs but does not define their values */
 
