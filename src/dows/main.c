@@ -1787,3 +1787,70 @@ WINUSERAPI BOOL        WINAPI UnpackDDElParam(UINT,LPARAM,PUINT_PTR,PUINT_PTR)
 {
     abort();
 }
+
+BOOL WINAPI CheckRemoteDebuggerPresent(HANDLE, PBOOL pbDebuggerPresent)
+{
+    if (pbDebuggerPresent) *pbDebuggerPresent = FALSE;
+    return TRUE;
+}
+
+BOOL WINAPI HeapSetInformation(HANDLE, HEAP_INFORMATION_CLASS, PVOID, SIZE_T)
+{
+    return TRUE;
+}
+
+BOOL WINAPI MoveFileW(LPCWSTR from, LPCWSTR to)
+{
+    abort();
+    // return std::rename(ToUtf8(from).c_str(), ToUtf8(to).c_str()) == 0;
+}
+
+BOOL WINAPI PathIsRelativeW(LPCWSTR path)
+{
+    if (!path || !*path) return TRUE;
+    if (path[0] == L'\\' || path[0] == L'/') return FALSE;
+    return TRUE;
+}
+
+BOOL WINAPI PathRemoveFileSpecW(LPWSTR path)
+{
+    if (!path) return FALSE;
+    LPWSTR last = NULL;
+    for (LPWSTR p = path; *p; ++p)
+        if (*p == L'/') last = p;
+
+    if (!last) { if (!*path) return FALSE; *path = 0; return TRUE; }
+    if (last == path) { if (path[1] == 0) return FALSE; path[1] = 0; return TRUE; }
+    *last = 0;
+    return TRUE;
+}
+
+BOOL WINAPI PlaySoundW(LPCWSTR, HMODULE, DWORD)
+{
+    abort();
+    return FALSE;
+}
+
+BOOL WINAPI GetOpenFileNameW(LPOPENFILENAMEW)
+{
+    abort();
+    return FALSE;
+}
+
+HRESULT WINAPI SHCreateShellItem()
+{
+    abort();
+    return E_NOTIMPL;
+}
+
+HRESULT WINAPI SHGetStockIconInfo(SHSTOCKICONID, UINT, SHSTOCKICONINFO*)
+{
+    abort();
+    return E_NOTIMPL;
+}
+
+HRESULT WINAPI SHILCreateFromPath()
+{
+    abort();
+    return E_NOTIMPL;
+}
