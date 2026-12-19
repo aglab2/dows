@@ -38,6 +38,8 @@ set(COMMON_SOURCES
     wtypesbase_i.c
     wtypesbase_s.c
     midl.c
+    wincodec_i.c
+    wincodec_p.c
 )
 
 add_library(idl SHARED ${COMMON_SOURCES})
