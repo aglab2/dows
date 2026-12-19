@@ -4,6 +4,7 @@
 #include "dinput.h"
 #include "xinput.h"
 #include "wine/exception.h"
+#include "GitHubUpdater.h"
 #include <thread>
 
 #include <malloc.h>
@@ -392,6 +393,12 @@ static volatile int* test = (volatile int*) 0x1234;
 
 int main(int argc, const char* argv[]) {
     dows_init((HMODULE) &__ImageBase);
+
+    CheckUpdatesGitHub();
+
+    Sleep(10000);
+
+    return 0;
 
     // __TRY
     // {

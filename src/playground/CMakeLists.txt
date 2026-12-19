@@ -10,7 +10,7 @@ add_library(playground SHARED
     ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/playground.res
 )
 
-add_executable(run main.cpp)
+add_executable(run main.cpp GitHubUpdater.cpp)
 
 set_target_properties(playground PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 
