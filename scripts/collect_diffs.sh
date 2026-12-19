@@ -4,7 +4,7 @@
 # Output: <outdir>/<lib>/vs-<base>.diff  (diff -ru wine -> dows; "Only in" lines mark added/removed files)
 cd "$(dirname "$0")/.." || exit 1
 OUT=${1:-diff}
-BASES="wine-wine-11.10:11.10 wine-12.0-rc1:12.0-rc1"
+BASES="wine-12.0-rc1:12.0-rc1 wine-12.0-rc3:12.0-rc3"
 
 rm -rf "$OUT"
 for d in src/*/; do
