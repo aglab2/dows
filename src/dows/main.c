@@ -1741,3 +1741,23 @@ LPSTR WINAPI CharNextA(LPCSTR str)
 {
     return (LPSTR)(str + (*str ? 1 : 0));
 }
+
+WINUSERAPI BOOL        WINAPI FreeDDElParam(UINT,LPARAM)
+{
+    abort();
+}
+
+WINUSERAPI LPARAM      WINAPI PackDDElParam(UINT,UINT_PTR,UINT_PTR)
+{
+    abort();
+}
+
+WINUSERAPI LPARAM      WINAPI ReuseDDElParam(LPARAM,UINT,UINT,UINT_PTR,UINT_PTR)
+{
+    abort();
+}
+
+WINUSERAPI BOOL        WINAPI UnpackDDElParam(UINT,LPARAM,PUINT_PTR,PUINT_PTR)
+{
+    abort();
+}

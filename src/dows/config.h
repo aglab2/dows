@@ -14,6 +14,7 @@
 #include <winternl.h>
 #include "unix_private.h"
 #include "wine/debug.h"
+#include "wine/exception.h"
 
 extern wchar_t *wcsupr( wchar_t *str );
 extern const char *config_dir;

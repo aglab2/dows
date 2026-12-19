@@ -12,7 +12,6 @@
 #include <sys/types.h>
 
 #ifdef WINE_UNIX_LIB
-// #define GL_NO_PROTOTYPES
 #define GLAPIENTRY
 #endif
 

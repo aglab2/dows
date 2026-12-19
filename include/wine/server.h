@@ -27,8 +27,6 @@
 #include <winternl.h>
 #include <wine/server_protocol.h>
 
-#include "wine/exception.h"
-
 /* client communication functions */
 
 struct __server_iovec
