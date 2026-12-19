@@ -168,13 +168,3 @@ SIZE_T WINAPI HeapSize(HANDLE hHeap, DWORD dwFlags, LPCVOID lpMem)
 {
     return 0; // malloc_usable_size(lpMem);
 }
-
-void * MIDL_user_allocate(SIZE_T size)
-{
-    return malloc(size);
-}
-
-void MIDL_user_free(void *p)
-{
-    free(p);
-}

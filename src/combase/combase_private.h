@@ -15,7 +15,7 @@
  */
 
 #include "winternl.h"
-#include "orpc.h"
+#include "wine/orpc.h"
 
 #include "wine/list.h"
 

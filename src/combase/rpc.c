@@ -167,6 +167,15 @@ struct channel_hook_buffer_data
     GUID id;
     ULONG extension_size;
 };
+void * __RPC_USER MIDL_user_allocate(SIZE_T size)
+{
+    return malloc(size);
+}
+
+void __RPC_USER MIDL_user_free(void *p)
+{
+    free(p);
+}
 
 static LONG WINAPI rpc_filter(EXCEPTION_POINTERS *eptr)
 {
@@ -2028,11 +2037,7 @@ static void __RPC_STUB dispatch_rpc(RPC_MESSAGE *msg)
         if (PostMessageW(apartment_getwindow(apt), DM_EXECUTERPC, 0, (LPARAM)params))
             WaitForSingleObject(params->handle, INFINITE);
         else
-        {
             ERR("PostMessage failed with error %lu\n", GetLastError());
-            IRpcChannelBuffer_Release(params->chan);
-            IRpcStubBuffer_Release(params->stub);
-        }
         CloseHandle(params->handle);
     }
     else

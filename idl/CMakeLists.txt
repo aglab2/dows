@@ -21,9 +21,9 @@ set(COMMON_SOURCES
     rpcrt4/thunks.c
     unknwn_i.c
     uuid/uuid.c
-    orpc_c.c
-    orpc_i.c
-    orpc_s.c
+    wine/orpc_c.c
+    wine/orpc_i.c
+    wine/orpc_s.c
     propidl_i.c
     propidl_p.c
     servprov_i.c
@@ -37,6 +37,7 @@ set(COMMON_SOURCES
     wtypesbase_c.c
     wtypesbase_i.c
     wtypesbase_s.c
+    midl.c
 )
 
 add_library(idl SHARED ${COMMON_SOURCES})
