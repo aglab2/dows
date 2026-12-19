@@ -32,6 +32,8 @@
 #include "ddk/wdm.h"
 #include "user_private.h"
 
+#include <wchar.h>
+
 /* callback for enumeration functions */
 struct enum_proc_lparam
 {
