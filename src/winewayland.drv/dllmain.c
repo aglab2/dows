@@ -60,7 +60,6 @@ static LRESULT CALLBACK clipboard_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM
 
 static DWORD WINAPI clipboard_thread(void *arg)
 {
-    Sleep(1000);
     static const WCHAR clipboard_classname[] = L"__winewayland_clipboard_manager";
     WNDCLASSW class;
     ATOM atom;
@@ -76,6 +75,9 @@ static DWORD WINAPI clipboard_thread(void *arg)
         ERR("could not register clipboard window class err %lu\n", GetLastError());
         return 0;
     }
+
+    Sleep(1000);
+
     /* The HWND_MESSAGE parent window may not have been created yet. It will be
      * created eventually, so keep trying. */
     while (!(hwnd = CreateWindowW(clipboard_classname, NULL, 0, 0, 0, 0, 0,
