@@ -1492,7 +1492,7 @@ NTSYSAPI void      WINAPI RtlReleaseActivationContext(struct _ACTIVATION_CONTEXT
 
 NTSYSAPI ULONG     WINAPI RtlIsDosDeviceName_U(PCWSTR)
 {
-    abort();
+    return 0;
 }
 
 NTSYSAPI RTL_PATH_TYPE WINAPI RtlDetermineDosPathNameType_U(PCWSTR)
