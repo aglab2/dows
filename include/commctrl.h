@@ -3937,6 +3937,8 @@ typedef struct tagLVITEMINDEX
 
 #define ListView_SetItemCount(hwnd,count) \
     (BOOL)SNDMSG((hwnd),LVM_SETITEMCOUNT,(WPARAM)(INT)(count),0)
+#define ListView_SetItemCountEx(hwnd, cItems, dwFlags) \
+    (BOOL)SNDMSG((hwnd), LVM_SETITEMCOUNT, (WPARAM)(cItems), (LPARAM)(dwFlags))
 #define ListView_SetTextBkColor(hwnd,clrBk) \
     (BOOL)SNDMSG((hwnd),LVM_SETTEXTBKCOLOR,0,(LPARAM)(COLORREF)(clrBk))
 #define ListView_SetTextColor(hwnd,clrBk) \
