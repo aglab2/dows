@@ -986,6 +986,8 @@ static BOOL load_desktop_driver( HWND hwnd )
     send_message( hwnd, WM_NULL, 0, 0 );
 
     guid_atom = HandleToULong( NtUserGetProp( hwnd, prop_nameW ));
+    if (!guid_atom) abort();
+
     memcpy( key, guid_key_prefixW, sizeof(guid_key_prefixW) );
     ptr = key + ARRAYSIZE(guid_key_prefixW);
     if (NtQueryInformationAtom( guid_atom, AtomBasicInformation, buf, sizeof(buf), NULL ))

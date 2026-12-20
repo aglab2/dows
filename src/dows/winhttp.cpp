@@ -24,8 +24,6 @@
 
 WINE_DEFAULT_DEBUG_CHANNEL(winhttp);
 
-extern "C" BOOL WINAPI DllMain(HINSTANCE, DWORD, LPVOID) { return TRUE; }
-
 #define UNSUPPORTED(...) \
     do { \
         fprintf(stderr, "winhttp: unsupported in %s: ", __func__); \

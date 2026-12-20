@@ -436,12 +436,12 @@ static int test_wic(void)
 int main(int argc, const char* argv[]) {
     dows_init((HMODULE) &__ImageBase);
 
-    test_wic();
+    // test_wic();
 
     // CheckUpdatesGitHub();
     // Sleep(10000);
 
-    return 0;
+    // return 0;
 
     // __TRY
     // {
