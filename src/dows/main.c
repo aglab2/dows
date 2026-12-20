@@ -1850,3 +1850,8 @@ HRESULT WINAPI SHILCreateFromPath()
     abort();
     return E_NOTIMPL;
 }
+
+HANDLE WINAPI CreateToolhelp32Snapshot(DWORD,DWORD)
+{
+    return 0;
+}
