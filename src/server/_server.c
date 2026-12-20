@@ -83,6 +83,7 @@ unsigned int CDECL wine_server_call( void* req_ptr )
 
     /* Initialize thread state for request handler access */
     current->req = reqv->u.req;
+    memset( &reqv->u.reply, 0, sizeof(reqv->u.reply) );
     current->req_data = combined_data;
     current->reply_data = NULL;
     current->reply_size = 0;
