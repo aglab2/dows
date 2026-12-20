@@ -68,6 +68,7 @@ set(SDL_LIBRARY "${SDL_ROOT}/libSDL3.so")
 target_include_directories(dows PUBLIC "${SDL_ROOT}/include")
 target_link_libraries(dows PUBLIC "${SDL_LIBRARY}")
 target_link_libraries(dows PUBLIC server)
+target_link_libraries(dows PUBLIC idl)
 
 find_package(CURL REQUIRED)
 target_link_libraries(dows PUBLIC CURL::libcurl)

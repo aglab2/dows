@@ -750,7 +750,6 @@ HRESULT __RPC_STUB IServiceProvider_QueryService_Stub(
     abort();
 }
 
-DEFINE_OLEGUID(IID_StdOle, 0x00020430,0,0);
 DEFINE_GUID(CLSID_StdComponentCategoriesMgr, 0x0002e005, 0x00, 0x00, 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46);
 
 // ==================== COM/ROT symbols ====================
