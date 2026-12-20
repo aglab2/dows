@@ -17,6 +17,21 @@
 #include <wctype.h>
 
 #ifdef __cplusplus
+template <size_t size>
+int sprintf_s(
+   char (&buffer)[size],
+   const char *format,
+   ...
+)
+{
+    va_list args;
+    va_start(args, format);
+    return vsprintf_s(buffer, size, format, args);
+    va_end(args);
+}
+#endif
+
+#ifdef __cplusplus
 extern "C" {
 #endif
 
