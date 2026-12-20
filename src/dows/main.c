@@ -914,11 +914,6 @@ HRESULT WINAPI irpcss_server_revoke(void)
 }
 
 // ==================== IMM32 symbols ====================
-DWORD WINAPI GlobalFlags(HGLOBAL hMem)
-{
-    abort();
-}
-
 RPCRTAPI RPC_STATUS RPC_ENTRY UuidCreateNil( UUID* Uuid )
 {
     abort();
