@@ -164,6 +164,7 @@ static DLGTEMPLATE *create_taskdialog_template(const TASKDIALOGCONFIG *taskconfi
     title_size = (lstrlenW(titleW) + 1) * sizeof(WCHAR);
 
     size = sizeof(DLGTEMPLATE) + 2 * sizeof(WORD);
+    size = (size + sizeof(WCHAR) - 1) & ~(sizeof(WCHAR) - 1);
     size += title_size;
     size += 2; /* font size */
 
@@ -178,6 +179,7 @@ static DLGTEMPLATE *create_taskdialog_template(const TASKDIALOGCONFIG *taskconfi
     ptr = (char *)(template + 1);
     ptr += 2; /* menu */
     ptr += 2; /* class */
+    ptr = (char *)(((UINT_PTR)ptr + sizeof(WCHAR) - 1) & ~(UINT_PTR)(sizeof(WCHAR) - 1));
     template_write_data(&ptr, titleW, title_size);
     template_write_data(&ptr, &fontsize, sizeof(fontsize));
 
