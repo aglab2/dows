@@ -1063,9 +1063,15 @@ NTSTATUS WINAPI RtlConvertSidToUnicodeString(
     return STATUS_SUCCESS;
 }
 
-NTSYSAPI NTSTATUS  WINAPI RtlDosPathNameToNtPathName_U_WithStatus(PCWSTR,PUNICODE_STRING,PWSTR*,CURDIR*)
+NTSYSAPI NTSTATUS  WINAPI RtlDosPathNameToNtPathName_U_WithStatus(PCWSTR dos_path, PUNICODE_STRING nt_path, PWSTR* part, CURDIR* cur)
 {
-    abort();
+    if (!dos_path || !*dos_path)
+        return STATUS_OBJECT_NAME_INVALID;
+
+    if (!RtlDosPathNameToNtPathName_U(dos_path, nt_path, part, cur))
+        return STATUS_NO_MEMORY;
+
+    return STATUS_SUCCESS;
 }
 
 BOOL WINAPI RevertToSelf(void)
