@@ -1281,16 +1281,6 @@ INT WINAPI PropVariantCompareEx(const void *propvar1, const void *propvar2, DWOR
     abort();
 }
 
-HRESULT WINAPI SHCreateStreamOnFileW(LPCWSTR file, DWORD mode, void **stream)
-{
-    abort();
-}
-
-HRESULT WINAPI SHStrDupW(LPCWSTR src, WCHAR **dest)
-{
-    abort();
-}
-
 UINT WINAPI DECLSPEC_HOTPATCH GetErrorMode(void)
 {
     UINT mode;
