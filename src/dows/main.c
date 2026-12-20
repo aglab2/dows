@@ -168,7 +168,7 @@ BOOL  WINAPI VerQueryValueW(LPCVOID,LPCWSTR,LPVOID*,PUINT)
 
 BOOL        WINAPI IsDebuggerPresent(void)
 {
-    abort();
+    return FALSE;
 }
 
 VOID        WINAPI OutputDebugStringW(LPCWSTR)
