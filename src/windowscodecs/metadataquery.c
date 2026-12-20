@@ -891,9 +891,9 @@ static HRESULT get_query_item_name(const PROPVARIANT *var, WCHAR **name)
     if (type)
     {
         if (var->vt == VT_LPWSTR)
-            swprintf(*name, len, L"%s", dest.pwszVal);
+            swprintf(*name, len, L"%ls", dest.pwszVal);
         else
-            swprintf(*name, len, L"{%s=%s}", type, dest.pwszVal);
+            swprintf(*name, len, L"{%ls=%ls}", type, dest.pwszVal);
     }
     else
     {
@@ -948,9 +948,9 @@ static HRESULT WINAPI string_enumerator_Next(IEnumString *iface, ULONG count,
                 query_get_guid_item_string(name, ARRAY_SIZE(name), &guid, true);
 
                 if (index)
-                    swprintf(str, 64, L"/[%u]%s", index, name);
+                    swprintf(str, 64, L"/[%u]%ls", index, name);
                 else
-                    swprintf(str, 64, L"/%s", name);
+                    swprintf(str, 64, L"/%ls", name);
 
                 strings[i] = str;
                 *fetched += 1;
