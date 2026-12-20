@@ -163,10 +163,14 @@ static DLGTEMPLATE *create_taskdialog_template(const TASKDIALOGCONFIG *taskconfi
         titleW = L"";
     title_size = (lstrlenW(titleW) + 1) * sizeof(WCHAR);
 
-    size = sizeof(DLGTEMPLATE) + 2 * sizeof(WORD);
+    size = sizeof(DLGTEMPLATE);
+    size = (size + sizeof(WCHAR) - 1) & ~(sizeof(WCHAR) - 1);
+    size += sizeof(WORD); /* menu */
+    size = (size + sizeof(WCHAR) - 1) & ~(sizeof(WCHAR) - 1);
+    size += sizeof(WORD); /* class */
     size = (size + sizeof(WCHAR) - 1) & ~(sizeof(WCHAR) - 1);
     size += title_size;
-    size += 2; /* font size */
+    size += sizeof(WORD); /* font size */
 
     template = Alloc(size);
     if (!template) return NULL;
@@ -177,7 +181,9 @@ static DLGTEMPLATE *create_taskdialog_template(const TASKDIALOGCONFIG *taskconfi
     if (taskconfig->dwFlags & TDF_RTL_LAYOUT) template->dwExtendedStyle = WS_EX_LAYOUTRTL | WS_EX_RIGHT | WS_EX_RTLREADING;
 
     ptr = (char *)(template + 1);
+    ptr = (char *)(((UINT_PTR)ptr + sizeof(WCHAR) - 1) & ~(UINT_PTR)(sizeof(WCHAR) - 1));
     ptr += 2; /* menu */
+    ptr = (char *)(((UINT_PTR)ptr + sizeof(WCHAR) - 1) & ~(UINT_PTR)(sizeof(WCHAR) - 1));
     ptr += 2; /* class */
     ptr = (char *)(((UINT_PTR)ptr + sizeof(WCHAR) - 1) & ~(UINT_PTR)(sizeof(WCHAR) - 1));
     template_write_data(&ptr, titleW, title_size);
