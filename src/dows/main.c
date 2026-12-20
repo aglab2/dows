@@ -1823,12 +1823,6 @@ HRESULT WINAPI SHCreateShellItem()
     return E_NOTIMPL;
 }
 
-HRESULT WINAPI SHGetStockIconInfo(SHSTOCKICONID, UINT, SHSTOCKICONINFO*)
-{
-    abort();
-    return E_NOTIMPL;
-}
-
 HRESULT WINAPI SHILCreateFromPath()
 {
     abort();

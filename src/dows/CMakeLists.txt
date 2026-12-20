@@ -51,6 +51,7 @@ set(COMMON_SOURCES
     format.cpp
     winhttp.cpp
     rgs.cpp
+    shell32/icons.c
 )
 
 include_directories(dows ./)
