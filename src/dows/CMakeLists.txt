@@ -49,6 +49,7 @@ set(COMMON_SOURCES
     kernel32/sync.c
     format.cpp
     winhttp.cpp
+    rgs.cpp
 )
 
 include_directories(dows ./)

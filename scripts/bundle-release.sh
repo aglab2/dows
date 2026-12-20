@@ -130,6 +130,16 @@ if [ "$res_count" -gt 0 ]; then
     log_info "  Copied $res_count .res files"
 fi
 
+# Copy .rgs registry scripts (read by dows next to the dll when it is loaded)
+rgs_count=0
+for rgs in "$BUILD_RELEASE/lib/"*.rgs; do
+    cp "$rgs" "$BUNDLE_DIR/lib/"
+    rgs_count=$((rgs_count + 1))
+done
+if [ "$rgs_count" -gt 0 ]; then
+    log_info "  Copied $rgs_count .rgs files"
+fi
+
 # Step 6: Copy executables and .res files
 log_info "Copying executables..."
 exe_count=0
@@ -223,6 +233,11 @@ done
 if [ "$asan_res_count" -gt 0 ]; then
     log_info "  Copied $asan_res_count .res files"
 fi
+
+# Copy .rgs registry scripts from ASAN build
+for rgs in "$BUILD_ASAN/lib/"*.rgs; do
+    cp "$rgs" "$BUNDLE_DIR/asan/"
+done
 
 log_section "Bundle complete!"
 echo "  Location: $BUNDLE_DIR"

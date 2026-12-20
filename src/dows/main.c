@@ -337,7 +337,8 @@ BOOL WINAPI FindActCtxSectionGuid(ULONG dwFlags, CONST GUID *pControllingDllModu
                                     ULONG ulSectionId, CONST GUID *pGuidToFind,
                                     ACTCTX_SECTION_KEYED_DATA *pActCtxSectionData)
 {
-    abort();
+    SetLastError(ERROR_SXS_KEY_NOT_FOUND);
+    return FALSE;
 }
 
 VOID WINAPI ReleaseActCtx(HANDLE ulCookie)
@@ -958,11 +959,6 @@ RPCRTAPI HRESULT RPC_ENTRY NdrDllCanUnloadNow( void *pPSFactoryBuffer )
 typedef struct ProxyFivoidleInfo ProxyFivoidleInfo;
 typedef struct CStdPSFactoryBuffer CStdPSFactoryBuffer;
 RPCRTAPI HRESULT RPC_ENTRY NdrDllGetClassObject( REFCLSID rclsid, REFIID riid, void **ppv, const ProxyFivoidleInfo **pProxyFileList, const CLSID *pclsid, CStdPSFactoryBuffer *pPSFactoryBuffer )
-{
-    abort();
-}
-
-HRESULT __cdecl __wine_register_resources(void)
 {
     abort();
 }

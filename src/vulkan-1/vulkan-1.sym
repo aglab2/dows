@@ -265,8 +265,6 @@ WINE_1.0 {
     vk_icdGetInstanceProcAddr;
     vk_icdGetPhysicalDeviceProcAddr;
     vk_icdNegotiateLoaderICDInterfaceVersion;
-    DllRegisterServer;
-    DllUnregisterServer;
   local:
     *;
 };

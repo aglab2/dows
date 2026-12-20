@@ -1,6 +1,9 @@
 #include <windows.h>
 #include <commctrl.h>
 
+#include <objbase.h>
+#include <wincodec.h>
+
 #include "dinput.h"
 #include "xinput.h"
 #include "wine/exception.h"
@@ -391,12 +394,52 @@ static void poll_dinput(int argc, const char** argv)
 
 static volatile int* test = (volatile int*) 0x1234;
 
+static int test_wic(void)
+{
+    HMODULE wic = LoadLibraryA("windowscodecs.dll");
+    if (!wic) {
+        fputs("failed to load windowscodecs.dll\n", stderr);
+        return 1;
+    }
+
+    /* Classes are registered when the dll is loaded, no DllRegisterServer here. */
+    HRESULT hr;
+
+    hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    printf("CoInitializeEx: 0x%08lx\n", (unsigned long) hr);
+    if (FAILED(hr))
+        return 1;
+
+    IWICImagingFactory* factory = nullptr;
+    hr = CoCreateInstance(
+        CLSID_WICImagingFactory,
+        nullptr,
+        CLSCTX_INPROC_SERVER,
+        IID_IWICImagingFactory,
+        reinterpret_cast<LPVOID*>(&factory)
+    );
+    printf("CoCreateInstance(CLSID_WICImagingFactory): 0x%08lx, factory=%p\n", (unsigned long) hr, (void*) factory);
+    if (FAILED(hr))
+        return 1;
+
+    IWICBitmap* bitmap = nullptr;
+    hr = factory->CreateBitmap(4, 4, GUID_WICPixelFormat32bppBGRA, WICBitmapCacheOnDemand, &bitmap);
+    printf("CreateBitmap: 0x%08lx\n", (unsigned long) hr);
+    if (SUCCEEDED(hr))
+        bitmap->Release();
+
+    factory->Release();
+    CoUninitialize();
+    return SUCCEEDED(hr) ? 0 : 1;
+}
+
 int main(int argc, const char* argv[]) {
     dows_init((HMODULE) &__ImageBase);
 
-    CheckUpdatesGitHub();
+    test_wic();
 
-    Sleep(10000);
+    // CheckUpdatesGitHub();
+    // Sleep(10000);
 
     return 0;
 

@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <fstream>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -23,6 +24,7 @@
 #include <future>
 
 typedef BOOL WINAPI (*DllMainFn)( HINSTANCE hinst, DWORD reason, LPVOID reserved );
+typedef HRESULT WINAPI (*DllRegisterServerFn)( void );
 
 struct deferred_dll
 {
@@ -30,6 +32,7 @@ struct deferred_dll
     std::string path;
     std::string name;
     DllMainFn dllMain;
+    DllRegisterServerFn dllRegisterServer;
     deferred_dll* next;
 };
 
@@ -44,18 +47,22 @@ struct Dll
     std::string path;
     std::string name;
     DllMainFn dllMain;
+    DllRegisterServerFn dllRegisterServer;
     bool active = false;
     int ref_count = 1;
     Resources rsrc;
     void* hndl = NULL;
 
-    Dll(HMODULE i, HMODULE vi, std::string p, std::string n, DllMainFn fn)
-        : id(i), virtual_id(vi), path(std::move(p)), name(std::move(n)), dllMain(fn) {}
+    Dll(HMODULE i, HMODULE vi, std::string p, std::string n, DllMainFn fn, DllRegisterServerFn srvFn)
+        : id(i), virtual_id(vi), path(std::move(p)), name(std::move(n)), dllMain(fn), dllRegisterServer(srvFn) {}
 
     ~Dll()
     {
         if (hndl) dlclose(hndl);
     }
+
+    Dll(const Dll&) = delete;
+    Dll& operator=(const Dll&) = delete;
 };
 
 using DllPtr = std::shared_ptr<Dll>;
@@ -119,6 +126,21 @@ static std::string get_dll_dir(const std::string& path)
     return (last_sep != std::string::npos) ? path.substr(0, last_sep) : path;
 }
 
+extern "C" HRESULT dows_register_rgs(const char *script, const wchar_t *module_name);
+
+static HRESULT register_dll_resources(const DllPtr& dll)
+{
+    std::string path = get_dll_dir(dll->path) + "/" + dll->name + ".rgs";
+    std::ifstream fp(path, std::ios::binary);
+    if (!fp.is_open())
+        return S_OK;
+
+    std::string script((std::istreambuf_iterator<char>(fp)), std::istreambuf_iterator<char>());
+    // TODO: this technically fails for non ASCII symbols but really this will never happen
+    std::wstring module = std::wstring(dll->name.begin(), dll->name.end()) + L".dll";
+    return dows_register_rgs(script.c_str(), module.c_str());
+}
+
 static bool start_dll(const DllPtr& dll)
 {
     if (!dll->active)
@@ -126,6 +148,9 @@ static bool start_dll(const DllPtr& dll)
         dll->rsrc = dows_load_resource(dll->path);
         if (dll->dllMain && !dll->dllMain((HINSTANCE) dll->id, DLL_PROCESS_ATTACH, NULL))
             return false;
+
+        if (dll->dllRegisterServer && FAILED(dll->dllRegisterServer()))
+            abort();
 
         dll->active = true;
     }
@@ -135,10 +160,22 @@ static bool start_dll(const DllPtr& dll)
 extern "C"
 {
 
-void dows_dll_register(const char* path, DllMainFn dllMain, HMODULE hm)
+HRESULT __cdecl __wine_register_resources(void)
+{
+    HMODULE hm;
+    HM_RESOLVE(hm);
+    return register_dll_resources(g_dlls.at(hm));
+}
+
+void dows_dll_register_ex(const char* path, DllMainFn dllMain, HMODULE hm, DllRegisterServerFn dllRegisterServer)
 {
     std::string name = get_dll_name(path);
-    g_deferred_dll = new deferred_dll{ hm, path, name, dllMain, g_deferred_dll };
+    g_deferred_dll = new deferred_dll{ hm, path, name, dllMain, dllRegisterServer, g_deferred_dll };
+}
+
+void dows_dll_register(const char* path, DllMainFn dllMain, HMODULE hm)
+{
+    dows_dll_register_ex(path, dllMain, hm, nullptr);
 }
 
 void dows_dll_unregister(HMODULE hModule)
@@ -181,7 +218,7 @@ static std::vector<DllPtr> drain_dlls()
 
         if (!dll)
         {
-            dll = std::make_shared<Dll>(v->id, v->id, v->path, v->name, v->dllMain);
+            dll = std::make_shared<Dll>(v->id, v->id, v->path, v->name, v->dllMain, v->dllRegisterServer);
             g_dlls     [v->id] = dll;
             g_dlls_path[v->path] = dll;
             g_dlls_name[v->name] = dll;
@@ -194,6 +231,7 @@ static std::vector<DllPtr> drain_dlls()
             
             dll->id = v->id;
             dll->dllMain = v->dllMain;
+            dll->dllRegisterServer = v->dllRegisterServer;
 
             g_dlls[v->id] = dll;
         }
@@ -288,7 +326,7 @@ void dows_init(HMODULE hm)
 
     // Main executable is technically reinterpreted as dll as well
     {
-        auto dll = std::make_shared<Dll>(hm, hm, std::move(exe), std::move(name), nullptr);
+        auto dll = std::make_shared<Dll>(hm, hm, std::move(exe), std::move(name), nullptr, nullptr);
 
         g_dlls     [dll->id]   = dll;
         g_dlls_path[dll->path] = dll;
@@ -563,7 +601,7 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
                 g_free_dll_ids.erase(it);
             }
 
-            dll = std::make_shared<Dll>(nullptr, (HMODULE) id, unixPath, name, [](HINSTANCE hinst, DWORD reason, LPVOID reserved) -> BOOL { return true; });
+            dll = std::make_shared<Dll>(nullptr, (HMODULE) id, unixPath, name, [](HINSTANCE hinst, DWORD reason, LPVOID reserved) -> BOOL { return true; }, nullptr);
             g_dlls[dll->virtual_id] = dll;
             g_dlls_path[unixPath] = dll;
             g_dlls_name[name] = dll;
