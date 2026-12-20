@@ -46,6 +46,7 @@ set(COMMON_SOURCES
     input_haptic.cpp
     cfgmgr.cpp
     profile.cpp
+    sound.cpp
     kernel32/sync.c
     format.cpp
     winhttp.cpp

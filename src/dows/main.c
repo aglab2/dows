@@ -1815,12 +1815,6 @@ BOOL WINAPI PathRemoveFileSpecW(LPWSTR path)
     return TRUE;
 }
 
-BOOL WINAPI PlaySoundW(LPCWSTR, HMODULE, DWORD)
-{
-    abort();
-    return FALSE;
-}
-
 BOOL WINAPI GetOpenFileNameW(LPOPENFILENAMEW)
 {
     abort();

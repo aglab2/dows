@@ -296,6 +296,7 @@ static std::string get_exe_path() {
 
 extern void dows_thread_init();
 extern void virtual_init();
+extern void dows_sound_init();
 extern "C" void dows_set_image_name(const char* name);
 extern "C" void signal_init_process( TEB *teb );
 void dows_init(HMODULE hm)
@@ -347,6 +348,7 @@ void dows_init(HMODULE hm)
     promise.get_future().wait();
 
     dows::input::start();
+    dows_sound_init();
 }
 
 static std::string wide_to_string(const wchar_t* w, size_t len = (size_t)-1)
