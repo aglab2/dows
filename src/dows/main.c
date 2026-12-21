@@ -1785,10 +1785,9 @@ BOOL WINAPI HeapSetInformation(HANDLE, HEAP_INFORMATION_CLASS, PVOID, SIZE_T)
     return TRUE;
 }
 
-BOOL WINAPI MoveFileW(LPCWSTR from, LPCWSTR to)
+BOOL WINAPI MoveFileW(LPCWSTR source, LPCWSTR dest)
 {
-    abort();
-    // return std::rename(ToUtf8(from).c_str(), ToUtf8(to).c_str()) == 0;
+    return MoveFileExW( source, dest, MOVEFILE_COPY_ALLOWED );
 }
 
 BOOL WINAPI PathIsRelativeW(LPCWSTR path)
