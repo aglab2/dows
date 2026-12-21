@@ -121,20 +121,7 @@ endif()
 target_compile_definitions(winex11 PRIVATE "SONAME_LIBXKBREGISTRY=\"libxkbregistry.so.0\"")
 target_include_directories(winex11 PRIVATE ${XKBREGISTRY_INCLUDE_DIR})
 
-target_compile_definitions(winex11 PRIVATE
-    -D_WINEX11DRV_
-    -DHAVE_SYS_UN_H
-    -DHAVE_X11_EXTENSIONS_XF86VMPROTO_H
-)
-
-# Define HAVE_X11_EXTENSIONS_*_H for all required extensions
-foreach(ext XINERAMA XRANDR XRENDER XFIXES XSHM XSHAPE XINPUT2 XCOMPOSITE XVIDMODE XCURSOR)
-    target_compile_definitions(winex11 PRIVATE -DHAVE_X11_EXTENSIONS_${ext}_H)
-endforeach()
-
-# Define HAVE_LIBXSHAPE and HAVE_LIBXXSHM for compatibility
-target_compile_definitions(winex11 PRIVATE -DHAVE_LIBXSHAPE)
-target_compile_definitions(winex11 PRIVATE -DHAVE_LIBXXSHM)
+target_compile_definitions(winex11 PRIVATE -D_WINEX11DRV_)
 
 target_include_directories(winex11 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${X11_INCLUDE_DIR})
 if(XKBCOMMON_INCLUDE_DIR)
