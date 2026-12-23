@@ -65,10 +65,7 @@ target_compile_definitions(dows PRIVATE
     -D_ATL_ -D_KERNEL32_ -D_ADVAPI32_ -D_OLE32_
 )
 
-set(SDL_ROOT "${CMAKE_SOURCE_DIR}/../sdl-release")
-set(SDL_LIBRARY "${SDL_ROOT}/libSDL3.so")
-target_include_directories(dows PUBLIC "${SDL_ROOT}/include")
-target_link_libraries(dows PUBLIC "${SDL_LIBRARY}")
+target_link_libraries(dows PUBLIC SDL3::SDL3)
 target_link_libraries(dows PUBLIC server)
 target_link_libraries(dows PUBLIC idl)
 
@@ -76,14 +73,14 @@ find_package(CURL REQUIRED)
 target_link_libraries(dows PUBLIC CURL::libcurl)
 
 # Bundle libSDL3 and gamecontrollerdb.txt next to libdows.so so they are found via the $ORIGIN runpath:
-#   - libSDL3.so      (SONAME patched to libSDL3.so, so no .so.0 symlink is needed)
+#   - libSDL3.so      (SONAME is libSDL3.so, see cmake/sdl.cmake, so no .so.0 symlink is needed)
 add_custom_command(TARGET dows POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${SDL_LIBRARY}" "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libSDL3.so"
+        "$<TARGET_FILE:SDL3::SDL3>" "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libSDL3.so"
     COMMAND ${CMAKE_COMMAND} -E rm -f
         "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libSDL3.so.0"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${CMAKE_SOURCE_DIR}/../SDL_GameControllerDB/gamecontrollerdb.txt"
+        "${CMAKE_SOURCE_DIR}/SDL_GameControllerDB/gamecontrollerdb.txt"
         "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/gamecontrollerdb.txt"
     COMMENT "Bundling libSDL3 and gamecontrollerdb.txt next to libdows.so"
     VERBATIM

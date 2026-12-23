@@ -94,14 +94,14 @@ else
     log_info "  Copied $lib_count shared libraries"
 fi
 
-# libSDL3.so has SONAME libSDL3.so (patched), so no .so.0 symlink is needed
+# libSDL3.so has SONAME libSDL3.so (see cmake/sdl.cmake), so no .so.0 symlink is needed
 sdl="$BUILD_RELEASE/lib/libSDL3.so"
 if [ -e "$sdl" ]; then
     cp -a "$sdl" "$BUNDLE_DIR/lib/"
     log_info "  Bundled $(basename "$sdl") (SDL3 runtime)"
 fi
 
-cp "$PROJECT_DIR/../SDL_GameControllerDB/gamecontrollerdb.txt" "$BUNDLE_DIR/lib/"
+cp "$PROJECT_DIR/SDL_GameControllerDB/gamecontrollerdb.txt" "$BUNDLE_DIR/lib/"
 
 # Copy .res files (search build/release, buildx, and build/asan)
 res_count=0

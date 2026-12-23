@@ -1,0 +1,38 @@
+name: Build dows (linux)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        submodules: true
+
+    - name: Build container
+      run: docker build -t dows .
+
+    - name: Build dows SDK
+      run: |
+        docker run \
+          -u $(id -u):$(id -g) \
+          -v ${PWD}:/workspace \
+          --rm \
+          dows \
+          bash /workspace/scripts/bundle-release.sh
+
+    - name: Archive Build Artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: dows-release
+        path: dows-release/
+        if-no-files-found: error

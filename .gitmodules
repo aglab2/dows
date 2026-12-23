@@ -1,0 +1,6 @@
+[submodule "SDL"]
+	path = SDL
+	url = git@github.com:libsdl-org/SDL.git
+[submodule "SDL_GameControllerDB"]
+	path = SDL_GameControllerDB
+	url = git@github.com:mdqinc/SDL_GameControllerDB.git
