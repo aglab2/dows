@@ -194,6 +194,11 @@ done
 include_count=$(find "$BUNDLE_DIR/include" \( -name "*.h" -o -name "*.rh" \) | wc -l)
 log_info "  Copied $include_count header files"
 
+# SDL3 public headers, matching the bundled libSDL3.so (used as <SDL3/SDL.h>)
+log_info "Copying SDL3 headers..."
+mkdir -p "$BUNDLE_DIR/include/SDL3"
+cp "$PROJECT_DIR/SDL/include/SDL3/"*.h "$BUNDLE_DIR/include/SDL3/"
+
 # Step 10: Copy IDL headers (excluding wine/ and rpcrt4/ subdirs)
 log_info "Copying IDL headers..."
 cd "$PROJECT_DIR/idl"
