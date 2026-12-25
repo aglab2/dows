@@ -7,6 +7,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <curl/curl.h>
@@ -61,6 +62,7 @@ struct Handle
 struct Session : Handle
 {
     std::string agent;
+    long ssl_version = CURL_SSLVERSION_DEFAULT;
     Session() : Handle(SESSION) {}
 };
 
@@ -171,6 +173,77 @@ DWORD map_curl_error(CURLcode rc)
     }
 }
 
+long map_secure_protocols(DWORD mask)
+{
+    static const struct { DWORD flag; long min, max; } versions[] =
+    {
+        { WINHTTP_FLAG_SECURE_PROTOCOL_TLS1,   CURL_SSLVERSION_TLSv1_0, CURL_SSLVERSION_MAX_TLSv1_0 },
+        { WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_1, CURL_SSLVERSION_TLSv1_1, CURL_SSLVERSION_MAX_TLSv1_1 },
+        { WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2, CURL_SSLVERSION_TLSv1_2, CURL_SSLVERSION_MAX_TLSv1_2 },
+        { WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3, CURL_SSLVERSION_TLSv1_3, CURL_SSLVERSION_MAX_TLSv1_3 },
+    };
+
+    DWORD left = mask;
+    long min = 0, max = 0;
+    bool ended = false;
+    for (const auto &v : versions)
+    {
+        if (!(mask & v.flag))
+        {
+            ended = min != 0;
+            continue;
+        }
+        if (ended) UNSUPPORTED("secure protocols 0x%lx with a gap", (unsigned long)mask);
+        if (!min) min = v.min;
+        max = v.max;
+        left &= ~v.flag;
+    }
+    if (!min || left) UNSUPPORTED("secure protocols 0x%lx", (unsigned long)mask);
+    return min | max;
+}
+
+struct ComponentWriter
+{
+    DWORD error = ERROR_SUCCESS;
+    bool overflow = false;
+
+    void set(LPWSTR &str, DWORD &len, std::wstring_view value)
+    {
+        if (error) return;
+        if (!len)
+        {
+            if (str) error = ERROR_INVALID_PARAMETER;
+            return;
+        }
+        if (!str) str = const_cast<LPWSTR>(value.data());
+        else if (value.size() >= len)
+        {
+            len = (DWORD)value.size() + 1;
+            overflow = true;
+            return;
+        }
+        else
+        {
+            value.copy(str, value.size());
+            str[value.size()] = 0;
+        }
+        len = (DWORD)value.size();
+    }
+};
+
+bool parse_port(std::wstring_view str, INTERNET_PORT &port)
+{
+    DWORD value = 0;
+    for (wchar_t ch : str)
+    {
+        if (ch < '0' || ch > '9') return false;
+        value = value * 10 + (ch - '0');
+        if (value > 65535) return false;
+    }
+    port = (INTERNET_PORT)value;
+    return true;
+}
+
 bool perform(Request &r, const std::string &extra_headers, const void *data, DWORD data_len)
 {
     ensure_curl();
@@ -188,6 +261,11 @@ bool perform(Request &r, const std::string &extra_headers, const void *data, DWO
     curl_easy_setopt(h, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(h, CURLOPT_MAXREDIRS, 10L);
     curl_easy_setopt(h, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(h, CURLOPT_SSLVERSION, c.session->ssl_version);
+    curl_easy_setopt(h, CURLOPT_REDIR_PROTOCOLS_STR, r.secure ? "https" : "http,https");
+    curl_easy_setopt(h, CURLOPT_CONNECTTIMEOUT, 60L);
+    curl_easy_setopt(h, CURLOPT_LOW_SPEED_LIMIT, 1L);
+    curl_easy_setopt(h, CURLOPT_LOW_SPEED_TIME, 30L);
 
     if (r.verb != "GET" && r.verb != "POST") UNSUPPORTED("verb %s", r.verb.c_str());
     if (r.verb == "POST") curl_easy_setopt(h, CURLOPT_POST, 1L);
@@ -398,7 +476,101 @@ BOOL WINAPI WinHttpReadData(HINTERNET hrequest, LPVOID buffer, DWORD to_read, LP
 
 BOOL WINAPI WinHttpSetOption(HINTERNET handle, DWORD option, LPVOID buffer, DWORD len)
 {
-    UNSUPPORTED("option %lu", (unsigned long)option);
+    if (option != WINHTTP_OPTION_SECURE_PROTOCOLS) UNSUPPORTED("option %lu", (unsigned long)option);
+
+    auto s = lookup_as<Session>(handle, Handle::SESSION);
+    if (!s) return FALSE;
+    if (!buffer || len != sizeof(DWORD))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    s->ssl_version = map_secure_protocols(*(const DWORD *)buffer);
+    return TRUE;
+}
+
+BOOL WINAPI WinHttpCrackUrl(LPCWSTR url, DWORD len, DWORD flags, LPURL_COMPONENTS uc)
+{
+    TRACE("%s %lu 0x%lx %p\n", debugstr_w(url), (unsigned long)len, (unsigned long)flags, uc);
+    if (!url || !uc || uc->dwStructSize != sizeof(*uc))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    if (flags) UNSUPPORTED("flags 0x%lx", (unsigned long)flags);
+
+    auto fail = [](DWORD error)
+    {
+        SetLastError(error);
+        return FALSE;
+    };
+
+    const std::wstring_view all = len ? std::wstring_view(url, len) : std::wstring_view(url);
+    const size_t colon = all.find(L':');
+    if (colon == all.npos) return fail(ERROR_WINHTTP_UNRECOGNIZED_SCHEME);
+
+    const std::wstring_view scheme = all.substr(0, colon);
+    INTERNET_SCHEME scheme_number;
+    INTERNET_PORT port;
+    if (scheme.size() == 4 && !wcsncasecmp(scheme.data(), L"http", 4))
+    {
+        scheme_number = INTERNET_SCHEME_HTTP;
+        port = INTERNET_DEFAULT_HTTP_PORT;
+    }
+    else if (scheme.size() == 5 && !wcsncasecmp(scheme.data(), L"https", 5))
+    {
+        scheme_number = INTERNET_SCHEME_HTTPS;
+        port = INTERNET_DEFAULT_HTTPS_PORT;
+    }
+    else return fail(ERROR_WINHTTP_UNRECOGNIZED_SCHEME);
+
+    std::wstring_view rest = all.substr(colon + 1);
+    if (rest.size() < 3 || rest.substr(0, 2) != L"//") return fail(ERROR_WINHTTP_INVALID_URL);
+    rest.remove_prefix(2);
+
+    const size_t slash = std::min(rest.find(L'/'), rest.size());
+    std::wstring_view host = rest.substr(0, slash);
+    std::wstring_view path = rest.substr(slash);
+
+    std::wstring_view user, password;
+    if (size_t at = host.find(L'@'); at != host.npos)
+    {
+        user = host.substr(0, at);
+        host.remove_prefix(at + 1);
+        if (size_t sep = user.find(L':'); sep != user.npos)
+        {
+            password = user.substr(sep + 1);
+            user = user.substr(0, sep);
+        }
+    }
+    if (size_t sep = host.find(L':'); sep != host.npos)
+    {
+        const std::wstring_view digits = host.substr(sep + 1);
+        if (!digits.empty() && !parse_port(digits, port)) return fail(ERROR_WINHTTP_INVALID_URL);
+        host = host.substr(0, sep);
+    }
+
+    /* the query stays in the path when the caller does not ask for it separately */
+    std::wstring_view extra = path.substr(path.size());
+    if (size_t query = path.find(L'?'); query != path.npos && uc->dwExtraInfoLength)
+    {
+        extra = path.substr(query);
+        path = path.substr(0, query);
+    }
+
+    ComponentWriter writer;
+    writer.set(uc->lpszScheme, uc->dwSchemeLength, scheme);
+    writer.set(uc->lpszUserName, uc->dwUserNameLength, user);
+    writer.set(uc->lpszPassword, uc->dwPasswordLength, password);
+    writer.set(uc->lpszHostName, uc->dwHostNameLength, host);
+    writer.set(uc->lpszUrlPath, uc->dwUrlPathLength, path);
+    writer.set(uc->lpszExtraInfo, uc->dwExtraInfoLength, extra);
+    if (writer.error) return fail(writer.error);
+    if (writer.overflow) return fail(ERROR_INSUFFICIENT_BUFFER);
+
+    uc->nScheme = scheme_number;
+    uc->nPort = port;
+    return TRUE;
 }
 
 } /* extern "C" */
