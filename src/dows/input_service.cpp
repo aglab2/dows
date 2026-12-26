@@ -150,9 +150,14 @@ void Service::spawn()
 
 void Service::start()
 {
+    spawn();
+}
+
+void Service::wait_ready()
+{
     if (service_ready_.load(std::memory_order_acquire)) return;
     spawn();
-    if (std::this_thread::get_id() == thread_id_) return;
+    if (std::this_thread::get_id() == thread_id_.load(std::memory_order_relaxed)) return;
     std::unique_lock<std::mutex> lock(ready_mutex_);
     ready_cv_.wait(lock, [this] { return ready_; });
     service_ready_ = true;
@@ -160,7 +165,7 @@ void Service::start()
 
 void Service::main_loop()
 {
-    thread_id_ = std::this_thread::get_id();
+    thread_id_.store(std::this_thread::get_id(), std::memory_order_relaxed);
 
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     bool ok = SDL_Init(SDL_INIT_GAMEPAD | SDL_INIT_HAPTIC);
@@ -360,7 +365,7 @@ DeviceInfo Service::snapshot(const Device::Impl &impl)
 
 void Service::post(std::function<void()> fn)
 {
-    if (std::this_thread::get_id() == thread_id_)
+    if (std::this_thread::get_id() == thread_id_.load(std::memory_order_relaxed))
     {
         fn();
         return;
@@ -376,7 +381,7 @@ void Service::post(std::function<void()> fn)
 
 void Service::run(std::function<void()> fn)
 {
-    if (std::this_thread::get_id() == thread_id_)
+    if (std::this_thread::get_id() == thread_id_.load(std::memory_order_relaxed))
     {
         fn();
         return;
@@ -399,11 +404,13 @@ void Service::run(std::function<void()> fn)
 
 uint32_t Service::generation()
 {
+    wait_ready();
     return generation_.load();
 }
 
 std::vector<DeviceInfo> Service::list()
 {
+    wait_ready();
     std::lock_guard<std::mutex> lock(mutex_);
     std::vector<DeviceInfo> out;
     for (auto &entry : table_)
@@ -413,6 +420,7 @@ std::vector<DeviceInfo> Service::list()
 
 std::optional<DeviceInfo> Service::info(DeviceId id)
 {
+    wait_ready();
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = table_.find(id);
     if (it == table_.end()) return std::nullopt;

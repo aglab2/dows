@@ -347,8 +347,8 @@ void dows_init(HMODULE hm)
     g_explorer_thread.detach();
     promise.get_future().wait();
 
-    dows::input::start();
     dows_sound_init();
+    dows::input::start();
 }
 
 static std::string wide_to_string(const wchar_t* w, size_t len = (size_t)-1)

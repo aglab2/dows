@@ -117,6 +117,7 @@ private:
     Service() = default;
 
     void spawn();
+    void wait_ready();
     void main_loop();
     /* announce is false for the initial scan: devices that were there before anyone subscribed
      * do not count as arrivals */
@@ -144,7 +145,7 @@ private:
 
     std::once_flag spawned_;
     std::atomic<bool> service_ready_{false};
-    std::thread::id thread_id_;
+    std::atomic<std::thread::id> thread_id_{};
     std::mutex ready_mutex_;
     std::condition_variable ready_cv_;
     bool ready_ = false;
