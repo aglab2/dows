@@ -347,7 +347,10 @@ void wayland_surface_destroy(struct wayland_surface *surface)
 
     pthread_mutex_lock(&process_wayland.text_input.mutex);
     if (process_wayland.text_input.focused_hwnd == surface->hwnd)
+    {
         process_wayland.text_input.focused_hwnd = NULL;
+        process_wayland.text_input.enabled = FALSE;
+    }
     pthread_mutex_unlock(&process_wayland.text_input.mutex);
 
     wayland_surface_clear_role(surface);

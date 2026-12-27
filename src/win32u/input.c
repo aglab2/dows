@@ -2539,6 +2539,7 @@ BOOL WINAPI NtUserDestroyCaret(void)
         NtUserKillSystemTimer( prev, SYSTEM_TIMER_CARET );
         if (old_state) display_caret( prev, &r );
     }
+    if (ret && prev) user_driver->pNotifyCaret();
     if (caret.bitmap) NtGdiDeleteObjectApp( caret.bitmap );
     caret.bitmap = 0;
     return ret;
@@ -2670,6 +2671,7 @@ BOOL WINAPI NtUserShowCaret( HWND hwnd )
     if (ret && hidden == 1)  /* hidden was 1 so it's now 0 */
     {
         display_caret( hwnd, &r );
+        user_driver->pNotifyCaret();
         set_ime_composition_rect( hwnd, r );
         NtUserSetSystemTimer( hwnd, SYSTEM_TIMER_CARET, caret.timeout );
     }

@@ -106,13 +106,16 @@ struct layout
 static pthread_mutex_t xkb_layouts_mutex = PTHREAD_MUTEX_INITIALIZER;
 static struct list xkb_layouts = LIST_INIT(xkb_layouts);
 
-/* These are only used from the wayland event thread and don't need locking */
+/* This is only used from the wayland event thread and doesn't need locking */
 static struct rxkb_context *rxkb_context;
-static HKL keyboard_hkl; /* the HKL matching the currently active xkb group */
+/* the HKL matching the currently active xkb group, written with the text input mutex held */
+static HKL keyboard_hkl;
 
 void activate_keyboard_hkl(HWND hwnd, BOOL ime)
 {
-    HKL hkl = ime && !is_ime_hkl(keyboard_hkl) ? get_ime_hkl(LOWORD(keyboard_hkl)) : keyboard_hkl;
+    HKL hkl = keyboard_hkl;
+
+    if (ime && !is_ime_hkl(hkl)) hkl = get_ime_hkl(LOWORD(hkl));
     TRACE("Changing keyboard layout to %p\n", hkl);
     NtUserPostMessage(hwnd, WM_INPUTLANGCHANGEREQUEST, 0 /*FIXME*/, (LPARAM)hkl);
 }
@@ -636,13 +639,12 @@ static void set_current_xkb_group(xkb_layout_index_t xkb_group)
     pthread_mutex_unlock(&xkb_layouts_mutex);
 
     if (hkl == keyboard_hkl) return;
-    keyboard_hkl = hkl;
 
     pthread_mutex_lock(&text_input->mutex);
-    ime = text_input->focused_hwnd == keyboard->focused_hwnd;
-    pthread_mutex_unlock(&text_input->mutex);
-
+    __atomic_store_n(&keyboard_hkl, hkl, __ATOMIC_RELEASE);
+    ime = text_input->enabled && text_input->focused_hwnd == keyboard->focused_hwnd;
     activate_keyboard_hkl(keyboard->focused_hwnd, ime);
+    pthread_mutex_unlock(&text_input->mutex);
 }
 
 static BOOL find_xkb_layout_variant(const char *name, const char **layout, const char **variant)
@@ -1007,7 +1009,7 @@ const KBDTABLES *WAYLAND_KbdLayerDescriptor(HKL hkl)
 
     TRACE("hkl=%p\n", hkl);
 
-    if (hkl == get_ime_hkl(LOWORD(hkl))) hkl = keyboard_hkl;
+    if (hkl == get_ime_hkl(LOWORD(hkl))) hkl = __atomic_load_n(&keyboard_hkl, __ATOMIC_ACQUIRE);
 
     pthread_mutex_lock(&xkb_layouts_mutex);
 
