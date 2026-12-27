@@ -3108,6 +3108,8 @@ static void update_codepage( UINT screen_dpi )
                                         0, NULL )))
             {
                 set_reg_ascii_value( hkey, "MS Shell Dlg", nls_update_font_list[i].shelldlg );
+                set_reg_ascii_value( hkey, "MS Shell Dlg 2", "Tahoma" );
+                set_reg_ascii_value( hkey, "Lucida Console", "Courier New" );
                 set_reg_ascii_value( hkey, "Tms Rmn", nls_update_font_list[i].tmsrmn );
 
                 set_value_key(hkey, "Fixedsys,0", nls_update_font_list[i].fixed_0);

@@ -51,7 +51,7 @@ static WCHAR *strdupUtoW(const char *str)
     size_t len;
     DWORD reslen;
 
-    if (!str) return ret;
+    if (!str || !*str) return ret;
     len = strlen(str);
     ret = malloc((len + 1) * sizeof(WCHAR));
     if (ret)
@@ -97,7 +97,7 @@ static void wayland_text_input_disable(struct wayland_text_input *text_input)
 {
     zwp_text_input_v3_disable(text_input->zwp_text_input_v3);
     zwp_text_input_v3_commit(text_input->zwp_text_input_v3);
-    if (text_input->enabled && text_input->focused_hwnd)
+    if (text_input->enabled && text_input->focused_hwnd && text_input->current_preedit.string)
         post_ime_update(text_input->focused_hwnd, 0, NULL, NULL);
     wayland_text_input_reset_all_state(text_input);
     text_input->enabled = FALSE;

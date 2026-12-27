@@ -3030,7 +3030,7 @@ static unsigned int get_bezier_glyph_outline(FT_Outline *outline, unsigned int b
 
 static FT_Int get_load_flags( UINT format )
 {
-    FT_Int load_flags = FT_LOAD_IGNORE_GLOBAL_ADVANCE_WIDTH;
+    FT_Int load_flags = FT_LOAD_IGNORE_GLOBAL_ADVANCE_WIDTH | FT_LOAD_NO_AUTOHINT;
 
     if (format & GGO_UNHINTED)
         return load_flags | FT_LOAD_NO_HINTING;
