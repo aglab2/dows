@@ -401,10 +401,7 @@ LONG WINAPI NtGdiSetBitmapBits(
 }
 
 
-/***********************************************************************
- *           NtGdiSelectBitmap (win32u.@)
- */
-HGDIOBJ WINAPI NtGdiSelectBitmap( HDC hdc, HGDIOBJ handle )
+static HGDIOBJ select_bitmap( HDC hdc, HGDIOBJ handle, BOOL shared )
 {
     struct opengl_drawable *drawable = NULL;
     HGDIOBJ ret;
@@ -428,7 +425,7 @@ HGDIOBJ WINAPI NtGdiSelectBitmap( HDC hdc, HGDIOBJ handle )
         goto done;
     }
 
-    if (handle != GetStockObject( DEFAULT_BITMAP ) && GDI_get_ref_count( handle ))
+    if (!shared && handle != GetStockObject( DEFAULT_BITMAP ) && GDI_get_ref_count( handle ))
     {
         WARN( "Bitmap already selected in another DC\n" );
         GDI_ReleaseObj( handle );
@@ -475,6 +472,19 @@ HGDIOBJ WINAPI NtGdiSelectBitmap( HDC hdc, HGDIOBJ handle )
     release_dc_ptr( dc );
     if (ret && drawable) opengl_drawable_release( drawable );
     return ret;
+}
+
+/***********************************************************************
+ *           NtGdiSelectBitmap (win32u.@)
+ */
+HGDIOBJ WINAPI NtGdiSelectBitmap( HDC hdc, HGDIOBJ handle )
+{
+    return select_bitmap( hdc, handle, FALSE );
+}
+
+HGDIOBJ select_source_bitmap( HDC hdc, HGDIOBJ handle )
+{
+    return select_bitmap( hdc, handle, TRUE );
 }
 
 

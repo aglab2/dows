@@ -387,6 +387,7 @@ extern void *GDI_GetObjPtr( HGDIOBJ, DWORD );
 extern void *get_any_obj_ptr( HGDIOBJ, DWORD * );
 extern void GDI_ReleaseObj( HGDIOBJ );
 extern UINT GDI_get_ref_count( HGDIOBJ handle );
+extern HGDIOBJ select_source_bitmap( HDC hdc, HGDIOBJ handle );
 extern HGDIOBJ GDI_inc_ref_count( HGDIOBJ handle );
 extern BOOL GDI_dec_ref_count( HGDIOBJ handle );
 extern DWORD get_gdi_object_type( HGDIOBJ obj );
