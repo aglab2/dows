@@ -50,7 +50,6 @@ struct Dll
     DllRegisterServerFn dllRegisterServer;
     bool active = false;
     int ref_count = 1;
-    Resources rsrc;
     void* hndl = NULL;
 
     Dll(HMODULE i, HMODULE vi, std::string p, std::string n, DllMainFn fn, DllRegisterServerFn srvFn)
@@ -86,18 +85,40 @@ static int g_next_dll_virtual_id = 0;
     hm = it->second->id; \
 } while(0)
 
-static const Resources* get_module_resources(HMODULE hm)
+using ResourcesPtr = std::shared_ptr<const Resources>;
+
+static std::mutex g_rsrc_mutex;
+static std::map<HMODULE, ResourcesPtr> g_rsrcs;
+
+static void publish_resources(const DllPtr& dll)
+{
+    auto rsrc = std::make_shared<const Resources>(dows_load_resource(dll->path));
+    std::lock_guard<std::mutex> lck(g_rsrc_mutex);
+    if (dll->id)
+        g_rsrcs[dll->id] = rsrc;
+    g_rsrcs[dll->virtual_id] = rsrc;
+}
+
+static void unpublish_resources(const DllPtr& dll)
+{
+    std::lock_guard<std::mutex> lck(g_rsrc_mutex);
+    g_rsrcs.erase(dll->id);
+    g_rsrcs.erase(dll->virtual_id);
+}
+
+static ResourcesPtr get_module_resources(HMODULE hm)
 {
     if (!hm)
     {
         abort();
     }
 
-    auto it = g_dlls.find(hm);
-    if (it == g_dlls.end())
+    std::lock_guard<std::mutex> lck(g_rsrc_mutex);
+    auto it = g_rsrcs.find(hm);
+    if (it == g_rsrcs.end())
         return nullptr;
 
-    return &it->second->rsrc;
+    return it->second;
 }
 
 /* Extract DLL name from path: "C:\\Windows\\system32\\kernel32.dll" -> "kernel32"
@@ -145,7 +166,7 @@ static bool start_dll(const DllPtr& dll)
 {
     if (!dll->active)
     {
-        dll->rsrc = dows_load_resource(dll->path);
+        publish_resources(dll);
         if (dll->dllMain && !dll->dllMain((HINSTANCE) dll->id, DLL_PROCESS_ATTACH, NULL))
             return false;
 
@@ -187,6 +208,7 @@ void dows_dll_unregister(HMODULE hModule)
 
     auto dll = it->second;
 
+    unpublish_resources(dll);
     g_dlls.erase(it);
     g_dlls_name.erase(dll->name);
     g_dlls_path.erase(dll->path);
@@ -333,7 +355,7 @@ void dows_init(HMODULE hm)
         g_dlls_path[dll->path] = dll;
         g_dlls_name[dll->name] = dll;
 
-        dll->rsrc = dows_load_resource(dll->path);
+        publish_resources(dll);
         dll->active = true;
     }
 
@@ -625,6 +647,7 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
 
         if (!start_dll(dll))
         {
+            unpublish_resources(dll);
             g_dlls.erase(dll->id);
             g_dlls.erase(dll->virtual_id);
             g_dlls_path.erase(unixPath);
@@ -669,6 +692,7 @@ WINBASEAPI BOOL       WINAPI FreeLibrary(HMODULE hModule)
     if (dll->dllMain)
         dll->dllMain((HINSTANCE) dll->id, DLL_PROCESS_DETACH, NULL);
 
+    unpublish_resources(dll);
     g_dlls.erase(it);
     g_dlls_name.erase(dll->name);
     g_dlls_path.erase(dll->path);
@@ -742,8 +766,7 @@ HRSRC       WINAPI FindResourceW(HMODULE hm, LPCWSTR name, LPCWSTR type)
 {
     if (!hm) HM_RESOLVE(hm);
 
-    std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    const Resources* rsrc = get_module_resources(hm);
+    const ResourcesPtr rsrc = get_module_resources(hm);
     if (!rsrc)
         return NULL;
 
@@ -761,8 +784,7 @@ HRSRC       WINAPI FindResourceA(HMODULE hm, LPCSTR name, LPCSTR type)
 {
     if (!hm) HM_RESOLVE(hm);
 
-    std::lock_guard<std::recursive_mutex> lck(g_mutex);
-    const Resources* rsrc = get_module_resources(hm);
+    const ResourcesPtr rsrc = get_module_resources(hm);
     if (!rsrc)
         return NULL;
 
@@ -778,11 +800,10 @@ HRSRC       WINAPI FindResourceExW(HMODULE hm, LPCWSTR name, LPCWSTR type, WORD 
 {
     if (!hm) HM_RESOLVE(hm);
 
-    std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!name && !type)
         return NULL;
 
-    const Resources* rsrc = get_module_resources(hm);
+    const ResourcesPtr rsrc = get_module_resources(hm);
     if (!rsrc)
         return NULL;
 
@@ -801,11 +822,10 @@ HRSRC       WINAPI FindResourceExA(HMODULE hm, LPCSTR name, LPCSTR type, WORD la
 {
     if (!hm) HM_RESOLVE(hm);
 
-    std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!name && !type)
         return NULL;
 
-    const Resources* rsrc = get_module_resources(hm);
+    const ResourcesPtr rsrc = get_module_resources(hm);
     if (!rsrc)
         return NULL;
 
@@ -822,7 +842,6 @@ HGLOBAL     WINAPI LoadResource(HMODULE hm, HRSRC rs)
 {
     if (!hm) HM_RESOLVE(hm);
 
-    std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!rs)
         return NULL;
 
@@ -846,7 +865,6 @@ DWORD       WINAPI SizeofResource(HMODULE hm, HRSRC rs)
 {
     (void) hm;
 
-    std::lock_guard<std::recursive_mutex> lck(g_mutex);
     if (!rs)
         return 0;
 
@@ -970,8 +988,7 @@ static BOOL enum_resource_languages(HMODULE hm, const C* type, const C* name,
 {
     std::vector<DWORD> langs;
     {
-        std::lock_guard<std::recursive_mutex> lck(g_mutex);
-        const Resources* rsrc = get_module_resources(hm);
+        const ResourcesPtr rsrc = get_module_resources(hm);
         if (!rsrc) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
         const ResIdent type_ident = make_type_ident(hm, type);
         const ResIdent name_ident = make_name_ident(name);
