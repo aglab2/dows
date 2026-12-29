@@ -31,9 +31,14 @@
 #include "objbase.h"
 #include "rpcproxy.h"
 #include "cpsf.h"
-// #include "ndrtypes.h"
-// #include "ndr_stubless.h"
+#include "ndr_stubless.h"
 #include "wine/asm.h"
+
+#ifdef __APPLE__
+#define THUNK_TABLE( name, entries ) asm( ".text\n\t.align 4\n\t" entries )
+#else
+#define THUNK_TABLE( name, entries ) __ASM_GLOBAL_FUNC( name, entries ) extern int thunk_table_dummy
+#endif
 
 #define ALL_THUNK_ENTRIES \
     T(3) T(4) T(5) T(6) T(7) T(8) T(9) T(10) T(11) T(12) T(13) T(14) T(15) \
@@ -177,10 +182,10 @@ __ASM_GLOBAL_FUNC( call_stubless_func,
 
 __ASM_GLOBAL_FUNC( call_stubless_func,
                    "stp x29, x30, [sp, #-0x90]!\n\t"
-                   ".seh_save_fplr_x 0x90\n\t"
+                   __ASM_SEH(".seh_save_fplr_x 0x90\n\t")
                    "mov x29, sp\n\t"
-                   ".seh_set_fp\n\t"
-                   ".seh_endprologue\n\t"
+                   __ASM_SEH(".seh_set_fp\n\t")
+                   __ASM_SEH(".seh_endprologue\n\t")
                    "stp d0, d1, [sp, #0x10]\n\t"
                    "stp d2, d3, [sp, #0x20]\n\t"
                    "stp d4, d5, [sp, #0x30]\n\t"
@@ -192,46 +197,46 @@ __ASM_GLOBAL_FUNC( call_stubless_func,
                    "mov w0, w16\n\t"            /* index */
                    "add x1, sp, #0x50\n\t"      /* args */
                    "add x2, sp, #0x10\n\t"      /* fpu_regs */
-                   "bl ndr_stubless_client_call\n\t"
+                   "bl " __ASM_NAME("ndr_stubless_client_call") "\n\t"
                    "ldp x29, x30, [sp], #0x90\n\t"
                    "ret" )
 
 #define T(num) \
-    ".globl ObjectStublessClient" #num "\n" \
-    "ObjectStublessClient" #num ":\n\t" \
+    ".globl " __ASM_NAME("ObjectStublessClient" #num) "\n" \
+    __ASM_NAME("ObjectStublessClient" #num) ":\n\t" \
     "mov w16,#"#num"\n\t" \
-    "b call_stubless_func\n\t"
+    "b " __ASM_NAME("call_stubless_func") "\n\t"
 
 #elif defined __arm__
 
 __ASM_GLOBAL_FUNC( call_stubless_func,
                    "push {r0-r3}\n\t"
-                   ".seh_save_regs {r0-r3}\n\t"
+                   __ASM_SEH(".seh_save_regs {r0-r3}\n\t")
                    "push {fp,lr}\n\t"
-                   ".seh_save_regs_w {fp,lr}\n\t"
+                   __ASM_SEH(".seh_save_regs_w {fp,lr}\n\t")
                    "mov fp, sp\n\t"
-                   ".seh_save_sp fp\n\t"
-                   ".seh_endprologue\n\t"
+                   __ASM_SEH(".seh_save_sp fp\n\t")
+                   __ASM_SEH(".seh_endprologue\n\t")
                    "mov r0, ip\n\t"              /* index */
                    "add r1, sp, #8\n\t"          /* args */
                    "vpush {s0-s15}\n\t"          /* store the s0-s15/d0-d7 arguments */
                    "mov r2, sp\n\t"              /* fpu_regs */
-                   "bl ndr_stubless_client_call\n\t"
+                   "bl " __ASM_NAME("ndr_stubless_client_call") "\n\t"
                    "mov sp, fp\n\t"
                    "pop {fp,lr}\n\t"
                    "add sp, #16\n\t"
                    "bx lr" )
 
 #define T(num) \
-    ".globl ObjectStublessClient" #num "\n" \
-    "ObjectStublessClient" #num ":\n\t" \
+    ".globl " __ASM_NAME("ObjectStublessClient" #num) "\n" \
+    __ASM_NAME("ObjectStublessClient" #num) ":\n\t" \
     "ldr ip,1f\n\t" \
     "b.w call_stubless_func\n" \
     "1:\t.long "#num"\n\t"
 
 #endif  /* __i386__ */
 
-__ASM_GLOBAL_FUNC( stubless_thunks, ALL_THUNK_ENTRIES )
+THUNK_TABLE( stubless_thunks, ALL_THUNK_ENTRIES );
 
 #undef T
 
@@ -268,8 +273,8 @@ __ASM_GLOBAL_FUNC( stubless_thunks, ALL_THUNK_ENTRIES )
 #elif defined __aarch64__
 
 #define T(num) \
-    ".globl NdrProxyForwardingFunction" #num "\n" \
-    "NdrProxyForwardingFunction" #num ":\n\t" \
+    ".globl " __ASM_NAME("NdrProxyForwardingFunction" #num) "\n" \
+    __ASM_NAME("NdrProxyForwardingFunction" #num) ":\n\t" \
     "ldr x0, [x0, #0x20]\n\t" \
     "ldr x16, [x0]\n\t" \
     "mov x17, #"#num"\n\t" \
@@ -280,15 +285,15 @@ __ASM_GLOBAL_FUNC( stubless_thunks, ALL_THUNK_ENTRIES )
 
 #define T(num) \
     ".balign 4\n\t" \
-    ".globl NdrProxyForwardingFunction" #num "\n" \
-    "NdrProxyForwardingFunction" #num ":\n\t" \
+    ".globl " __ASM_NAME("NdrProxyForwardingFunction" #num) "\n" \
+    __ASM_NAME("NdrProxyForwardingFunction" #num) ":\n\t" \
     "ldr r0, [r0, #0x10]\n\t" \
     "ldr ip, [r0]\n\t" \
     "ldr pc, [ip, #(4*"#num")]\n\t"
 
 #endif  /* __i386__ */
 
-__ASM_GLOBAL_FUNC( vtbl_thunks, ALL_THUNK_ENTRIES )
+THUNK_TABLE( vtbl_thunks, ALL_THUNK_ENTRIES );
 
 #undef T
 
@@ -465,10 +470,10 @@ __ASM_GLOBAL_FUNC( call_server_func,
 #elif defined __arm__
 __ASM_GLOBAL_FUNC( call_server_func,
                    "push {r4,r5,fp,lr}\n\t"
-                   ".seh_save_regs_w {r4,r5,fp,lr}\n\t"
+                   __ASM_SEH(".seh_save_regs_w {r4,r5,fp,lr}\n\t")
                    "mov fp, sp\n\t"
-                   ".seh_save_sp fp\n\t"
-                   ".seh_endprologue\n\t"
+                   __ASM_SEH(".seh_save_sp fp\n\t")
+                   __ASM_SEH(".seh_endprologue\n\t")
                    "add r2, r2, #20*4+8+4\n\t"
                    "and r2, r2, #~7\n\t"
                    "sub sp, sp, r2\n\t"
@@ -476,7 +481,7 @@ __ASM_GLOBAL_FUNC( call_server_func,
                    "mov r0, r1\n\t"        /* args */
                    "add r1, sp, #8\n\t"    /* regs */
                    "add r2, r1, #20*4\n\t" /* stack */
-                   "bl args_stack_to_regs\n\t"
+                   "bl " __ASM_NAME("args_stack_to_regs") "\n\t"
                    "add sp, sp, #8\n\t"
                    "pop {r0-r3}\n\t"
                    "vpop {s0-s15}\n\t"
@@ -486,12 +491,12 @@ __ASM_GLOBAL_FUNC( call_server_func,
 #elif defined __aarch64__
 __ASM_GLOBAL_FUNC( call_server_func,
                    "stp x29, x30, [sp, #-0x20]!\n\t"
-                   ".seh_save_fplr_x 0x20\n\t"
+                   __ASM_SEH(".seh_save_fplr_x 0x20\n\t")
                    "stp x19, x20, [sp, #0x10]\n\t"
-                   ".seh_save_regp x19, 0x10\n\t"
+                   __ASM_SEH(".seh_save_regp x19, 0x10\n\t")
                    "mov x29, sp\n\t"
-                   ".seh_set_fp\n\t"
-                   ".seh_endprologue\n\t"
+                   __ASM_SEH(".seh_set_fp\n\t")
+                   __ASM_SEH(".seh_endprologue\n\t")
                    "add x9, x2, #16*8+15\n\t"
                    "lsr x9, x9, #4\n\t"
                    "sub sp, sp, x9, lsl #4\n\t"
@@ -499,7 +504,7 @@ __ASM_GLOBAL_FUNC( call_server_func,
                    "mov x0, x1\n\t"        /* args */
                    "mov x1, sp\n\t"        /* regs */
                    "add x2, sp, #16*8\n\t" /* stack */
-                   "bl args_stack_to_regs\n\t"
+                   "bl " __ASM_NAME("args_stack_to_regs") "\n\t"
                    "ldp x2, x3, [sp, #0x10]\n\t"
                    "ldp x4, x5, [sp, #0x20]\n\t"
                    "ldp x6, x7, [sp, #0x30]\n\t"
