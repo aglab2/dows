@@ -26,8 +26,9 @@ int sprintf_s(
 {
     va_list args;
     va_start(args, format);
-    return vsprintf_s(buffer, size, format, args);
+    int ret = vsnprintf(buffer, size, format, args);
     va_end(args);
+    return ret;
 }
 #endif
 
