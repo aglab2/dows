@@ -22,7 +22,7 @@ set(CMAKE_INSTALL_RPATH "${DOWS_ORIGIN}")
 set(CMAKE_BUILD_RPATH "${DOWS_ORIGIN}")
 if(APPLE)
     # freetype and MoltenVK are loaded in run time, the bundled SDK has its own copies
-    list(APPEND CMAKE_BUILD_RPATH "${DOWS_DEPS}/lib")
+    list(APPEND CMAKE_BUILD_RPATH "${DOWS_DEPS_LIB}")
 endif()
 
 # Optional: keep the source tree clean by using an out-of-source build.

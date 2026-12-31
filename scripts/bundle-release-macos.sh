@@ -17,7 +17,7 @@ cmake -S "$PROJECT_DIR" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DCMAKE_MAKE_PROG
 cmake --build "$BUILD" -j"${JOBS:-$(sysctl -n hw.ncpu)}"
 
 rm -rf "$BUNDLE"
-mkdir -p "$BUNDLE/lib" "$BUNDLE/Fonts" "$BUNDLE/include" "$BUNDLE/idl" "$BUNDLE/cmake" "$BUNDLE/deps/lib"
+mkdir -p "$BUNDLE/lib" "$BUNDLE/Fonts" "$BUNDLE/include" "$BUNDLE/idl" "$BUNDLE/cmake" "$BUNDLE/deps"
 
 cp "$BUILD/lib/"*.dylib "$BUILD/lib/"*.res "$BUNDLE/lib/"
 find "$BUILD/lib" -name '*.rgs' -exec cp {} "$BUNDLE/lib/" \;
@@ -28,9 +28,8 @@ for name in libpng16 libfreetype libjpeg libtiff libMoltenVK; do
     cp -L "$DEPS/lib/$name.dylib" "$BUNDLE/lib/$name.dylib"
 done
 
-# headers and libraries that plugins are built with
+# headers that plugins are built with, the libraries are in lib
 cp -R "$DEPS/include" "$BUNDLE/deps/include"
-cp -R "$DEPS/lib/"*.dylib "$BUNDLE/deps/lib/"
 
 # have to be distributed with the libraries
 mkdir "$BUNDLE/licenses"
