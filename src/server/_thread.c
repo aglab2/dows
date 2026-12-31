@@ -1,6 +1,9 @@
 #include <sys/fcntl.h>
 #include <unistd.h>
 #include <syscall.h>
+#ifdef __APPLE__
+#include <mach/mach.h>
+#endif
 
 #include "wine/server.h"
 #include "ntstatus.h"

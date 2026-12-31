@@ -19,7 +19,16 @@ DWORD format_message_system(DWORD flags, DWORD msgid, C* buffer, DWORD size)
 
     char tmp[256];
     const DWORD err = msgid & 0xffff;
-    const char* text = err ? strerror_r((int)err, tmp, sizeof(tmp)) : "The operation completed successfully";
+    const char* text = "The operation completed successfully";
+    if (err)
+    {
+#ifdef __GLIBC__
+        text = strerror_r((int)err, tmp, sizeof(tmp));
+#else
+        strerror_r((int)err, tmp, sizeof(tmp));
+        text = tmp;
+#endif
+    }
 
     std::basic_string<C> out;
     for (const char* p = text; *p; ++p) out.push_back((C)(unsigned char)*p);

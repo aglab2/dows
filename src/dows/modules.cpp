@@ -11,6 +11,9 @@
 #include <winternl.h>
 #include <wchar.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 
 #include <algorithm>
 #include <fstream>
@@ -35,6 +38,12 @@ struct deferred_dll
     DllRegisterServerFn dllRegisterServer;
     deferred_dll* next;
 };
+
+#ifdef __APPLE__
+static const char dll_suffix[] = ".dylib";
+#else
+static const char dll_suffix[] = ".so";
+#endif
 
 static deferred_dll* g_deferred_dll = NULL;
 
@@ -305,6 +314,17 @@ static std::thread g_explorer_thread;
 extern void dows_dirs_init();
 extern void install_fonts();
 
+#ifdef __APPLE__
+static std::string get_exe_path() {
+    char buf[4096], real[PATH_MAX];
+    uint32_t len = sizeof(buf);
+    if (_NSGetExecutablePath(buf, &len) || !realpath(buf, real)) {
+        abort();
+    }
+
+    return real;
+}
+#else
 static std::string get_exe_path() {
     char buf[4096];
     ssize_t len = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
@@ -315,6 +335,7 @@ static std::string get_exe_path() {
     buf[len] = '\0';
     return buf;
 }
+#endif
 
 extern void dows_thread_init();
 extern void virtual_init();
@@ -562,6 +583,11 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
         abort();
 
     std::string path = lpLibFileName;
+#ifdef __APPLE__
+    char real[PATH_MAX];
+    if (*lpLibFileName == '/' && realpath(lpLibFileName, real))
+        path = real;
+#endif
     std::string name = get_dll_name(path);
 
     auto dll = find_dll_by_path(path);
@@ -589,7 +615,7 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
                 abort();
             }
 
-            unixPath = get_dll_dir(g_dlls_name["user32"]->path) + "/lib" + std::string{ lpLibFileName, loc } + ".so";
+            unixPath = get_dll_dir(g_dlls_name["user32"]->path) + "/lib" + std::string{ lpLibFileName, loc } + dll_suffix;
         }
         else if (*lpLibFileName != '\\' && *lpLibFileName != '/')
         {
@@ -599,7 +625,7 @@ HMODULE     WINAPI LoadLibraryA(LPCSTR lpLibFileName)
                 abort();
             }
 
-            unixPath = get_dll_dir(g_dlls_name["user32"]->path) + "/lib" + std::string{ lpLibFileName, loc } + ".so";
+            unixPath = get_dll_dir(g_dlls_name["user32"]->path) + "/lib" + std::string{ lpLibFileName, loc } + dll_suffix;
         }
         else if (*lpLibFileName == '\\' || *lpLibFileName == '/')
         {
@@ -1014,6 +1040,48 @@ BOOL WINAPI EnumResourceLanguagesW(HMODULE hm, LPCWSTR type, LPCWSTR name, ENUMR
 {
     if (!hm) HM_RESOLVE(hm);
     return enum_resource_languages<WCHAR>(hm, type, name, proc, param);
+}
+
+BOOL WINAPI EnumResourceNamesW(HMODULE hm, LPCWSTR type, ENUMRESNAMEPROCW proc, LONG_PTR param)
+{
+    if (!hm) HM_RESOLVE(hm);
+
+    const ResourcesPtr rsrc = get_module_resources(hm);
+    if (!rsrc)
+    {
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+
+    const ResIdent type_ident = make_type_ident(hm, type);
+    bool found = false;
+    for (const auto& [key, langs] : rsrc->resources)
+    {
+        if (!(key.type == type_ident))
+            continue;
+
+        found = true;
+        std::wstring name;
+        LPWSTR ptr = NULL;
+        if (const DWORD* id = std::get_if<DWORD>(&key.name))
+        {
+            ptr = MAKEINTRESOURCEW(*id);
+        }
+        else
+        {
+            const auto& str = std::get<std::string>(key.name);
+            name.resize(str.size());
+            size_t len = mbstowcs(name.data(), str.c_str(), name.size());
+            name.resize(len == (size_t)-1 ? 0 : len);
+            ptr = name.data();
+        }
+
+        if (!proc(hm, type, ptr, param))
+            return TRUE;
+    }
+
+    if (!found) SetLastError(ERROR_RESOURCE_TYPE_NOT_FOUND);
+    return found;
 }
 
 HMODULE WINAPI LoadLibraryExA(LPCSTR name, HANDLE file, DWORD flags)

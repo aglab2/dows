@@ -1,5 +1,6 @@
 #include <windows.h>
 #include <commctrl.h>
+#include <dows.h>
 
 #include <objbase.h>
 #include <wincodec.h>
@@ -13,12 +14,22 @@
 #include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef __APPLE__
+#include <limits.h>
+#include <mach-o/dyld.h>
+#endif
 #include <wctype.h>
 
 #include <clocale>
 #include <string>
 #include <utility>
 #include <vector>
+
+#ifdef __APPLE__
+#define DLL_SUFFIX ".dylib"
+#else
+#define DLL_SUFFIX ".so"
+#endif
 
 typedef int (*WinMainFn)(HMODULE, int argc, char **argv);
 
@@ -67,7 +78,7 @@ static inline char *get_bindir( const char *argv0 )
     free( path );
 #elif defined(__APPLE__)
     uint32_t path_size = PATH_MAX;
-    char *path = xmalloc( path_size );
+    char *path = (char *) malloc( path_size );
     if (!_NSGetExecutablePath( path, &path_size ))
         dir = realpath( path, NULL );
     free( path );
@@ -83,7 +94,6 @@ static inline char *get_bindir( const char *argv0 )
 }
 
 __attribute__((visibility("hidden"))) IMAGE_DOS_HEADER __ImageBase;
-extern "C" void dows_init(HMODULE hm);
 
 /* Convert a narrow (UTF-8) string to the native wide (UTF-32) string */
 static std::wstring widen( const char *str )
@@ -433,9 +443,7 @@ static int test_wic(void)
     return SUCCEEDED(hr) ? 0 : 1;
 }
 
-int main(int argc, const char* argv[]) {
-    dows_init((HMODULE) &__ImageBase);
-
+static int app_main(int argc, char** argv) {
     // test_wic();
 
     // CheckUpdatesGitHub();
@@ -479,7 +487,7 @@ int main(int argc, const char* argv[]) {
     std::string path = get_bindir(*argv);
     printf("%s\n", path.c_str());
 
-    HMODULE luna = LoadLibraryA((path + "/libplayground.so").c_str());
+    HMODULE luna = LoadLibraryA((path + "/libplayground" DLL_SUFFIX).c_str());
     if (!luna)  {
         fputs("failed to load playground\n", stderr);
         return 1;
@@ -492,4 +500,9 @@ int main(int argc, const char* argv[]) {
     }
 
     winMain(luna, argc, (char**) argv);
+    return 0;
+}
+
+int main(int argc, char** argv) {
+    return dows_run_main((HMODULE) &__ImageBase, app_main, argc, argv);
 }

@@ -26,6 +26,14 @@
 #include "config.h"
 #include "macdrv.h"
 
+/* from ddraw.h */
+typedef struct
+{
+    WORD red[256];
+    WORD green[256];
+    WORD blue[256];
+} DDGAMMARAMP;
+
 WINE_DEFAULT_DEBUG_CHANNEL(display);
 
 #define NEXT_DEVMODEW(mode) ((DEVMODEW *)((char *)((mode) + 1) + (mode)->dmDriverExtra))
@@ -146,7 +154,7 @@ static BOOL write_display_settings(HKEY parent_hkey, CGDirectDisplayID displayID
     UNICODE_STRING str = RTL_CONSTANT_STRING(pixelencodingW);
     DWORD val;
     CFStringRef pixel_encoding;
-    size_t len;
+    CFIndex len;
     WCHAR* buf = NULL;
 
     snprintf(display_key_name, sizeof(display_key_name), "Display 0x%08x", CGDisplayUnitNumber(displayID));
@@ -178,11 +186,9 @@ static BOOL write_display_settings(HKEY parent_hkey, CGDirectDisplayID displayID
         goto fail;
 
     pixel_encoding = CGDisplayModeCopyPixelEncoding(display_mode);
-    len = CFStringGetLength(pixel_encoding);
-    buf = malloc((len + 1) * sizeof(WCHAR));
-    CFStringGetCharacters(pixel_encoding, CFRangeMake(0, len), (UniChar*)buf);
-    buf[len] = 0;
+    buf = macdrv_cfstring_to_unicode(pixel_encoding, &len);
     CFRelease(pixel_encoding);
+    if (!buf) goto fail;
     if (NtSetValueKey(display_hkey, &str, 0, REG_SZ, (const BYTE*)buf, (len + 1) * sizeof(WCHAR)))
         goto fail;
 
@@ -322,8 +328,8 @@ static struct display_mode_descriptor* create_original_display_mode_descriptor(C
 
     if (!query_reg_value(hkey, pixelencodingW, value, sizeof(buffer)) || value->Type != REG_SZ)
         goto done;
-    desc->pixel_encoding = CFStringCreateWithCharacters(NULL, (const UniChar*)value->Data,
-                                                        lstrlenW((const WCHAR *)value->Data));
+    desc->pixel_encoding = macdrv_create_cfstring((const WCHAR *)value->Data,
+                                                  lstrlenW((const WCHAR *)value->Data));
 
     ret = desc;
 

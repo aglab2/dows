@@ -3185,7 +3185,18 @@ typedef struct _NT_TIB64
 
 struct _TEB;
 
-#ifdef WINE_UNIX_LIB
+#if defined(__APPLE__)
+static FORCEINLINE struct _TEB ** dows_teb_slot(void)
+{
+    ULONG_PTR base;
+    __asm__("mrs %0, TPIDRRO_EL0" : "=r" (base));
+    return (struct _TEB **)(base & ~(ULONG_PTR)7) + 6;
+}
+static FORCEINLINE struct _TEB * WINAPI NtCurrentTeb(void)
+{
+    return *dows_teb_slot();
+}
+#elif defined(WINE_UNIX_LIB)
 # ifdef __GNUC__
 #define __ptr_to_addr_space(__addr_space_nbr, __type, __offset)              \
     ((volatile __type __attribute__((__address_space__(__addr_space_nbr)))*) \
@@ -8097,7 +8108,7 @@ typedef enum _FIRMWARE_TYPE
 #define InterlockedXor16 _InterlockedXor16
 #define InterlockedXor64 _InterlockedXor64
 
-#if defined(__arm__) || defined(__aarch64__) || defined(__arm64ec__)
+#if (defined(__arm__) || defined(__aarch64__) || defined(__arm64ec__)) && !defined(__APPLE__)
 #define InterlockedAddAcquire _InterlockedAdd_acq
 #define InterlockedAddNoFence _InterlockedAdd_nf
 #define InterlockedAddRelease _InterlockedAdd_rel
@@ -8857,7 +8868,7 @@ static FORCEINLINE void MemoryBarrier(void)
     __sync_synchronize();
 }
 
-#if defined(__arm__) || defined(__aarch64__) || defined(__arm64ec__)
+#if (defined(__arm__) || defined(__aarch64__) || defined(__arm64ec__)) && !defined(__APPLE__)
 
 static FORCEINLINE LONG WINAPI InterlockedAddAcquire( LONG volatile *dest, LONG val ) { return __atomic_add_fetch( dest, val, __ATOMIC_ACQUIRE ); }
 static FORCEINLINE LONG WINAPI InterlockedAddNoFence( LONG volatile *dest, LONG val ) { return __atomic_add_fetch( dest, val, __ATOMIC_RELAXED ); }

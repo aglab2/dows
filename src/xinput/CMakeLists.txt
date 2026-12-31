@@ -10,7 +10,7 @@ add_library(xinput SHARED ${COMMON_SOURCES})
 set_target_properties(xinput PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )
-target_link_options(xinput PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/xinput.sym")
+dows_version_script(xinput ${CMAKE_CURRENT_SOURCE_DIR}/xinput.sym)
 
 target_link_libraries(xinput PRIVATE
     dows

@@ -33,6 +33,20 @@ WINE_DEFAULT_DEBUG_CHANNEL(macdrv);
 
 static HMODULE macdrv_module = 0;
 
+static void quit_reply(int reply);
+
+/* Quitting from the menu is the same as closing the main window, otherwise
+ * the application is killed without having a chance to clean up. */
+static BOOL CALLBACK close_main_window(HWND hwnd, LPARAM lp)
+{
+    DWORD pid;
+
+    NtUserGetWindowThread(hwnd, &pid);
+    if (pid == GetCurrentProcessId() && IsWindowVisible(hwnd) && !GetWindow(hwnd, GW_OWNER))
+        PostMessageW(hwnd, WM_SYSCOMMAND, SC_CLOSE, 0);
+    return TRUE;
+}
+
 struct quit_info {
     HWND               *wins;
     UINT                capacity;
@@ -185,6 +199,13 @@ NTSTATUS WINAPI macdrv_app_quit_request(void *arg, ULONG size)
     struct app_quit_request_params *params = arg;
     struct quit_info *qi;
     UINT i;
+
+    if (!params->flags)
+    {
+        EnumWindows(close_main_window, 0);
+        quit_reply(FALSE);
+        return STATUS_SUCCESS;
+    }
 
     qi = HeapAlloc(GetProcessHeap(), 0, sizeof(*qi));
     if (!qi)

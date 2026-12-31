@@ -183,6 +183,10 @@ if [ -f "$PROJECT_DIR/win.yaml" ]; then
     cp "$PROJECT_DIR/win.yaml" "$BUNDLE_DIR/"
 fi
 
+# CMake helpers shared by everything built with this SDK
+mkdir -p "$BUNDLE_DIR/cmake"
+cp "$PROJECT_DIR/cmake/dows.cmake" "$BUNDLE_DIR/cmake/"
+
 # Step 9: Copy include headers
 log_info "Copying include headers..."
 cd "$PROJECT_DIR/include"

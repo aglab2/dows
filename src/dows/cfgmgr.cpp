@@ -26,6 +26,8 @@
 
 WINE_DEFAULT_DEBUG_CHANNEL(cfgmgr);
 
+extern "C" void dows_thread_init();
+
 namespace {
 
 using dows::input::DeviceInfo;
@@ -96,6 +98,7 @@ private:
 
     void run()
     {
+        dows_thread_init();
         for (;;)
         {
             std::deque<bool> events;

@@ -23,7 +23,7 @@
 #ifndef __WINE_MACDRV_H
 #define __WINE_MACDRV_H
 
-#ifndef __WINE_CONFIG_H
+#ifndef HAVE_SYS_PARAM_H
 # error You must include config.h to use this header
 #endif
 
@@ -39,7 +39,6 @@
 #include "windef.h"
 #include "winbase.h"
 #include "ntgdi.h"
-#include "ddrawi.h"
 #include "oleidl.h"
 #include "shellapi.h"
 #include "shlobj.h"
@@ -387,6 +386,11 @@ extern bool reg_delete_tree(HKEY parent, const WCHAR *name, ULONG name_len);
 extern HKEY reg_open_key(HKEY root, const WCHAR *name, ULONG name_len);
 
 /* string helpers */
+
+/* Cocoa strings are UTF-16, WCHAR is UTF-32 */
+extern CFStringRef macdrv_create_cfstring(const WCHAR *str, size_t len);
+extern CFIndex macdrv_cfstring_range_to_unicode(CFStringRef str, CFRange range, WCHAR *buffer, CFIndex size);
+extern WCHAR *macdrv_cfstring_to_unicode(CFStringRef str, CFIndex *len);
 
 static inline void ascii_to_unicode(WCHAR *dst, const char *src, size_t len)
 {

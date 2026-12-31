@@ -34,7 +34,9 @@
 #include <unistd.h>
 #include <poll.h>
 #ifdef HAVE_SYS_INOTIFY_H
+#ifdef HAVE_SYS_INOTIFY_H
 #include <sys/inotify.h>
+#endif
 #endif
 
 #include "ntstatus.h"

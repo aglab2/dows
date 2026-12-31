@@ -53,7 +53,7 @@ static CRITICAL_SECTION memstatus_section = { &critsect_debug, -1, 0, 0, 0, 0 };
 
 static CROSS_PROCESS_WORK_LIST *open_cross_process_connection( HANDLE process )
 {
-#ifdef __aarch64__
+#if 0 /* no emulators */
     CROSS_PROCESS_WORK_LIST *list;
     HANDLE section;
 
@@ -73,7 +73,7 @@ static void close_cross_process_connection( CROSS_PROCESS_WORK_LIST *list )
 static void send_cross_process_notification( CROSS_PROCESS_WORK_LIST *list, UINT id,
                                              const void *addr, SIZE_T size, int nb_args, ... )
 {
-#ifdef __aarch64__
+#if 0 /* no emulators */
     CROSS_PROCESS_WORK_ENTRY *entry;
     void *unused;
     va_list args;
@@ -1735,6 +1735,7 @@ DWORD64 WINAPI GetEnabledXStateFeatures(void)
 
 #endif
 
+#ifdef __x86_64__
 /***********************************************************************
  *           LocateXStateFeature   (kernelbase.@)
  */
@@ -1760,6 +1761,8 @@ void * WINAPI LocateXStateFeature( CONTEXT *context, DWORD feature_id, DWORD *le
 
     return &context->FltSave;
 }
+
+#endif /* __x86_64__ */
 
 #if 0
 

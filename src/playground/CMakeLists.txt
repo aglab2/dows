@@ -48,7 +48,7 @@ target_link_libraries(run PRIVATE shcore)
 
 target_link_libraries(playground PRIVATE atl)
 
-target_link_options(playground PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/playground.sym")
+dows_version_script(playground ${CMAKE_CURRENT_SOURCE_DIR}/playground.sym)
 
 target_include_directories(playground PRIVATE ${CMAKE_SOURCE_DIR}/include/atl)
 

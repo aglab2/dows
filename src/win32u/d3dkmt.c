@@ -343,14 +343,14 @@ static NTSTATUS d3dkmt_object_create( struct d3dkmt_object *object, int fd, stru
 {
     NTSTATUS status;
 
-#ifdef __APPLE__
+#ifdef HAVE_WINESERVER_MACH_PORTS
     if (fd_desc.type == FD_MACH_PORT)
     {
         if (!MACH_PORT_VALID(fd)) return STATUS_INVALID_PARAMETER;
         wine_server_send_mach_port( fd );
     }
     else
-#endif /* __APPLE__ */
+#endif /* HAVE_WINESERVER_MACH_PORTS */
     if (fd_desc.type) wine_server_send_fd( fd );
 
     SERVER_START_REQ( d3dkmt_object_create )
@@ -841,7 +841,7 @@ NTSTATUS WINAPI NtGdiDdDDIEscape( const D3DKMT_ESCAPE *desc )
     }
 
     case D3DKMT_ESCAPE_GET_MACH_PORT_WINE:
-#ifdef __APPLE__
+#ifdef HAVE_WINESERVER_MACH_PORTS
     {
         struct d3dkmt_object *object;
         mach_port_t port;
@@ -868,7 +868,7 @@ NTSTATUS WINAPI NtGdiDdDDIEscape( const D3DKMT_ESCAPE *desc )
 #else
         ERR( "D3DKMT_ESCAPE_GET_MACH_PORT_WINE not supported\n" );
         return STATUS_NOT_SUPPORTED;
-#endif /* __APPLE__ */
+#endif /* HAVE_WINESERVER_MACH_PORTS */
 
     default:
         FIXME( "(%p): stub\n", desc );

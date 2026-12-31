@@ -66,7 +66,7 @@ add_library(comctl32 SHARED
 set_target_properties(comctl32 PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
-target_link_options(comctl32 PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/comctl32.sym")
+dows_version_script(comctl32 ${CMAKE_CURRENT_SOURCE_DIR}/comctl32.sym)
 
 target_compile_definitions(comctl32 PRIVATE
     -D_COMCTL32_ -D__WINE_COMCTL32_VERSION=6

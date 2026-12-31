@@ -46,6 +46,14 @@ _Static_assert(sizeof(sigjmp_buf) <= sizeof(__wine_jmp_buf), "Invalid size of jm
 // If it is not going to be a tail call, the stack backtrace will have a frame a function that no longer exists.
 // 'siglongjmp' will longjump to it and return will go to a broken address.
 extern int __cdecl __wine_setjmpex( __wine_jmp_buf *buf, EXCEPTION_REGISTRATION_RECORD *frame );
+#if defined(__APPLE__) && defined(__aarch64__)
+asm( ".text\n\t"
+     ".align 4\n\t"
+     ".globl ___wine_setjmpex\n"
+     "___wine_setjmpex:\n\t"
+     "mov w1, #1\n\t"  /* savemask */
+     "b _sigsetjmp" );
+#else
 asm( ".text\n\t"
      ".align 4\n\t"
      ".type __wine_setjmpex,@function\n"
@@ -56,6 +64,7 @@ asm( ".text\n\t"
      "jmp __sigsetjmp\n\t"
      __ASM_CFI(".cfi_endproc\n\t")
      ".size __wine_setjmpex,.-__wine_setjmpex" );
+#endif
 
 static void __cdecl __wine_longjmp( __wine_jmp_buf *buf, int retval )
 {
@@ -187,6 +196,7 @@ DWORD __cdecl __wine_finally_ctx_handler( EXCEPTION_RECORD *record,
     return ExceptionContinueSearch;
 }
 
+#ifdef __x86_64__
 /**********************************************************************
  *              RtlLocateExtendedFeature    (NTDLL.@)
  *
@@ -209,3 +219,4 @@ void * WINAPI RtlLocateExtendedFeature( CONTEXT_EX *xctx, ULONG feature_id, ULON
     if (length) *length = avx_size;
     return hdr + 1;
 }
+#endif  /* __x86_64__ */

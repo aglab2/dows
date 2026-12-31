@@ -120,9 +120,10 @@ void macdrv_ime_set_text( HWND hwnd, CFStringRef text, bool complete, unsigned i
     if (text)
     {
         CFIndex length = CFStringGetLength( text );
-        if (!(str = malloc( (length + 1) * sizeof(WCHAR) ))) return;
-        if (length) CFStringGetCharacters( text, CFRangeMake( 0, length ), str );
-        str[length] = 0;
+        if (!(str = macdrv_cfstring_to_unicode( text, NULL ))) return;
+        /* the cursor comes in UTF-16 units */
+        cursor_begin = macdrv_cfstring_range_to_unicode( text, CFRangeMake( 0, min( cursor_begin, length )), NULL, 0 );
+        cursor_end = macdrv_cfstring_range_to_unicode( text, CFRangeMake( 0, min( cursor_end, length )), NULL, 0 );
     }
 
     if (complete) post_ime_update( hwnd, -1, NULL, str, update );

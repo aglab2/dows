@@ -162,8 +162,7 @@ static BOOL modify_icon(struct tray_icon *icon, NOTIFYICONDATAW *nid)
 
         TRACE("setting tooltip text for status item %p to %s\n", icon->status_item,
               debugstr_w(icon->tiptext));
-        s = CFStringCreateWithCharacters(NULL, (UniChar*)icon->tiptext,
-                                         lstrlenW(icon->tiptext));
+        s = macdrv_create_cfstring(icon->tiptext, lstrlenW(icon->tiptext));
         macdrv_set_status_item_tooltip(icon->status_item, s);
         CFRelease(s);
     }

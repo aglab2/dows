@@ -88,6 +88,49 @@ const char* debugstr_cf(CFTypeRef t)
 }
 
 
+/**************************************************************************
+ *              macdrv_create_cfstring
+ */
+CFStringRef macdrv_create_cfstring(const WCHAR *str, size_t len)
+{
+    return CFStringCreateWithBytes(NULL, (const UInt8 *)str, len * sizeof(WCHAR), kCFStringEncodingUTF32LE, false);
+}
+
+
+/**************************************************************************
+ *              macdrv_cfstring_range_to_unicode
+ *
+ * Returns the number of characters, only counts them if the buffer is NULL.
+ * Doesn't null-terminate.
+ */
+CFIndex macdrv_cfstring_range_to_unicode(CFStringRef str, CFRange range, WCHAR *buffer, CFIndex size)
+{
+    CFIndex used = 0;
+
+    CFStringGetBytes(str, range, kCFStringEncodingUTF32LE, '?', false, (UInt8 *)buffer,
+                     size * sizeof(WCHAR), &used);
+    return used / sizeof(WCHAR);
+}
+
+
+/**************************************************************************
+ *              macdrv_cfstring_to_unicode
+ *
+ * Returns a null-terminated string that has to be freed.
+ */
+WCHAR *macdrv_cfstring_to_unicode(CFStringRef str, CFIndex *len)
+{
+    CFIndex size = CFStringGetLength(str);
+    WCHAR *ret = malloc((size + 1) * sizeof(WCHAR));
+
+    if (!ret) return NULL;
+    size = macdrv_cfstring_range_to_unicode(str, CFRangeMake(0, size), ret, size);
+    ret[size] = 0;
+    if (len) *len = size;
+    return ret;
+}
+
+
 HKEY reg_open_key(HKEY root, const WCHAR *name, ULONG name_len)
 {
     UNICODE_STRING nameW = { name_len, name_len, (WCHAR *)name };
@@ -392,9 +435,9 @@ static void load_strings(struct localized_string *str)
     {
         if (str->str && str->len)
         {
-            const UniChar *ptr = param_ptr(str->str);
+            const WCHAR *ptr = param_ptr(str->str);
             CFNumberRef key = CFNumberCreate(NULL, kCFNumberIntType, &str->id);
-            CFStringRef value = CFStringCreateWithCharacters(NULL, ptr, str->len);
+            CFStringRef value = macdrv_create_cfstring(ptr, str->len);
             if (key && value)
                 CFDictionarySetValue(dict, key, value);
             else

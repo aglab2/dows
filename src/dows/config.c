@@ -5,6 +5,10 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef __APPLE__
+#include <limits.h>
+#include <mach-o/dyld.h>
+#endif
 #include <unistd.h>
 #include <wchar.h>
 
@@ -61,7 +65,7 @@ static inline char *get_bindir( const char *argv0 )
     free( path );
 #elif defined(__APPLE__)
     uint32_t path_size = PATH_MAX;
-    char *path = xmalloc( path_size );
+    char *path = (char *) malloc( path_size );
     if (!_NSGetExecutablePath( path, &path_size ))
         dir = realpath( path, NULL );
     free( path );

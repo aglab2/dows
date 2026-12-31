@@ -26,7 +26,9 @@ enum macdrv_funcs
     unix_funcs_count
 };
 
-#define MACDRV_CALL(func, params) WINE_UNIX_CALL(unix_ ## func, params)
+typedef NTSTATUS (*unixlib_entry_t)(void *);
+extern const unixlib_entry_t __wine_unix_call_funcs[];
+#define MACDRV_CALL(func, params) __wine_unix_call_funcs[unix_ ## func](params)
 
 /* macdrv_init params */
 struct localized_string

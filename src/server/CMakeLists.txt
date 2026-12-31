@@ -56,7 +56,7 @@ add_library(server SHARED ${SERVER_SOURCES})
 set_target_properties(server PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )
-target_link_options(server PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/server.sym")
+dows_version_script(server ${CMAKE_CURRENT_SOURCE_DIR}/server.sym)
 
 target_include_directories(server PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(server PRIVATE ../include)

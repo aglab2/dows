@@ -4,7 +4,11 @@
 
 #include <sys/fcntl.h>
 #include <sys/errno.h>
+#ifdef __APPLE__
+#include <sys/sysctl.h>
+#else
 #include <sys/sysinfo.h>
+#endif
 #include <stdlib.h>
 #include <unistd.h>
 
@@ -35,6 +39,22 @@ static void get_random( void *buf, ULONG len )
     read_dev_urandom( buf, len );
 }
 
+static ULONG64 get_total_ram(void)
+{
+#ifdef __APPLE__
+    uint64_t total = 0;
+    size_t len = sizeof(total);
+
+    if (sysctlbyname( "hw.memsize", &total, &len, NULL, 0 )) return 0;
+    return total;
+#else
+    struct sysinfo sinfo;
+
+    if (sysinfo( &sinfo )) return 0;
+    return (ULONG64)sinfo.totalram * sinfo.mem_unit;
+#endif
+}
+
 NTSTATUS WINAPI NtQuerySystemInformation(SYSTEM_INFORMATION_CLASS class,
                                           void *info, ULONG size, ULONG *ret_size)
 {
@@ -45,15 +65,11 @@ NTSTATUS WINAPI NtQuerySystemInformation(SYSTEM_INFORMATION_CLASS class,
     case SystemBasicInformation:
     {
         SYSTEM_BASIC_INFORMATION sbi = (SYSTEM_BASIC_INFORMATION){};
-        struct sysinfo sinfo;
+        ULONG64 total = get_total_ram();
         const int page_size = 4096;
         const int granularity_mask = 0xffff;
 
-        if (!sysinfo(&sinfo))
-        {
-            ULONG64 total = (ULONG64)sinfo.totalram * sinfo.mem_unit;
-            sbi.MmHighestPhysicalPage = max(1, total / page_size);
-        }
+        if (total) sbi.MmHighestPhysicalPage = max(1, total / page_size);
 
         sbi.PageSize                = 4096;
         sbi.MmLowestPhysicalPage    = 1;

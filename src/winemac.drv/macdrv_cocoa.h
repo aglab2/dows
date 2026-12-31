@@ -442,7 +442,7 @@ extern void macdrv_set_cocoa_window_features(WineWindow *window,
         const struct macdrv_window_features* wf);
 extern void macdrv_set_cocoa_window_state(WineWindow *window,
         const struct macdrv_window_state* state);
-extern void macdrv_set_cocoa_window_title(WineWindow *window, const UniChar* title,
+extern void macdrv_set_cocoa_window_title(WineWindow *window, const wchar_t* title,
         size_t length);
 extern void macdrv_order_cocoa_window(WineWindow *window, WineWindow *prev,
         WineWindow *next, bool activate);

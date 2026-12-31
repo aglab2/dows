@@ -42,8 +42,8 @@ add_library(ole32 SHARED ${COMMON_SOURCES})
 set_target_properties(ole32 PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )
-target_link_options(ole32 PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/ole32.sym")
-target_link_libraries(ole32 PRIVATE dows)
+dows_version_script(ole32 ${CMAKE_CURRENT_SOURCE_DIR}/ole32.sym)
+target_link_libraries(ole32 PRIVATE dows combase coml2)
 
 target_compile_definitions(ole32 PRIVATE
     -D_OLE32_ -DENTRY_PREFIX=OLE32_ -DPROXY_CLSID=CLSID_PSFactoryBuffer -DWINE_REGISTER_DLL

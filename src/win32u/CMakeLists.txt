@@ -57,7 +57,7 @@ add_library(win32u SHARED ${COMMON_SOURCES})
 set_target_properties(win32u PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )
-target_link_options(win32u PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/win32u.sym")
+dows_version_script(win32u ${CMAKE_CURRENT_SOURCE_DIR}/win32u.sym)
 
 target_compile_definitions(win32u PRIVATE
     -D_WIN32U_ -DWINE_MAKEINTRESOURCE
@@ -66,3 +66,6 @@ target_compile_definitions(win32u PRIVATE
 target_include_directories(win32u PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(win32u ${FREETYPE_LIBRARIES} server dows)
 target_include_directories(win32u PRIVATE ${FREETYPE_INCLUDE_DIRS})
+if(APPLE)
+    target_link_libraries(win32u "-framework CoreFoundation" "-framework CoreText")
+endif()

@@ -3210,7 +3210,7 @@ void macdrv_set_cocoa_window_state(WineWindow *window,
  *
  * Set a Cocoa window's title.
  */
-void macdrv_set_cocoa_window_title(WineWindow *window, const unsigned short* title,
+void macdrv_set_cocoa_window_title(WineWindow *window, const wchar_t* title,
         size_t length)
 {
 @autoreleasepool
@@ -3218,7 +3218,8 @@ void macdrv_set_cocoa_window_title(WineWindow *window, const unsigned short* tit
     NSString* titleString;
 
     if (title)
-        titleString = [NSString stringWithCharacters:title length:length];
+        titleString = [[[NSString alloc] initWithBytes:title length:length * sizeof(*title)
+                                               encoding:NSUTF32LittleEndianStringEncoding] autorelease];
     else
         titleString = @"";
     OnMainThreadAsync(^{

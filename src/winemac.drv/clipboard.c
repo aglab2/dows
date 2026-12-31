@@ -96,13 +96,13 @@ static struct list format_list = LIST_INIT(format_list);
     with Mac pasteboard types through the following tables, which are used to
     initialize the format_list.  Where possible, the standard clipboard formats
     are mapped to predefined pasteboard type UTIs.  Otherwise, we create Wine-
-    specific types of the form "org.winehq.builtin.<format>", where <format> is
+    specific types of the form "org.dows.builtin.<format>", where <format> is
     the name of the symbolic constant for the format minus "CF_" and lowercased.
-    E.g. CF_BITMAP -> org.winehq.builtin.bitmap.
+    E.g. CF_BITMAP -> org.dows.builtin.bitmap.
 
     Win32 clipboard formats which originate in a Windows program may be registered
     with an arbitrary name.  We construct a Mac pasteboard type from these by
-    prepending "org.winehq.registered." to the registered name.
+    prepending "org.dows.registered." to the registered name.
 
     Likewise, Mac pasteboard types which originate in other apps may have
     arbitrary type strings.  We ignore these.
@@ -111,14 +111,14 @@ static struct list format_list = LIST_INIT(format_list);
     Win32 clipboard format names:
         <none>                              standard clipboard format; maps via
                                             format_list to either a predefined Mac UTI
-                                            or org.winehq.builtin.<format>.
+                                            or org.dows.builtin.<format>.
         <other>                             name registered within Win32 land; maps to
-                                            org.winehq.registered.<other>
+                                            org.dows.registered.<other>
     Mac pasteboard type names:
-        org.winehq.builtin.<format ID>      representation of Win32 standard clipboard
+        org.dows.builtin.<format ID>        representation of Win32 standard clipboard
                                             format for which there was no corresponding
                                             predefined Mac UTI; maps via format_list
-        org.winehq.registered.<format name> representation of Win32 registered
+        org.dows.registered.<format name>   representation of Win32 registered
                                             clipboard format name; maps to <format name>
         <other>                             Mac pasteboard type originating with system
                                             or other apps; either maps via format_list
@@ -134,26 +134,26 @@ static const struct
     BOOL          synthesized;
 } builtin_format_ids[] =
 {
-    { CF_DIBV5,             CFSTR("org.winehq.builtin.dibv5"),              import_clipboard_data,          export_clipboard_data,      FALSE },
-    { CF_DIF,               CFSTR("org.winehq.builtin.dif"),                import_clipboard_data,          export_clipboard_data,      FALSE },
-    { CF_ENHMETAFILE,       CFSTR("org.winehq.builtin.enhmetafile"),        import_clipboard_data,          export_clipboard_data,      FALSE },
-    { CF_LOCALE,            CFSTR("org.winehq.builtin.locale"),             import_clipboard_data,          export_clipboard_data,      FALSE },
-    { CF_OEMTEXT,           CFSTR("org.winehq.builtin.oemtext"),            import_clipboard_data,          export_clipboard_data,      FALSE },
-    { CF_PALETTE,           CFSTR("org.winehq.builtin.palette"),            import_clipboard_data,          export_clipboard_data,      FALSE },
-    { CF_PENDATA,           CFSTR("org.winehq.builtin.pendata"),            import_clipboard_data,          export_clipboard_data,      FALSE },
-    { CF_RIFF,              CFSTR("org.winehq.builtin.riff"),               import_clipboard_data,          export_clipboard_data,      FALSE },
-    { CF_SYLK,              CFSTR("org.winehq.builtin.sylk"),               import_clipboard_data,          export_clipboard_data,      FALSE },
-    { CF_TEXT,              CFSTR("org.winehq.builtin.text"),               import_clipboard_data,          export_clipboard_data,      FALSE },
+    { CF_DIBV5,             CFSTR("org.dows.builtin.dibv5"),                import_clipboard_data,          export_clipboard_data,      FALSE },
+    { CF_DIF,               CFSTR("org.dows.builtin.dif"),                  import_clipboard_data,          export_clipboard_data,      FALSE },
+    { CF_ENHMETAFILE,       CFSTR("org.dows.builtin.enhmetafile"),          import_clipboard_data,          export_clipboard_data,      FALSE },
+    { CF_LOCALE,            CFSTR("org.dows.builtin.locale"),               import_clipboard_data,          export_clipboard_data,      FALSE },
+    { CF_OEMTEXT,           CFSTR("org.dows.builtin.oemtext"),              import_clipboard_data,          export_clipboard_data,      FALSE },
+    { CF_PALETTE,           CFSTR("org.dows.builtin.palette"),              import_clipboard_data,          export_clipboard_data,      FALSE },
+    { CF_PENDATA,           CFSTR("org.dows.builtin.pendata"),              import_clipboard_data,          export_clipboard_data,      FALSE },
+    { CF_RIFF,              CFSTR("org.dows.builtin.riff"),                 import_clipboard_data,          export_clipboard_data,      FALSE },
+    { CF_SYLK,              CFSTR("org.dows.builtin.sylk"),                 import_clipboard_data,          export_clipboard_data,      FALSE },
+    { CF_TEXT,              CFSTR("org.dows.builtin.text"),                 import_clipboard_data,          export_clipboard_data,      FALSE },
     { CF_TIFF,              CFSTR("public.tiff"),                           import_clipboard_data,          export_clipboard_data,      FALSE },
     { CF_WAVE,              CFSTR("com.microsoft.waveform-audio"),          import_clipboard_data,          export_clipboard_data,      FALSE },
 
-    { CF_DIB,               CFSTR("org.winehq.builtin.dib"),                import_clipboard_data,          export_clipboard_data,      FALSE },
+    { CF_DIB,               CFSTR("org.dows.builtin.dib"),                  import_clipboard_data,          export_clipboard_data,      FALSE },
     { CF_DIB,               CFSTR("com.microsoft.bmp"),                     import_bmp_to_dib,              export_dib_to_bmp,          TRUE },
 
-    { CF_HDROP,             CFSTR("org.winehq.builtin.hdrop"),              import_clipboard_data,          export_clipboard_data,      FALSE },
+    { CF_HDROP,             CFSTR("org.dows.builtin.hdrop"),                import_clipboard_data,          export_clipboard_data,      FALSE },
     { CF_HDROP,             CFSTR("NSFilenamesPboardType"),                 import_nsfilenames_to_hdrop,    export_hdrop_to_filenames,  TRUE },
 
-    { CF_UNICODETEXT,       CFSTR("org.winehq.builtin.unicodetext"),        import_clipboard_data,          export_clipboard_data,      FALSE },
+    { CF_UNICODETEXT,       CFSTR("org.dows.builtin.unicodetext"),          import_clipboard_data,          export_clipboard_data,      FALSE },
     { CF_UNICODETEXT,       CFSTR("public.utf16-plain-text"),               import_utf16_to_unicodetext,    export_unicodetext_to_utf16,TRUE },
     { CF_UNICODETEXT,       CFSTR("public.utf8-plain-text"),                import_utf8_to_unicodetext,     export_unicodetext_to_utf8, TRUE },
 };
@@ -182,7 +182,7 @@ static const struct
 };
 
 /* The prefix prepended to a Win32 clipboard format name to make a Mac pasteboard type. */
-static const CFStringRef registered_name_type_prefix = CFSTR("org.winehq.registered.");
+static const CFStringRef registered_name_type_prefix = CFSTR("org.dows.registered.");
 
 static unsigned int clipboard_thread_id;
 static HWND clipboard_hwnd;
@@ -268,6 +268,7 @@ static WINE_CLIPFORMAT *insert_clipboard_format(UINT id, CFStringRef type)
     else
     {
         WCHAR buffer[256];
+        CFStringRef name;
 
         if (!NtUserGetClipboardFormatName(format->format_id, buffer, ARRAY_SIZE(buffer)))
         {
@@ -277,8 +278,9 @@ static WINE_CLIPFORMAT *insert_clipboard_format(UINT id, CFStringRef type)
             return NULL;
         }
 
-        format->type = CFStringCreateWithFormat(NULL, NULL, CFSTR("%@%S"),
-                                                registered_name_type_prefix, (const WCHAR*)buffer);
+        name = macdrv_create_cfstring(buffer, wcslen(buffer));
+        format->type = CFStringCreateWithFormat(NULL, NULL, CFSTR("%@%@"), registered_name_type_prefix, name);
+        CFRelease(name);
     }
 
     list_add_tail(&format_list, &format->entry);
@@ -371,8 +373,9 @@ static void register_builtin_formats(void)
             format->type = CFRetain(builtin_format_names[i].type);
         else
         {
-            format->type = CFStringCreateWithFormat(NULL, NULL, CFSTR("%@%S"),
-                                                    registered_name_type_prefix, builtin_format_names[i].name);
+            CFStringRef name = macdrv_create_cfstring(builtin_format_names[i].name, wcslen(builtin_format_names[i].name));
+            format->type = CFStringCreateWithFormat(NULL, NULL, CFSTR("%@%@"), registered_name_type_prefix, name);
+            CFRelease(name);
         }
 
         list_add_tail(&format_list, &format->entry);
@@ -404,7 +407,7 @@ static WINE_CLIPFORMAT* format_for_type(CFStringRef type)
     }
 
     format = NULL;
-    if (CFStringHasPrefix(type, CFSTR("org.winehq.builtin.")))
+    if (CFStringHasPrefix(type, CFSTR("org.dows.builtin.")))
     {
         ERR("Shouldn't happen. Built-in type %s should have matched something in format list.\n",
             debugstr_cf(type));
@@ -412,11 +415,11 @@ static WINE_CLIPFORMAT* format_for_type(CFStringRef type)
     else if (CFStringHasPrefix(type, registered_name_type_prefix))
     {
         LPWSTR name;
-        int len = CFStringGetLength(type) - CFStringGetLength(registered_name_type_prefix);
+        int prefix_len = CFStringGetLength(registered_name_type_prefix);
+        int len = CFStringGetLength(type) - prefix_len;
 
         name = malloc((len + 1) * sizeof(WCHAR));
-        CFStringGetCharacters(type, CFRangeMake(CFStringGetLength(registered_name_type_prefix), len),
-                              (UniChar*)name);
+        len = macdrv_cfstring_range_to_unicode(type, CFRangeMake(prefix_len, len), name, len);
         name[len] = 0;
 
         format = register_format(register_clipboard_format(name), type);
@@ -594,7 +597,7 @@ static void *import_nsfilenames_to_hdrop(CFDataRef data, size_t *ret_size)
     char *buffer = NULL;
     WCHAR **paths = NULL;
     DROPFILES *dropfiles = NULL;
-    UniChar* p;
+    WCHAR *p;
 
     TRACE("data %s\n", debugstr_cf(data));
 
@@ -745,14 +748,17 @@ static void *import_utf8_to_unicodetext(CFDataRef data, size_t *ret_size)
  */
 static void *import_utf16_to_unicodetext(CFDataRef data, size_t *ret_size)
 {
-    const WCHAR *src;
-    unsigned long src_len;
+    WCHAR *src;
+    CFIndex src_len;
     unsigned long new_lines = 0;
     LPWSTR dst;
     unsigned long i, j;
+    CFStringRef str;
 
-    src = (const WCHAR *)CFDataGetBytePtr(data);
-    src_len = CFDataGetLength(data) / sizeof(WCHAR);
+    if (!(str = CFStringCreateFromExternalRepresentation(NULL, data, kCFStringEncodingUTF16))) return NULL;
+    src = macdrv_cfstring_to_unicode(str, &src_len);
+    CFRelease(str);
+    if (!src) return NULL;
     for (i = 0; i < src_len; i++)
     {
         if (src[i] == '\n')
@@ -777,6 +783,7 @@ static void *import_utf16_to_unicodetext(CFDataRef data, size_t *ret_size)
         dst[j] = 0;
     }
 
+    free(src);
     return dst;
 }
 
@@ -992,20 +999,17 @@ static CFDataRef export_unicodetext_to_utf8(void *data, size_t size)
  */
 static CFDataRef export_unicodetext_to_utf16(void *data, size_t size)
 {
-    CFMutableDataRef ret;
+    CFDataRef ret = NULL;
     const WCHAR *src = data;
+    LPWSTR dst;
     INT src_len;
 
     src_len = size / sizeof(WCHAR);
     if (src_len) src_len--; /* Leave off null terminator. */
-    ret = CFDataCreateMutable(NULL, src_len * sizeof(WCHAR));
-    if (ret)
+    if ((dst = malloc((src_len + 1) * sizeof(WCHAR))))
     {
-        LPWSTR dst;
+        CFStringRef str;
         int i, j;
-
-        CFDataSetLength(ret, src_len * sizeof(WCHAR));
-        dst = (LPWSTR)CFDataGetMutableBytePtr(ret);
 
         /* Remove carriage returns */
         for (i = 0, j = 0; i < src_len; i++)
@@ -1015,7 +1019,12 @@ static CFDataRef export_unicodetext_to_utf16(void *data, size_t size)
                 continue;
             dst[j++] = src[i];
         }
-        CFDataSetLength(ret, j * sizeof(WCHAR));
+        if ((str = macdrv_create_cfstring(dst, j)))
+        {
+            ret = CFStringCreateExternalRepresentation(NULL, str, kCFStringEncodingUTF16LE, '?');
+            CFRelease(str);
+        }
+        free(dst);
     }
 
     return ret;

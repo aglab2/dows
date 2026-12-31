@@ -358,6 +358,21 @@ static int create_temp_file( file_pos_t size )
         close( fd );
     }
 #endif
+#ifdef __APPLE__
+    {
+        char name[] = "/tmp/dows-mapping-XXXXXX";
+
+        if ((fd = mkstemp( name )) == -1)
+        {
+            file_set_error();
+            return -1;
+        }
+        unlink( name );
+        if (grow_file( fd, size )) return fd;
+        close( fd );
+        return -1;
+    }
+#endif
     if (temp_dir_fd == -1)
     {
         temp_dir_fd = server_dir_fd;

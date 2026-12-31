@@ -2,6 +2,9 @@
 #include <winternl.h>
 
 #include <ctype.h>
+#ifdef __APPLE__
+#include <xlocale.h>
+#endif
 #include <errno.h>
 #include <stdlib.h>
 #include <stdint.h>

@@ -85,13 +85,13 @@ static const struct system_cursors riched20_cursors[] =
 static const struct
 {
     const struct system_cursors *cursors;
-    WCHAR name[16];
+    WCHAR name[32];
 } module_cursors[] =
 {
-    { user32_cursors, {'u','s','e','r','3','2','.','d','l','l',0} },
-    { comctl32_cursors, {'c','o','m','c','t','l','3','2','.','d','l','l',0} },
-    { ole32_cursors, {'o','l','e','3','2','.','d','l','l',0} },
-    { riched20_cursors, {'r','i','c','h','e','d','2','0','.','d','l','l',0} }
+    { user32_cursors, L"libuser32.dylib" },
+    { comctl32_cursors, L"libcomctl32.dylib" },
+    { ole32_cursors, L"libole32.dylib" },
+    { riched20_cursors, L"libriched20.dylib" }
 };
 
 /* The names of NSCursor class methods which return cursor objects. */
@@ -160,7 +160,7 @@ CFStringRef copy_system_cursor_name(ICONINFOEXW *info)
 
     if (!info->szModName[0]) return NULL;
 
-    p = wcsrchr(info->szModName, '\\');
+    p = wcsrchr(info->szModName, '/');
     wcscpy(name, p ? p + 1 : info->szModName);
     p = name + wcslen(name);
     *p++ = ',';
@@ -190,10 +190,10 @@ CFStringRef copy_system_cursor_name(ICONINFOEXW *info)
                 return NULL; /* force standard cursor */
             }
 
-            cursor_name = CFStringCreateWithCharacters(NULL, value, wcslen(value));
+            cursor_name = macdrv_create_cfstring(value, wcslen(value));
             if (!cursor_name)
             {
-                WARN("CFStringCreateWithCharacters failed for %s\n", debugstr_w(value));
+                WARN("macdrv_create_cfstring failed for %s\n", debugstr_w(value));
                 return NULL;
             }
 
@@ -210,7 +210,7 @@ CFStringRef copy_system_cursor_name(ICONINFOEXW *info)
 
     if (info->szResName[0]) goto done;  /* only integer resources are supported here */
 
-    if ((module = wcsrchr(info->szModName, '\\'))) module++;
+    if ((module = wcsrchr(info->szModName, '/'))) module++;
     else module = info->szModName;
     for (i = 0; i < ARRAY_SIZE( module_cursors ); i++)
         if (!wcsicmp(module, module_cursors[i].name)) break;

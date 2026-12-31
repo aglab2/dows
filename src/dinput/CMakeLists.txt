@@ -44,7 +44,7 @@ set_target_properties(dinput PROPERTIES
     CXX_STANDARD 20
     CXX_STANDARD_REQUIRED ON
 )
-target_link_options(dinput PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/dinput.sym")
+dows_version_script(dinput ${CMAKE_CURRENT_SOURCE_DIR}/dinput.sym)
 
 target_include_directories(dinput PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}

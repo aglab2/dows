@@ -33,6 +33,7 @@ set(COMMON_SOURCES
     ntdll/atom.c
     ntdll/time.c
     ntdll/handletable.c
+    ntdll/unix/signal_arm64.c
     ntdll/unix/signal_x86_64.c
     thread.cpp
     mbstring.c
@@ -49,6 +50,7 @@ set(COMMON_SOURCES
     sound.cpp
     kernel32/sync.c
     format.cpp
+    run_main.c
     winhttp.cpp
     rgs.cpp
     shell32/icons.c
@@ -69,6 +71,10 @@ target_link_libraries(dows PUBLIC SDL3::SDL3)
 target_link_libraries(dows PUBLIC server)
 target_link_libraries(dows PUBLIC idl)
 
+if(APPLE)
+    target_link_libraries(dows PRIVATE "-framework CoreFoundation")
+endif()
+
 find_package(CURL REQUIRED)
 target_link_libraries(dows PUBLIC CURL::libcurl)
 
@@ -76,7 +82,7 @@ target_link_libraries(dows PUBLIC CURL::libcurl)
 #   - libSDL3.so      (SONAME is libSDL3.so, see cmake/sdl.cmake, so no .so.0 symlink is needed)
 add_custom_command(TARGET dows POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "$<TARGET_FILE:SDL3::SDL3>" "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libSDL3.so"
+        "$<TARGET_FILE:SDL3::SDL3>" "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/${SDL_LIBRARY_NAME}"
     COMMAND ${CMAKE_COMMAND} -E rm -f
         "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libSDL3.so.0"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different

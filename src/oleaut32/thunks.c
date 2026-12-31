@@ -122,10 +122,10 @@ __ASM_GLOBAL_FUNC( call_double_method,
 
 __ASM_GLOBAL_FUNC( call_method,
                    "stp x29, x30, [sp, #-16]!\n\t"
-                   ".seh_save_fplr_x 16\n\t"
+                   __ASM_SEH(".seh_save_fplr_x 16\n\t")
                    "mov x29, sp\n\t"
-                   ".seh_set_fp\n\t"
-                   ".seh_endprologue\n\t"
+                   __ASM_SEH(".seh_set_fp\n\t")
+                   __ASM_SEH(".seh_endprologue\n\t")
                    "sub sp, sp, x1, lsl #3\n\t"
                    "cbz x1, 2f\n"
                    "1:\tsub x1, x1, #1\n\t"
@@ -161,10 +161,10 @@ __ASM_GLOBAL_FUNC( call_method,
                     * r3 = *reg_args (pointer to 8, 64-bit d0-d7 (double) values OR as 16, 32-bit s0-s15 (float) values, followed by 4, 32-bit (DWORD) r0-r3 values)
                     */
                    "push {fp, lr}\n\t"
-                   ".seh_save_regs_w {fp,lr}\n\t"
+                   __ASM_SEH(".seh_save_regs_w {fp,lr}\n\t")
                    "mov fp, sp\n\t"
-                   ".seh_save_sp fp\n\t"
-                   ".seh_endprologue\n\t"
+                   __ASM_SEH(".seh_save_sp fp\n\t")
+                   __ASM_SEH(".seh_endprologue\n\t")
                    "lsls r1, r1, #2\n\t"           /* r1 = nb_stk_args * sizeof(DWORD) */
                    "beq 1f\n\t"                    /* Skip allocation if no stack args */
                    "add r2, r2, r1\n"              /* Calculate ending address of incoming stack data */

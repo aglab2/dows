@@ -30,6 +30,8 @@
 #pragma GCC diagnostic ignored "-Wdeclaration-after-statement"
 
 
+extern void dows_thread_init(void);
+
 /***********************************************************************
  *              run_cocoa_app
  *
@@ -47,6 +49,8 @@
 static void run_cocoa_app(dispatch_semaphore_t sema, unsigned long long tickcount, uint64_t uptime_ns, BOOL* success)
 {
     BOOL created_app = FALSE;
+
+    dows_thread_init();
 
     @autoreleasepool
     {

@@ -5,3 +5,4 @@ dows-release
 sdl-release
 diff
 __pycache__
+.DS_Store

@@ -301,12 +301,33 @@ static const struct {
 };
 
 
-static Boolean char_matches_string(WCHAR wchar, UniChar *string, CollatorRef collatorRef)
+/* UCKeyTranslate for WCHAR buffers, WCHAR is UTF-32 */
+static OSStatus key_translate(const UCKeyboardLayout *uchr, UInt16 keyc, UInt16 action, UInt32 modifiers,
+                              UInt32 keyboard_type, OptionBits options, UInt32 *dead_key_state,
+                              UniCharCount size, UniCharCount *len, WCHAR *buffer)
 {
+    UniChar chars[16];
+    CFStringRef str;
+    OSStatus status = UCKeyTranslate(uchr, keyc, action, modifiers, keyboard_type, options, dead_key_state,
+                                     min(size, ARRAY_SIZE(chars)), len, chars);
+
+    if (status != noErr || !*len) return status;
+    str = CFStringCreateWithCharactersNoCopy(NULL, chars, *len, kCFAllocatorNull);
+    *len = macdrv_cfstring_range_to_unicode(str, CFRangeMake(0, *len), buffer, size);
+    CFRelease(str);
+    return status;
+}
+
+
+static Boolean char_matches_string(WCHAR wchar, WCHAR *string, CollatorRef collatorRef)
+{
+    UniChar chars[4];  /* as many as the layout map keeps */
+    UniCharCount len;
     Boolean equivalent;
     OSStatus status;
 
-    status = UCCompareText(collatorRef, (UniChar*)&wchar, 1, string, wcslen(string), &equivalent, NULL);
+    for (len = 0; len < ARRAY_SIZE(chars) && string[len]; len++) chars[len] = string[len];
+    status = UCCompareText(collatorRef, (UniChar*)&wchar, 1, chars, len, &equivalent, NULL);
     if (status != noErr)
     {
         WARN("Failed to compare %s to %s\n", debugstr_wn(&wchar, 1), debugstr_w(string));
@@ -425,7 +446,7 @@ static DWORD get_lcid(CFStringRef lang)
 
     range.location = 0;
     range.length = min(CFStringGetLength(lang), ARRAY_SIZE(str) - 1);
-    CFStringGetCharacters(lang, range, str);
+    range.length = macdrv_cfstring_range_to_unicode(lang, range, str, range.length);
     str[range.length] = 0;
 
     if (!(entry = find_lcname_entry(str)))
@@ -568,7 +589,7 @@ void macdrv_compute_keyboard_layout(struct macdrv_thread_data *thread_data)
         optionKey >> 8,
         (shiftKey | optionKey) >> 8,
     };
-    UniChar map[128][ARRAY_SIZE(modifier_combos)][4 + 1];
+    WCHAR map[128][ARRAY_SIZE(modifier_combos)][4 + 1];
     int combo;
     BYTE vkey_used[256];
     int ignore_diacritics;
@@ -725,7 +746,7 @@ void macdrv_compute_keyboard_layout(struct macdrv_thread_data *thread_data)
             OSStatus status;
 
             deadKeyState = 0;
-            status = UCKeyTranslate(uchr, keyc, kUCKeyActionDown, modifier_combos[combo],
+            status = key_translate(uchr, keyc, kUCKeyActionDown, modifier_combos[combo],
                 thread_data->keyboard_type, kUCKeyTranslateNoDeadKeysMask,
                 &deadKeyState, ARRAY_SIZE(map[keyc][combo]) - 1, &len, map[keyc][combo]);
             if (status != noErr)
@@ -1181,8 +1202,8 @@ INT macdrv_GetKeyNameText(LONG lparam, LPWSTR buffer, INT size)
             int i;
 
             uchr = (const UCKeyboardLayout*)CFDataGetBytePtr(thread_data->keyboard_layout_uchr);
-            status = UCKeyTranslate(uchr, keyc, kUCKeyActionDisplay, 0, thread_data->keyboard_type,
-                                    0, &deadKeyState, size - 1, &len, (UniChar*)buffer);
+            status = key_translate(uchr, keyc, kUCKeyActionDisplay, 0, thread_data->keyboard_type,
+                                    0, &deadKeyState, size - 1, &len, buffer);
             if (status != noErr)
                 len = 0;
             if (len && buffer[0] > 32)
@@ -1604,7 +1625,7 @@ INT macdrv_ToUnicodeEx(UINT virtKey, UINT scanCode, const BYTE *lpKeyState,
         deadKeyState = thread_data->dead_key_state;
     }
     savedDeadKeyState = deadKeyState;
-    status = UCKeyTranslate(uchr, keyc, keyAction, modifierKeyState,
+    status = key_translate(uchr, keyc, keyAction, modifierKeyState,
         thread_data->keyboard_type, options, &deadKeyState, bufW_size,
         &len, bufW);
     if (status != noErr)
@@ -1627,7 +1648,7 @@ INT macdrv_ToUnicodeEx(UINT virtKey, UINT scanCode, const BYTE *lpKeyState,
     {
         /* Repeat the translation, but disabling dead-key generation to
            learn which dead key it was. */
-        status = UCKeyTranslate(uchr, keyc, keyAction, modifierKeyState,
+        status = key_translate(uchr, keyc, keyAction, modifierKeyState,
             thread_data->keyboard_type, kUCKeyTranslateNoDeadKeysMask,
             &savedDeadKeyState, bufW_size, &len, bufW);
         if (status != noErr)

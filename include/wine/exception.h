@@ -103,6 +103,8 @@ typedef struct { int reg[16]; } __wine_jmp_buf;
 typedef struct { DECLSPEC_ALIGN(16) struct { unsigned __int64 Part[2]; } reg[16]; } __wine_jmp_buf;
 #elif defined(__arm__)
 typedef struct { int reg[28]; } __wine_jmp_buf;
+#elif defined(__APPLE__) && defined(__aarch64__)
+typedef struct { __int64 reg[26]; } __wine_jmp_buf;  /* holds a sigjmp_buf */
 #elif defined(__aarch64__)
 typedef struct { __int64 reg[24]; } __wine_jmp_buf;
 #else

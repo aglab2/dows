@@ -2,7 +2,9 @@
 
 #include <windows.h>
 #include <stdio.h>
+#ifdef __linux__
 #include <mntent.h>
+#endif
 #include <pthread.h>
 #include <sys/vfs.h>
 #include <wchar.h>
@@ -10,7 +12,9 @@
 #include <msvcrt/corecrt_wstring.h>
 #include <sys/statvfs.h>
 #include <sys/sysmacros.h>
+#ifdef __linux__
 #include <linux/major.h>
+#endif
 #include <winternl.h>
 #include "unix_private.h"
 #include "wine/debug.h"
@@ -70,3 +74,19 @@ static const ULONG_PTR limit_4g = (ULONG_PTR)((ULONGLONG)1 << 32);
 #define USE_FUTEX
 #define HAVE_SCHED_YIELD
 #define HAVE_SYS_UCONTEXT_H
+
+#ifdef __APPLE__
+#include <AvailabilityMacros.h>
+#undef USE_FUTEX
+#define HAVE_SYS_PARAM_H
+#define HAVE_SYS_MOUNT_H
+#define HAVE_SYS_ATTR_H
+#define HAVE_SYS_CONF_H
+#define HAVE_SYS_VNODE_H
+#define HAVE_SYS_XATTR_H
+#define HAVE_SYS_SYSCTL_H
+#define HAVE_GETATTRLIST
+#define HAVE_MACH_CONTINUOUS_TIME
+#define HAVE___CLEAR_CACHE 1
+#define XATTR_ADDITIONAL_OPTIONS 1
+#endif

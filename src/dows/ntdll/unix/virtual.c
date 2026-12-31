@@ -71,6 +71,7 @@
 # include <mach/thread_state.h>
 # include <mach/vm_map.h>
 #undef host_page_size
+#define host_page_size dows_host_page_size  /* may have been already declared by mach headers */
 #endif
 
 #if defined(HAVE_LINUX_USERFAULTFD_H) && defined(HAVE_LINUX_FS_H) && !defined(__ANDROID__)
@@ -2649,7 +2650,7 @@ static BOOL is_write_exec_disallowed( void *addr )
     return FALSE;
 }
 
-#ifdef __aarch64__
+#if 0 /* no ARM64EC */
 
 /***********************************************************************
  *           is_emulated_code

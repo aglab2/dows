@@ -5,6 +5,11 @@ project(wrc LANGUAGES C)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
+if(APPLE)
+    # The bison of Xcode is too old
+    find_program(BISON_EXECUTABLE bison PATHS "${DOWS_DEPS}/bin" NO_DEFAULT_PATH)
+endif()
+
 find_package(BISON 2.4)
 find_package(FLEX)
 

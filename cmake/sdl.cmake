@@ -7,12 +7,26 @@ if(NOT EXISTS "${SDL_SOURCE_DIR}/CMakeLists.txt")
     message(FATAL_ERROR "SDL submodule is missing, run: git submodule update --init SDL")
 endif()
 
+if(APPLE)
+    set(SDL_LIBRARY_NAME "libSDL3.dylib")
+    set(SDL_SONAME "@rpath/${SDL_LIBRARY_NAME}")
+    set(SDL_PLATFORM_ARGS
+        -DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}
+        -DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew$<SEMICOLON>/usr/local$<SEMICOLON>/opt/local
+    )
+else()
+    set(SDL_LIBRARY_NAME "libSDL3.so")
+    set(SDL_SONAME "${SDL_LIBRARY_NAME}")
+    set(SDL_PLATFORM_ARGS "")
+endif()
+
 ExternalProject_Add(sdl_build
     SOURCE_DIR "${SDL_SOURCE_DIR}"
     BINARY_DIR "${SDL_BINARY_DIR}"
     CMAKE_ARGS
         -DCMAKE_BUILD_TYPE=Release
         -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+        ${SDL_PLATFORM_ARGS}
         -DCMAKE_PLATFORM_NO_VERSIONED_SONAME=ON
         -DSDL_UNIX_CONSOLE_BUILD=ON
         -DSDL_SHARED=ON
@@ -26,13 +40,13 @@ ExternalProject_Add(sdl_build
         -DSDL_TEST_LIBRARY=OFF
     INSTALL_COMMAND ""
     BUILD_ALWAYS ON
-    BUILD_BYPRODUCTS "${SDL_BINARY_DIR}/libSDL3.so"
+    BUILD_BYPRODUCTS "${SDL_BINARY_DIR}/${SDL_LIBRARY_NAME}"
 )
 
 add_library(SDL3::SDL3 SHARED IMPORTED GLOBAL)
 set_target_properties(SDL3::SDL3 PROPERTIES
-    IMPORTED_LOCATION "${SDL_BINARY_DIR}/libSDL3.so"
-    IMPORTED_SONAME "libSDL3.so"
+    IMPORTED_LOCATION "${SDL_BINARY_DIR}/${SDL_LIBRARY_NAME}"
+    IMPORTED_SONAME "${SDL_SONAME}"
     INTERFACE_INCLUDE_DIRECTORIES "${SDL_SOURCE_DIR}/include"
 )
 add_dependencies(SDL3::SDL3 sdl_build)

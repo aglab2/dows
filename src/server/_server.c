@@ -5,6 +5,9 @@
 #include <string.h>
 
 #include <pthread.h>
+#ifdef __APPLE__
+#include <mach/mach_time.h>
+#endif
 #include <unistd.h>
 
 #include "_thread.h"

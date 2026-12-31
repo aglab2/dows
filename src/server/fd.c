@@ -387,6 +387,17 @@ static void wake_timeout_loop(void)
     uint64_t one = 1;
     return (void)write( timeout_wakeup_fd, &one, sizeof(one) );
 }
+#elif defined(HAVE_KQUEUE)
+static int kqueue_fd = -1;
+
+/* same race as described above for epoll */
+static void wake_timeout_loop(void)
+{
+    struct kevent ev;
+
+    EV_SET( &ev, 0, EVFILT_USER, 0, NOTE_TRIGGER, 0, NULL );
+    kevent( kqueue_fd, &ev, 1, NULL, 0, NULL );
+}
 #else
 static inline void wake_timeout_loop(void) { }
 #endif
@@ -635,11 +646,31 @@ static inline void main_loop_epoll(void)
 
 #elif defined(HAVE_KQUEUE)
 
-static int kqueue_fd = -1;
-
-static inline void init_epoll(void)
+void init_epoll(void)
 {
+    struct kevent ev;
+
     kqueue_fd = kqueue();
+    if (kqueue_fd == -1) abort();
+    fcntl( kqueue_fd, F_SETFD, FD_CLOEXEC );
+
+    EV_SET( &ev, 0, EVFILT_USER, EV_ADD | EV_CLEAR, 0, 0, NULL );
+    if (kevent( kqueue_fd, &ev, 1, NULL, 0, NULL ) == -1) abort();
+}
+
+static inline void *get_kevent_user( int user )
+{
+    return (void *)((uint64_t)user | ((uint64_t)unique_ids[user]) << 32);
+}
+
+/* events are fetched outside of the server lock, the user may be gone or replaced since */
+static inline int is_valid_kevent( const struct kevent *event, int *user )
+{
+    uint64_t data = (uint64_t)event->udata;
+
+    if (event->filter == EVFILT_USER) return 0;
+    *user = (int)data;
+    return unique_ids[*user] == (uint32_t)(data >> 32);
 }
 
 static inline void set_fd_epoll_events( struct fd *fd, int user, int events )
@@ -648,8 +679,8 @@ static inline void set_fd_epoll_events( struct fd *fd, int user, int events )
 
     if (kqueue_fd == -1) return;
 
-    EV_SET( &ev[0], fd->unix_fd, EVFILT_READ, 0, NOTE_LOWAT, 1, (void *)(long)user );
-    EV_SET( &ev[1], fd->unix_fd, EVFILT_WRITE, 0, NOTE_LOWAT, 1, (void *)(long)user );
+    EV_SET( &ev[0], fd->unix_fd, EVFILT_READ, 0, NOTE_LOWAT, 1, get_kevent_user( user ) );
+    EV_SET( &ev[1], fd->unix_fd, EVFILT_WRITE, 0, NOTE_LOWAT, 1, get_kevent_user( user ) );
 
     if (events == -1)  /* stop waiting on this fd completely */
     {
@@ -664,9 +695,9 @@ static inline void set_fd_epoll_events( struct fd *fd, int user, int events )
     }
     else
     {
-        if (pollfd[user].events == events) return;  /* nothing to do */
-        ev[0].flags |= (events & POLLIN) ? EV_ENABLE : EV_DISABLE;
-        ev[1].flags |= (events & POLLOUT) ? EV_ENABLE : EV_DISABLE;
+        /* EV_ADD updates udata, the unique id changes each time */
+        ev[0].flags |= EV_ADD | ((events & POLLIN) ? EV_ENABLE : EV_DISABLE);
+        ev[1].flags |= EV_ADD | ((events & POLLOUT) ? EV_ENABLE : EV_DISABLE);
     }
 
     if (kevent( kqueue_fd, ev, 2, NULL, 0, NULL ) == -1)
@@ -694,14 +725,18 @@ static inline void remove_epoll_user( struct fd *fd, int user )
     }
 }
 
+extern void dows_server_lock();
+extern void dows_server_unlock();
+
 static inline void main_loop_epoll(void)
 {
-    int i, ret, timeout;
+    int i, ret, user, timeout;
     struct timespec ts;
     struct kevent events[128];
 
     if (kqueue_fd == -1) return;
 
+    dows_server_lock();
     while (active_users)
     {
         timeout = get_next_timeout( &ts );
@@ -709,19 +744,20 @@ static inline void main_loop_epoll(void)
         if (!active_users) break;  /* last user removed by a timeout */
         if (kqueue_fd == -1) break;  /* an error occurred with kqueue */
 
+        dows_server_unlock();
+
         ret = kevent( kqueue_fd, NULL, 0, events, ARRAY_SIZE( events ), timeout == -1 ? NULL : &ts );
 
-        set_current_time();
+        dows_server_lock();
 
         /* put the events into the pollfd array first, like poll does */
         for (i = 0; i < ret; i++)
         {
-            long user = (long)events[i].udata;
-            pollfd[user].revents = 0;
+            if (is_valid_kevent( &events[i], &user )) pollfd[user].revents = 0;
         }
         for (i = 0; i < ret; i++)
         {
-            long user = (long)events[i].udata;
+            if (!is_valid_kevent( &events[i], &user )) continue;
             if (events[i].filter == EVFILT_READ) pollfd[user].revents |= POLLIN;
             else if (events[i].filter == EVFILT_WRITE) pollfd[user].revents |= POLLOUT;
             if (events[i].flags & EV_EOF) pollfd[user].revents |= POLLHUP;
@@ -731,11 +767,13 @@ static inline void main_loop_epoll(void)
         /* read events from the pollfd array, as set_fd_events may modify them */
         for (i = 0; i < ret; i++)
         {
-            long user = (long)events[i].udata;
+            if (!is_valid_kevent( &events[i], &user )) continue;
             if (pollfd[user].revents) fd_poll_event( poll_users[user], pollfd[user].revents );
             pollfd[user].revents = 0;
         }
     }
+
+    abort();
 }
 
 #elif defined(USE_EVENT_PORTS)

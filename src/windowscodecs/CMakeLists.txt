@@ -57,7 +57,7 @@ add_dependencies(windowscodecs windowscodecs_rgs)
 set_target_properties(windowscodecs PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
-target_link_options(windowscodecs PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/windowscodecs.sym")
+dows_version_script(windowscodecs ${CMAKE_CURRENT_SOURCE_DIR}/windowscodecs.sym)
 target_link_libraries(windowscodecs PRIVATE dows PNG::PNG JPEG::JPEG TIFF::TIFF)
 
 target_compile_definitions(windowscodecs PRIVATE

@@ -9,7 +9,7 @@ add_library(atlthunk SHARED ${COMMON_SOURCES})
 set_target_properties(atlthunk PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
-target_link_options(atlthunk PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/atlthunk.sym")
+dows_version_script(atlthunk ${CMAKE_CURRENT_SOURCE_DIR}/atlthunk.sym)
 target_link_libraries(atlthunk PRIVATE dows)
 
 target_include_directories(atlthunk PRIVATE

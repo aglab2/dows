@@ -3,6 +3,40 @@
 
 #define _GNU_SOURCE
 
+#ifdef __APPLE__
+
+#define HAVE_ARPA_INET_H 1
+#define HAVE_CLOCK_GETTIME 1
+#define HAVE_FSTATFS 1
+#define HAVE_IFADDRS_H 1
+#define HAVE_KQUEUE 1
+#define HAVE_NETINET_IN_H 1
+#define HAVE_NETINET_TCP_FSM_H 1
+#define HAVE_NETINET_TCP_H 1
+#define HAVE_NET_IF_H 1
+#define HAVE_PWD_H 1
+#define HAVE_SCHED_H 1
+#define HAVE_STRUCT_SOCKADDR_IN 1
+#define HAVE_STRUCT_SOCKADDR_IN6_SIN6_SCOPE_ID 1
+#define HAVE_STRUCT_SOCKADDR_UN_SUN_LEN 1
+#define HAVE_SYS_EVENT_H 1
+#define HAVE_SYS_FILIO_H 1
+#define HAVE_SYS_MOUNT_H 1
+#define HAVE_SYS_PARAM_H 1
+#define HAVE_SYS_PTRACE_H 1
+#define HAVE_SYS_QUEUE_H 1
+#define HAVE_SYS_RESOURCE_H 1
+#define HAVE_SYS_STATVFS_H 1
+#define HAVE_SYS_SYSCALL_H 1
+#define HAVE_SYS_SYSCTL_H 1
+#define HAVE_SYS_UIO_H 1
+#define HAVE_SYS_UN_H 1
+#define HAVE_SYS_XATTR_H 1
+#define HAVE_UTIME_H 1
+#define XATTR_ADDITIONAL_OPTIONS 1
+
+#else /* __APPLE__ */
+
 #define HAVE_ARPA_INET_H 1
 #define HAVE_ASM_TYPES_H 1
 #define HAVE_ASM_USER_H 1
@@ -68,6 +102,8 @@
 #define MAJOR_IN_SYSMACROS 1
 #define HAVE_SYS_EPOLL_H 1
 #define HAVE_EPOLL_CREATE 1
+
+#endif /* __APPLE__ */
 
 #define BINDIR "/usr/local/bin"
 #define DATADIR "/usr/local/share"

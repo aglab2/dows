@@ -41,7 +41,11 @@ WINE_DEFAULT_DEBUG_CHANNEL(explorer);
 #define DESKTOP_ALL_ACCESS 0x01ff
 
 // static const WCHAR default_driver[] = L"mac,x11,wayland";
+#ifdef __APPLE__
+static const WCHAR default_driver[] = L"mac";
+#else
 static const WCHAR default_driver[] = L"wayland,x11";
+#endif
 
 static BOOL using_root = TRUE;
 

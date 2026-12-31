@@ -32,7 +32,7 @@ add_library(gdi32 SHARED ${COMMON_SOURCES})
 set_target_properties(gdi32 PROPERTIES 
     POSITION_INDEPENDENT_CODE ON
 )
-target_link_options(gdi32 PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/gdi32.sym")
+dows_version_script(gdi32 ${CMAKE_CURRENT_SOURCE_DIR}/gdi32.sym)
 target_link_libraries(gdi32 PRIVATE dows)
 
 target_compile_definitions(gdi32 PRIVATE

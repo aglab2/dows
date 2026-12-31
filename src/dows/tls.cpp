@@ -2,8 +2,10 @@
 
 #include "winternl.h"
 
+#ifdef __linux__
 #include <asm/prctl.h>
 #include <sys/syscall.h>
+#endif
 #include <stdlib.h>
 #include <unistd.h>
 #include <wchar.h>
@@ -70,6 +72,11 @@ public:
         // this will HUP the other end of the pipe causing inner thread to be automatically destroyed
         close(*dows_server_get_wait_fds());
         close(dows_server_get_wait_fds()[2]);
+
+#ifdef __APPLE__
+        // TODO: HACK to cause a crash on TEB access during thread exit. Obviously wrong, but works for now.
+        *dows_teb_slot() = NULL;
+#endif
     }
 
     TebTls& operator=(const TebTls&) = delete; 
@@ -97,7 +104,13 @@ extern "C" void dows_server_thread_init_with_tid(int tid)
     gTeb.ClientId.UniqueProcess = (HANDLE) gPid;
     gTeb.ClientId.UniqueThread = (HANDLE) tid;
     gTeb.StaticUnicodeString.Buffer = gTeb.StaticUnicodeBuffer;
+#ifdef __linux__
     syscall(SYS_arch_prctl, ARCH_SET_GS, &gTeb);
+#elif defined(__APPLE__)
+    *dows_teb_slot() = &gTeb;
+#else
+#error "Need to support TEB on this platform"
+#endif
 
     dows_foreach_dll(DLL_THREAD_ATTACH);
 }

@@ -200,10 +200,15 @@ struct Resources dows_load_resource(const std::string& dll_path) {
     
     std::string basename = (dir_end != std::string::npos) ? dll_path.substr(dir_end + 1) : dll_path;
     
-    if (basename.size() >= 3 && basename.substr(basename.size() - 3) == ".so") {
+#ifdef __APPLE__
+    const std::string suffix = ".dylib";
+#else
+    const std::string suffix = ".so";
+#endif
+    if (basename.size() >= suffix.size() && basename.substr(basename.size() - suffix.size()) == suffix) {
         if (basename.substr(0, 3) == "lib")
             basename = basename.substr(3);
-        basename = basename.substr(0, basename.size() - 3) + ".res";
+        basename = basename.substr(0, basename.size() - suffix.size()) + ".res";
     } else {
         basename += ".res";
     }

@@ -118,18 +118,22 @@ UINT        WINAPI GetDriveTypeW(LPCWSTR)
 
 
 
+#ifndef CLOCK_MONOTONIC_COARSE
+#define CLOCK_MONOTONIC_COARSE CLOCK_MONOTONIC_RAW_APPROX
+#endif
+
 DWORD       WINAPI GetTickCount(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC_COARSE, &ts);
-    return (DWORD) (ts.tv_sec * 1000 * ts.tv_nsec / 1000 / 1000);
+    return (DWORD) (ts.tv_sec * 1000ull + ts.tv_nsec / 1000 / 1000);
 }
 
 ULONGLONG   WINAPI GetTickCount64(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC_COARSE, &ts);
-    return (ULONGLONG) (ts.tv_sec * 1000 * ts.tv_nsec / 1000 / 1000);
+    return (ULONGLONG) (ts.tv_sec * 1000ull + ts.tv_nsec / 1000 / 1000);
 }
 
 UINT        WINAPI WinExec(LPCSTR,UINT)
@@ -985,7 +989,12 @@ WINBASEAPI HRESULT     WINAPI SetThreadDescription(HANDLE hndl, PCWSTR name)
 
     char xname[16] = {};
     wcstombs(xname, name, 15);
+#ifdef __APPLE__
+    pthread_setname_np(xname);
+#else
     pthread_setname_np(pthread_self(), xname);
+#endif
+    return S_OK;
 }
 
 BOOL WINAPI InitializeSecurityDescriptor( PSECURITY_DESCRIPTOR descr, DWORD revision )
@@ -996,6 +1005,19 @@ BOOL WINAPI InitializeSecurityDescriptor( PSECURITY_DESCRIPTOR descr, DWORD revi
 WINBASEAPI VOID DECLSPEC_NORETURN WINAPI ExitProcess(DWORD)
 {
     abort();
+}
+
+NTSYSAPI NTSTATUS WINAPI NtTerminateProcess(HANDLE handle, LONG exit_code)
+{
+    if (handle && handle != GetCurrentProcess())
+        abort();
+
+    _exit(exit_code);
+}
+
+WINBASEAPI BOOL WINAPI TerminateProcess(HANDLE handle, UINT exit_code)
+{
+    return !NtTerminateProcess(handle, exit_code);
 }
 
 NTSYSAPI NTSTATUS  WINAPI NtSetInformationProcess(HANDLE handle, PROCESSINFOCLASS class, PVOID ptr, ULONG data)
@@ -1831,4 +1853,16 @@ HRESULT WINAPI SHILCreateFromPath()
 HANDLE WINAPI CreateToolhelp32Snapshot(DWORD,DWORD)
 {
     return 0;
+}
+
+BOOL WINAPI Process32FirstW(HANDLE snapshot, void *entry)
+{
+    SetLastError(ERROR_NO_MORE_FILES);
+    return FALSE;
+}
+
+BOOL WINAPI Process32NextW(HANDLE snapshot, void *entry)
+{
+    SetLastError(ERROR_NO_MORE_FILES);
+    return FALSE;
 }

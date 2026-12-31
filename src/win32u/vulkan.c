@@ -762,6 +762,16 @@ static void init_device_queues( struct vulkan_device *device, const VkDeviceQueu
     device->queue_count += create_info->queueCount;
 }
 
+static PFN_vkVoidFunction get_host_device_proc( struct vulkan_instance *instance, struct vulkan_device *device, const char *name )
+{
+    PFN_vkVoidFunction proc = p_vkGetDeviceProcAddr( device->host.device, name );
+#ifdef __APPLE__
+    /* MoltenVK is used without a loader, it only has device functions of instance extensions (VK_EXT_debug_utils) here */
+    if (!proc) proc = p_vkGetInstanceProcAddr( instance->host.instance, name );
+#endif
+    return proc;
+}
+
 static VkResult win32u_vkCreateDevice( VkPhysicalDevice client_physical_device, const VkDeviceCreateInfo *client_create_info,
                                        const VkAllocationCallbacks *allocator, VkDevice *client_device_ptr )
 {
@@ -796,7 +806,7 @@ static VkResult win32u_vkCreateDevice( VkPhysicalDevice client_physical_device, 
     device->physical_device = physical_device;
 
 #define USE_VK_FUNC( name )                                                          \
-    device->p_##name = (void *)p_vkGetDeviceProcAddr( device->host.device, #name );  \
+    device->p_##name = (void *)get_host_device_proc( instance, device, #name );      \
     if (!device->p_##name) TRACE( "Device proc %s not found.\n", #name );
     ALL_VK_DEVICE_FUNCS
 #undef USE_VK_FUNC

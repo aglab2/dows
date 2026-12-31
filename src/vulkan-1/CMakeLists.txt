@@ -12,7 +12,7 @@ add_library(vulkan-1 SHARED ${COMMON_SOURCES})
 set_target_properties(vulkan-1 PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
-target_link_options(vulkan-1 PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/vulkan-1.sym")
+dows_version_script(vulkan-1 ${CMAKE_CURRENT_SOURCE_DIR}/vulkan-1.sym)
 
 target_compile_definitions(vulkan-1 PRIVATE
     -D_GNU_SOURCE
