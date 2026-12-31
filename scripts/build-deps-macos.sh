@@ -13,6 +13,13 @@ CMAKE="$(command -v "$CMAKE")" || { echo "error: cmake is not found" >&2; exit 1
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
 unset CPATH LIBRARY_PATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH PKG_CONFIG_PATH CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
 
+KEY="$(shasum -a 256 "$PROJECT_DIR/scripts/build-deps-macos.sh" | cut -d ' ' -f 1)"
+if [ "$(cat "$DEPS/key" 2>/dev/null || true)" != "$KEY" ]; then
+    rm -rf "$DEPS/src" "$DEPS/obj" "$DEPS/stamp" "$PREFIX"
+    mkdir -p "$DEPS"
+    echo "$KEY" >"$DEPS/key"
+fi
+
 mkdir -p "$DEPS/download" "$DEPS/src" "$DEPS/obj" "$DEPS/stamp" "$PREFIX"
 
 fetch() {
@@ -44,6 +51,7 @@ cmake_build() {
         -DCMAKE_INSTALL_PREFIX="$PREFIX" \
         -DCMAKE_INSTALL_LIBDIR=lib \
         -DCMAKE_INSTALL_NAME_DIR=@rpath \
+        -DCMAKE_PLATFORM_NO_VERSIONED_SONAME=ON \
         -DCMAKE_PREFIX_PATH="$PREFIX" \
         -DCMAKE_IGNORE_PREFIX_PATH="/opt/homebrew;/usr/local;/opt/local" \
         -DCMAKE_FIND_FRAMEWORK=LAST \

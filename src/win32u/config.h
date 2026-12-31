@@ -2,7 +2,7 @@
 
 #ifdef __APPLE__
 
-#define SONAME_LIBFREETYPE "@rpath/libfreetype.6.dylib"
+#define SONAME_LIBFREETYPE "@rpath/libfreetype.dylib"
 #define SONAME_LIBVULKAN "@rpath/libMoltenVK.dylib"
 
 #else

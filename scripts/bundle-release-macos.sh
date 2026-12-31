@@ -24,7 +24,7 @@ find "$BUILD/lib" -name '*.rgs' -exec cp {} "$BUNDLE/lib/" \;
 cp "$PROJECT_DIR/SDL_GameControllerDB/gamecontrollerdb.txt" "$BUNDLE/lib/"
 
 # freetype and MoltenVK are opened with dlopen, others are linked
-for name in libpng16.16 libfreetype.6 libjpeg.8 libtiff.6 libMoltenVK; do
+for name in libpng16 libfreetype libjpeg libtiff libMoltenVK; do
     cp -L "$DEPS/lib/$name.dylib" "$BUNDLE/lib/$name.dylib"
 done
 
