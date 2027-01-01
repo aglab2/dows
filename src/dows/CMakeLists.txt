@@ -48,6 +48,7 @@ set(COMMON_SOURCES
     cfgmgr.cpp
     profile.cpp
     sound.cpp
+    audio_endpoint.cpp
     kernel32/sync.c
     format.cpp
     run_main.c

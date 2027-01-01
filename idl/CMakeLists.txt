@@ -38,6 +38,7 @@ set(COMMON_SOURCES
     wtypesbase_i.c
     wtypesbase_s.c
     midl.c
+    mmdeviceapi_i.c
     wincodec_i.c
     wincodec_p.c
 )

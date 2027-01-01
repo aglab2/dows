@@ -2,6 +2,7 @@
 #define _GNU_SOURCE /* dladdr */
 #endif
 
+#include "audio_endpoint.h"
 #include "input_internal.h"
 
 #include <SDL3/SDL_events.h>
@@ -222,6 +223,8 @@ void Service::handle_event(const SDL_Event &event)
         add_device(event.jdevice.which, true);
     else if (event.type == SDL_EVENT_JOYSTICK_REMOVED)
         remove_device(event.jdevice.which);
+    else if (event.type == SDL_EVENT_AUDIO_DEVICE_ADDED || event.type == SDL_EVENT_AUDIO_DEVICE_REMOVED)
+        audio::refresh_endpoints();
     else if ((event.type >= SDL_EVENT_JOYSTICK_AXIS_MOTION && event.type <= SDL_EVENT_JOYSTICK_UPDATE_COMPLETE) ||
              (event.type >= SDL_EVENT_GAMEPAD_AXIS_MOTION && event.type <= SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED))
     {
