@@ -490,6 +490,10 @@ WINE_1.0 {
     client_surface_release;
     client_surface_present;
     client_surface_update;
+    dows_metal_surface_create;
+    dows_metal_surface_update;
+    dows_metal_surface_present;
+    dows_metal_surface_destroy;
     detach_client_surfaces;
     window_surface_create;
     window_surface_add_ref;

@@ -32,6 +32,7 @@ set(COMMON_SOURCES
 	input.c
 	mapping.c
 	menu.c
+	metal.c
 	message.c
 	opengl.c
 	opentype.c

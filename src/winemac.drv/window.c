@@ -1136,6 +1136,16 @@ static void macdrv_client_surface_present(struct client_surface *client, HDC hdc
     release_win_data(data);
 }
 
+static void *macdrv_client_surface_get_metal_layer(struct client_surface *client)
+{
+    struct macdrv_client_surface *surface = impl_from_client_surface(client);
+
+    TRACE("%s\n", debugstr_client_surface(client));
+
+    if (!macdrv_client_surface_acquire_metal_swapchain(surface)) return NULL;
+    return macdrv_swapchain_get_layer(surface->metal_swapchain);
+}
+
 static const struct client_surface_funcs macdrv_client_surface_funcs =
 {
     .size = sizeof(struct macdrv_client_surface),
@@ -1143,6 +1153,7 @@ static const struct client_surface_funcs macdrv_client_surface_funcs =
     .detach = macdrv_client_surface_detach,
     .update = macdrv_client_surface_update,
     .present = macdrv_client_surface_present,
+    .get_metal_layer = macdrv_client_surface_get_metal_layer,
 };
 
 struct macdrv_client_surface *impl_from_client_surface(struct client_surface *client)

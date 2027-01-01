@@ -116,6 +116,48 @@ static void update_shape(vImage_Buffer *shape_mask, const BITMAPINFO *shape_info
 }
 
 /***********************************************************************
+ *              copy_masked_pixels
+ *
+ * Write the pixels that are set in the mask to an IOSurface, the others become transparent. Without use_alpha
+ * the written pixels are opaque.
+ *
+ * IOSurfaceLock() does not wait for the window server, it may be reading from dst right now. So every pixel
+ * is only written once and in its final state: a masked out pixel that still has its color with zero alpha
+ * would be added to whatever is below the window.
+ */
+static void copy_masked_pixels(const vImage_Buffer *src, const vImage_Buffer *mask, const vImage_Buffer *dst,
+                               bool use_alpha)
+{
+    size_t x, y, width = dst->width;
+
+    for (y = 0; y < dst->height; y++)
+    {
+        const BYTE *src_row = (const BYTE *)src->data + y * src->rowBytes;
+        const BYTE *mask_row = (const BYTE *)mask->data + y * mask->rowBytes;
+        BYTE *restrict dst_row = (BYTE *)dst->data + y * dst->rowBytes;
+
+        if (use_alpha)
+        {
+            /* separate channels, so that the compiler can vectorize it */
+            for (x = 0; x < width; x++)
+            {
+                BYTE b = src_row[4 * x], g = src_row[4 * x + 1], r = src_row[4 * x + 2], a = src_row[4 * x + 3];
+
+                dst_row[4 * x]     = min(b, a) & mask_row[4 * x];
+                dst_row[4 * x + 1] = min(g, a) & mask_row[4 * x + 1];
+                dst_row[4 * x + 2] = min(r, a) & mask_row[4 * x + 2];
+                dst_row[4 * x + 3] = a & mask_row[4 * x + 3];
+            }
+        }
+        else
+        {
+            for (x = 0; x < width; x++)
+                ((DWORD *)dst_row)[x] = (((const DWORD *)src_row)[x] | 0xff000000) & ((const DWORD *)mask_row)[x];
+        }
+    }
+}
+
+/***********************************************************************
  *              macdrv_surface_flush
  */
 static BOOL macdrv_surface_flush(struct window_surface *window_surface, const RECT *rect, const RECT *dirty,
@@ -144,26 +186,18 @@ static BOOL macdrv_surface_flush(struct window_surface *window_surface, const RE
     IOSurfaceLock(io_surface, 0, NULL);
     if (use_alpha)
     {
-        vImageClipToAlpha_BGRA8888(&src, &dst, kvImageNoFlags);
-        if (shape_bits &&
-            (window_surface->shape_region || window_surface->color_key != CLR_INVALID))
-        {
-            vImage_Buffer bytes = dst, mask = surface->shape_mask;
-
-            /* The mask repeats 0 or 255 across BGRA, so bytewise clipping clears whole pixels. */
-            bytes.width *= 4;
-            mask.width *= 4;
-            vImageClipToAlpha_Planar8(&bytes, &mask, &bytes, kvImageNoFlags);
-        }
+        if (shape_bits && (window_surface->shape_region || window_surface->color_key != CLR_INVALID))
+            copy_masked_pixels(&src, &surface->shape_mask, &dst, true);
+        else
+            vImageClipToAlpha_BGRA8888(&src, &dst, kvImageNoFlags);
     }
-    else if (!shape_bits)
+    else if (shape_bits)
     {
-        vImageOverwriteChannelsWithScalar_ARGB8888(255, &src, &dst, 0x1, kvImageNoFlags);
+        copy_masked_pixels(&src, &surface->shape_mask, &dst, false);
     }
     else
     {
-        vImageSelectChannels_ARGB8888(&surface->shape_mask, &src, &dst, 0x1, kvImageNoFlags);
-        vImageClipToAlpha_BGRA8888(&dst, &dst, kvImageNoFlags);
+        vImageOverwriteChannelsWithScalar_ARGB8888(255, &src, &dst, 0x1, kvImageNoFlags);
     }
     IOSurfaceUnlock(io_surface, 0, NULL);
 

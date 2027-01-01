@@ -268,6 +268,8 @@ struct client_surface_funcs
     void (*present)( struct client_surface *surface, HDC hdc );
     /* try to set the client surface color space directly for vulkan pass-through */
     BOOL (*set_color_space)( struct client_surface *surface, VkColorSpaceKHR color_space );
+    /* optional, returns the CAMetalLayer of the surface, which owns it */
+    void *(*get_metal_layer)( struct client_surface *surface );
 };
 
 struct client_surface
