@@ -52,7 +52,15 @@
 #define ESR_ELx_EC_IABT_LOW        0x20
 #define ESR_ELx_EC_IABT_CUR        0x21
 #define ESR_ELx_EC_PC_ALIGN        0x22
+#define ESR_ELx_EC_FP_EXC64        0x2c
 #define ESR_ELx_ISS_DABT_WNR       0x40
+#define ESR_ELx_ISS_FP_IOF         0x01      /* invalid operation */
+#define ESR_ELx_ISS_FP_DZF         0x02      /* divide by zero */
+#define ESR_ELx_ISS_FP_OFF         0x04      /* overflow */
+#define ESR_ELx_ISS_FP_UFF         0x08      /* underflow */
+#define ESR_ELx_ISS_FP_IXF         0x10      /* inexact */
+#define ESR_ELx_ISS_FP_IDF         0x80      /* input denormal */
+#define ESR_ELx_ISS_FP_TFV         0x800000  /* the bits above are valid */
 
 extern NTSTATUS virtual_handle_fault( struct thread_data *data, EXCEPTION_RECORD *rec, void *stack );
 
@@ -146,6 +154,19 @@ static DWORD get_access_fault( DWORD64 esr )
     }
 }
 
+static DWORD get_fp_exception_code( DWORD64 esr )
+{
+    if (!(esr & ESR_ELx_ISS_FP_TFV)) return EXCEPTION_FLT_INVALID_OPERATION;
+    if (esr & ESR_ELx_ISS_FP_IOF) return EXCEPTION_FLT_INVALID_OPERATION;
+    if (esr & ESR_ELx_ISS_FP_DZF) return EXCEPTION_FLT_DIVIDE_BY_ZERO;
+    /* inexact may come together with overflow and underflow, so it is checked after them */
+    if (esr & ESR_ELx_ISS_FP_OFF) return EXCEPTION_FLT_OVERFLOW;
+    if (esr & ESR_ELx_ISS_FP_UFF) return EXCEPTION_FLT_UNDERFLOW;
+    if (esr & ESR_ELx_ISS_FP_IXF) return EXCEPTION_FLT_INEXACT_RESULT;
+    if (esr & ESR_ELx_ISS_FP_IDF) return EXCEPTION_FLT_DENORMAL_OPERAND;
+    return EXCEPTION_FLT_INVALID_OPERATION;
+}
+
 /**********************************************************************
  *		segv_handler
  *
@@ -169,14 +190,17 @@ static void segv_handler( int signal, siginfo_t *siginfo, void *_sigcontext )
 /**********************************************************************
  *		ill_handler
  *
- * Handler for SIGILL.
+ * Handler for SIGILL. macOS also uses it for floating point traps.
  */
 static void ill_handler( int signal, siginfo_t *siginfo, void *_sigcontext )
 {
     ucontext_t *sigcontext = _sigcontext;
     EXCEPTION_RECORD rec = { .ExceptionCode = EXCEPTION_ILLEGAL_INSTRUCTION,
                              .ExceptionAddress = (void *)PC_sig(sigcontext) };
+    DWORD64 esr = get_fault_esr( sigcontext );
     CONTEXT context;
+
+    if (ESR_ELx_EC(esr) == ESR_ELx_EC_FP_EXC64) rec.ExceptionCode = get_fp_exception_code( esr );
 
     save_context( &context, sigcontext );
     setup_raise_exception( signal, sigcontext, &rec, &context );

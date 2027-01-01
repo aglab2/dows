@@ -264,6 +264,7 @@ static inline EXCEPTION_REGISTRATION_RECORD *__wine_push_frame( EXCEPTION_REGIST
     NT_TIB *teb = (NT_TIB *)NtCurrentTeb();
     frame->Prev = teb->ExceptionList;
     teb->ExceptionList = frame;
+    __asm__ __volatile__("" : : : "memory");
     return frame->Prev;
 #endif
 }
@@ -277,6 +278,7 @@ static inline EXCEPTION_REGISTRATION_RECORD *__wine_pop_frame( EXCEPTION_REGISTR
 
 #else
     NT_TIB *teb = (NT_TIB *)NtCurrentTeb();
+    __asm__ __volatile__("" : : : "memory");
     teb->ExceptionList = frame->Prev;
     return frame->Prev;
 #endif

@@ -73,7 +73,17 @@ static void __cdecl __wine_longjmp( __wine_jmp_buf *buf, int retval )
 
 static void __cdecl __wine_rtl_unwind( EXCEPTION_REGISTRATION_RECORD* frame, EXCEPTION_RECORD *record, void (*target)(void) )
 {
-    // RtlUnwind( frame, target, record, 0 );
+    EXCEPTION_REGISTRATION_RECORD *er;
+
+    record->ExceptionFlags |= EXCEPTION_UNWINDING;
+    while ((er = __wine_get_frame()) != frame)
+    {
+        EXCEPTION_REGISTRATION_RECORD *dispatcher = er;
+
+        if (!er) abort();
+        __wine_pop_frame( er );
+        er->Handler( record, er, NULL, &dispatcher );
+    }
     for (;;) target();
 }
 
