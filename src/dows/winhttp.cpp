@@ -88,7 +88,29 @@ struct Request : Handle
     std::vector<char> body;
     size_t body_pos = 0;
 
+    std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers{nullptr, curl_slist_free_all};
+    std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl{nullptr, curl_easy_cleanup};
+    std::unique_ptr<CURLM, decltype(&curl_multi_cleanup)> multi{nullptr, curl_multi_cleanup};
+    bool done = false;
+    DWORD error = ERROR_SUCCESS;
+
     Request() : Handle(REQUEST) {}
+    ~Request() { reset(); }
+
+    size_t available() const { return body.size() - body_pos; }
+
+    void reset()
+    {
+        if (multi && curl) curl_multi_remove_handle(multi.get(), curl.get());
+        multi.reset();
+        curl.reset();
+        headers.reset();
+        body.clear();
+        body_pos = 0;
+        sent = false;
+        done = false;
+        error = ERROR_SUCCESS;
+    }
 };
 
 std::mutex g_lock;
@@ -244,18 +266,55 @@ bool parse_port(std::wstring_view str, INTERNET_PORT &port)
     return true;
 }
 
-bool perform(Request &r, const std::string &extra_headers, const void *data, DWORD data_len)
+bool wait_for_data(Request &r)
+{
+    while (!r.available() && !r.done)
+    {
+        int running = 0;
+        CURLMcode rc = curl_multi_perform(r.multi.get(), &running);
+        if (rc == CURLM_OK && running && !r.available()) rc = curl_multi_poll(r.multi.get(), nullptr, 0, 1000, nullptr);
+        if (rc != CURLM_OK)
+        {
+            WARN("curl multi error %d: %s\n", (int)rc, curl_multi_strerror(rc));
+            r.done = true;
+            r.error = ERROR_WINHTTP_INTERNAL_ERROR;
+            break;
+        }
+
+        int left = 0;
+        while (CURLMsg *msg = curl_multi_info_read(r.multi.get(), &left))
+        {
+            if (msg->msg != CURLMSG_DONE) continue;
+            r.done = true;
+            if (msg->data.result == CURLE_OK) continue;
+            WARN("curl error %d: %s\n", (int)msg->data.result, curl_easy_strerror(msg->data.result));
+            r.error = map_curl_error(msg->data.result);
+        }
+    }
+
+    if (r.available() || !r.error) return true;
+    SetLastError(r.error);
+    return false;
+}
+
+bool start(Request &r, const std::string &extra_headers, const void *data, DWORD data_len)
 {
     ensure_curl();
 
-    std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), curl_easy_cleanup);
-    if (!curl) return false;
+    r.reset();
+    r.curl.reset(curl_easy_init());
+    r.multi.reset(curl_multi_init());
+    if (!r.curl || !r.multi)
+    {
+        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+        return false;
+    }
     const Connect &c = *r.connect;
 
     INTERNET_PORT port = c.port ? c.port : (r.secure ? INTERNET_DEFAULT_HTTPS_PORT : INTERNET_DEFAULT_HTTP_PORT);
     std::string url = std::string(r.secure ? "https://" : "http://") + c.host + ":" + std::to_string(port) + r.object;
 
-    CURL *h = curl.get();
+    CURL *h = r.curl.get();
     curl_easy_setopt(h, CURLOPT_URL, url.c_str());
     curl_easy_setopt(h, CURLOPT_USERAGENT, c.session->agent.c_str());
     curl_easy_setopt(h, CURLOPT_FOLLOWLOCATION, 1L);
@@ -277,28 +336,28 @@ bool perform(Request &r, const std::string &extra_headers, const void *data, DWO
 
     std::vector<std::string> all;
     add_header_block(all, extra_headers);
-    std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> list(nullptr, curl_slist_free_all);
     for (const auto &line : all)
     {
-        curl_slist *n = curl_slist_append(list.get(), line.c_str());
-        if (!n) return false;
-        list.release();
-        list.reset(n);
+        curl_slist *n = curl_slist_append(r.headers.get(), line.c_str());
+        if (!n)
+        {
+            SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+            return false;
+        }
+        r.headers.release();
+        r.headers.reset(n);
     }
-    curl_easy_setopt(h, CURLOPT_HTTPHEADER, list.get());
+    curl_easy_setopt(h, CURLOPT_HTTPHEADER, r.headers.get());
 
-    r.body.clear();
-    r.body_pos = 0;
     curl_easy_setopt(h, CURLOPT_WRITEFUNCTION, write_cb);
     curl_easy_setopt(h, CURLOPT_WRITEDATA, &r);
 
-    CURLcode rc = curl_easy_perform(h);
-    if (rc != CURLE_OK)
+    if (curl_multi_add_handle(r.multi.get(), h) != CURLM_OK)
     {
-        WARN("curl error %d: %s\n", (int)rc, curl_easy_strerror(rc));
-        SetLastError(map_curl_error(rc));
+        SetLastError(ERROR_WINHTTP_INTERNAL_ERROR);
         return false;
     }
+    if (!wait_for_data(r)) return false;
 
     long code = 0;
     curl_easy_getinfo(h, CURLINFO_RESPONSE_CODE, &code);
@@ -387,7 +446,7 @@ BOOL WINAPI WinHttpSendRequest(HINTERNET hrequest, LPCWSTR headers, DWORD header
     std::string extra;
     /* length 0 or -1 with non-null headers means null-terminated (as in Wine) */
     if (headers) extra = to_utf8(headers, (headers_len == 0 || headers_len == ~0u) ? (size_t)-1 : headers_len);
-    return perform(*r, extra, optional, optional ? optional_len : 0);
+    return start(*r, extra, optional, optional ? optional_len : 0);
 }
 
 BOOL WINAPI WinHttpReceiveResponse(HINTERNET hrequest, LPVOID reserved)
@@ -454,7 +513,8 @@ BOOL WINAPI WinHttpQueryDataAvailable(HINTERNET hrequest, LPDWORD available)
         SetLastError(ERROR_WINHTTP_INCORRECT_HANDLE_STATE);
         return FALSE;
     }
-    if (available) *available = (DWORD)(r->body.size() - r->body_pos);
+    if (!wait_for_data(*r)) return FALSE;
+    if (available) *available = (DWORD)r->available();
     return TRUE;
 }
 
@@ -467,9 +527,15 @@ BOOL WINAPI WinHttpReadData(HINTERNET hrequest, LPVOID buffer, DWORD to_read, LP
         SetLastError(ERROR_WINHTTP_INCORRECT_HANDLE_STATE);
         return FALSE;
     }
-    size_t n = std::min<size_t>(to_read, r->body.size() - r->body_pos);
+    if (to_read && !wait_for_data(*r)) return FALSE;
+    size_t n = std::min<size_t>(to_read, r->available());
     if (n) memcpy(buffer, r->body.data() + r->body_pos, n);
     r->body_pos += n;
+    if (!r->available())
+    {
+        r->body.clear();
+        r->body_pos = 0;
+    }
     if (read) *read = (DWORD)n;
     return TRUE;
 }
