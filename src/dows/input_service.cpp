@@ -25,6 +25,8 @@
 
 WINE_DEFAULT_DEBUG_CHANNEL(hid);
 
+extern "C" void dows_thread_init();
+
 namespace dows::input {
 
 namespace {
@@ -134,6 +136,19 @@ void load_gamecontrollerdb()
         TRACE("loaded %d gamepad mappings from %s\n", count, debugstr_a(path));
 }
 
+BOOL CALLBACK request_close(HWND hwnd, LPARAM)
+{
+    if (IsWindowVisible(hwnd) && IsWindowEnabled(hwnd) && !GetWindow(hwnd, GW_OWNER))
+        PostMessageW(hwnd, WM_CLOSE, 0, 0);
+    return TRUE;
+}
+
+void close_windows()
+{
+    dows_thread_init();
+    EnumWindows(request_close, 0);
+}
+
 } // namespace
 
 /* ---- Service: lifecycle and service thread ------------------------------------------------- */
@@ -225,6 +240,8 @@ void Service::handle_event(const SDL_Event &event)
         remove_device(event.jdevice.which);
     else if (event.type == SDL_EVENT_AUDIO_DEVICE_ADDED || event.type == SDL_EVENT_AUDIO_DEVICE_REMOVED)
         audio::refresh_endpoints();
+    else if (event.type == SDL_EVENT_QUIT)
+        std::thread(close_windows).detach();
     else if ((event.type >= SDL_EVENT_JOYSTICK_AXIS_MOTION && event.type <= SDL_EVENT_JOYSTICK_UPDATE_COMPLETE) ||
              (event.type >= SDL_EVENT_GAMEPAD_AXIS_MOTION && event.type <= SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED))
     {
