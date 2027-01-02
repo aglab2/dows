@@ -71,6 +71,7 @@ else()
 endif()
 
 # Copy Fonts directory to build directory for runtime font access
+file(REMOVE_RECURSE "${CMAKE_CURRENT_BINARY_DIR}/Fonts")
 file(COPY Fonts DESTINATION .)
 
 add_subdirectory(tools/wrc)

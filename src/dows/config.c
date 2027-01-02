@@ -164,113 +164,170 @@ const WCHAR *WINAPI ntdll_get_data_dir(void)
     return nt_build_dir;
 }
 
+/* Increase when the bundled fonts change, otherwise existing installs do not get them. */
+#define FONTS_VERSION 1
+
+static const struct { const char *name; off_t size; } retired_fonts[] =
+{
+    { "andalemo.ttf", 105468 },
+    { "arial.ttf", 275572 },
+    { "arialbd.ttf", 286620 },
+    { "arialbi.ttf", 224692 },
+    { "ariali.ttf", 206132 },
+    { "ariblk.ttf", 117028 },
+    { "comic.ttf", 126364 },
+    { "comicbd.ttf", 111476 },
+    { "cour.ttf", 302688 },
+    { "courbd.ttf", 311508 },
+    { "courbi.ttf", 234788 },
+    { "couri.ttf", 244156 },
+    { "georgia.ttf", 142964 },
+    { "georgiab.ttf", 139584 },
+    { "georgiai.ttf", 156668 },
+    { "georgiaz.ttf", 158796 },
+    { "impact.ttf", 136076 },
+    { "LiberationSans-Regular.ttf", 402112 },
+    { "times.ttf", 330412 },
+    { "timesbd.ttf", 333900 },
+    { "timesbi.ttf", 238612 },
+    { "timesi.ttf", 247092 },
+    { "trebuc.ttf", 126796 },
+    { "trebucbd.ttf", 123828 },
+    { "trebucbi.ttf", 131188 },
+    { "trebucit.ttf", 139288 },
+    { "verdana.ttf", 139640 },
+    { "verdanab.ttf", 136032 },
+    { "verdanai.ttf", 154264 },
+    { "verdanaz.ttf", 153324 },
+    { "webdings.ttf", 118752 },
+};
+
+static BOOL is_ttf( const char *name )
+{
+    size_t len = strlen( name );
+    return len > 4 && !strcmp( name + len - 4, ".ttf" );
+}
+
+static BOOL is_retired_font( const char *name, off_t size )
+{
+    for (size_t i = 0; i < ARRAYSIZE(retired_fonts); i++)
+        if (size == retired_fonts[i].size && !strcmp( name, retired_fonts[i].name )) return TRUE;
+    return FALSE;
+}
+
+static int read_fonts_version( const char *marker )
+{
+    int version = 0;
+    FILE *file = fopen( marker, "r" );
+    if (!file) return 0;
+    if (fscanf( file, "%d", &version ) != 1) version = 0;
+    fclose( file );
+    return version;
+}
+
+static BOOL copy_font( const char *src, const char *dst )
+{
+    char buf[65536];
+    size_t n;
+    BOOL ok = TRUE;
+    FILE *in, *out;
+    char *tmp = strmake( "%s.%d.tmp", dst, (int)getpid() );
+
+    if (!(in = fopen( src, "rb" )))
+    {
+        free( tmp );
+        return FALSE;
+    }
+    if (!(out = fopen( tmp, "wb" )))
+    {
+        fclose( in );
+        free( tmp );
+        return FALSE;
+    }
+    while (ok && (n = fread( buf, 1, sizeof(buf), in )) > 0) ok = fwrite( buf, 1, n, out ) == n;
+    if (ferror( in )) ok = FALSE;
+    fclose( in );
+    if (fclose( out )) ok = FALSE;
+    if (ok) ok = !rename( tmp, dst );
+    if (!ok) unlink( tmp );
+    free( tmp );
+    return ok;
+}
+
+static void remove_retired_fonts(void)
+{
+    for (size_t i = 0; i < ARRAYSIZE(retired_fonts); i++)
+    {
+        struct stat st;
+        char *path = build_path( fonts_dir, retired_fonts[i].name );
+        if (!stat( path, &st ) && st.st_size == retired_fonts[i].size) unlink( path );
+        free( path );
+    }
+}
+
 void install_fonts(void)
 {
-    asprintf(&fonts_dir, "%s/drive_c/windows/fonts", config_dir);
-    
     struct stat st;
-    if (stat(fonts_dir, &st) == 0 && S_ISDIR(st.st_mode))
+    struct dirent *entry;
+    int copied = 0;
+    BOOL complete = TRUE;
+    DIR *src;
+    FILE *file;
+    char *bin_dir, *src_dir, *windows_dir, *marker;
+
+    windows_dir = build_path( config_dir, "drive_c/windows" );
+    fonts_dir = build_path( windows_dir, "fonts" );
+    marker = build_path( fonts_dir, ".dows-fonts-version" );
+    if (read_fonts_version( marker ) >= FONTS_VERSION) goto done;
+
+    /* Fonts/ is next to the executable */
+    if (!(bin_dir = get_bindir( NULL )))
     {
-        /* Check if there are any .ttf files */
-        DIR *dir = opendir(fonts_dir);
-        if (dir)
-        {
-            struct dirent *entry;
-            BOOL has_fonts = FALSE;
-            while ((entry = readdir(dir)) != NULL)
-            {
-                const char *name = entry->d_name;
-                size_t len = strlen(name);
-                if (len > 4 && strcmp(name + len - 4, ".ttf") == 0)
-                {
-                    has_fonts = TRUE;
-                    break;
-                }
-            }
-            closedir(dir);
-            if (has_fonts)
-            {
-                return;
-            }
-        }
+        fprintf( stderr, "dows: warning: cannot get build dir, skipping font install\n" );
+        goto done;
     }
-    
-    /* Get build dir path - this is where Fonts/ is copied to at build time */
-    const char *build_dir = get_bindir(NULL);
-    if (!build_dir)
+    src_dir = build_path( bin_dir, "Fonts" );
+    free( bin_dir );
+    if (!(src = opendir( src_dir )))
     {
-        fprintf(stderr, "dows: warning: cannot get build dir, skipping font install\n");
-        return;
+        fprintf( stderr, "dows: warning: cannot open %s, skipping font install\n", src_dir );
+        free( src_dir );
+        goto done;
     }
 
-    /* Source path: build_dir/Fonts/ */
-    char src_fonts_dir[MAX_PATH];
-    snprintf(src_fonts_dir, sizeof(src_fonts_dir), "%s/Fonts", build_dir);
-    
-    /* Check if source exists */
-    if (stat(src_fonts_dir, &st) != 0 || !S_ISDIR(st.st_mode))
+    mkdir( windows_dir, 0755 );
+    mkdir( fonts_dir, 0755 );
+    remove_retired_fonts();
+
+    while ((entry = readdir( src )))
     {
-        fprintf(stderr, "dows: warning: Fonts directory not found at %s, skipping font install\n", src_fonts_dir);
-        return;
-    }
-    
-    /* Create target directories */
-    char windir[MAX_PATH];
-    snprintf(windir, sizeof(windir), "%s/drive_c/windows", config_dir);
-    mkdir(windir, 0755);
-    mkdir(fonts_dir, 0755);
-    
-    /* Copy font files */
-    DIR *src = opendir(src_fonts_dir);
-    if (!src)
-    {
-        fprintf(stderr, "dows: warning: cannot open Fonts directory, skipping font install\n");
-        return;
-    }
-    
-    int copied = 0;
-    struct dirent *entry;
-    while ((entry = readdir(src)) != NULL)
-    {
-        const char *name = entry->d_name;
-        size_t len = strlen(name);
-        
-        /* Only copy .ttf files */
-        if (len <= 4 || strcmp(name + len - 4, ".ttf") != 0)
-            continue;
-        
-        char src_path[MAX_PATH], dst_path[MAX_PATH];
-        snprintf(src_path, sizeof(src_path), "%s/%s", src_fonts_dir, name);
-        snprintf(dst_path, sizeof(dst_path), "%s/%s", fonts_dir, name);
-        
-        /* Copy the file */
-        FILE *in = fopen(src_path, "rb");
-        if (!in) continue;
-        
-        FILE *out = fopen(dst_path, "wb");
-        if (!out)
+        char *src_path, *dst_path;
+
+        if (!is_ttf( entry->d_name )) continue;
+        src_path = build_path( src_dir, entry->d_name );
+        dst_path = build_path( fonts_dir, entry->d_name );
+        // !!! LunaU does not delete files, so the retired fonts are still here after an update.
+        if (stat( src_path, &st )) complete = FALSE;
+        else if (!is_retired_font( entry->d_name, st.st_size ) && access( dst_path, F_OK ))
         {
-            fclose(in);
-            continue;
+            if (copy_font( src_path, dst_path )) copied++;
+            else complete = FALSE;
         }
-        
-        char buf[8192];
-        size_t n;
-        while ((n = fread(buf, 1, sizeof(buf), in)) > 0)
-            fwrite(buf, 1, n, out);
-        
-        fclose(in);
-        fclose(out);
-        copied++;
+        free( src_path );
+        free( dst_path );
     }
-    closedir(src);
-    
-    if (copied > 0)
+    closedir( src );
+    free( src_dir );
+
+    if (copied) fprintf( stderr, "dows: installed %d fonts to %s\n", copied, fonts_dir );
+    if (!complete) fprintf( stderr, "dows: warning: some fonts could not be installed\n" );
+    else if ((file = fopen( marker, "w" )))
     {
-        fprintf(stderr, "dows: installed %d fonts to %s\n", copied, fonts_dir);
+        fprintf( file, "%d\n", FONTS_VERSION );
+        fclose( file );
     }
-    else
-    {
-        fprintf(stderr, "dows: no font files found to install\n");
-    }
+
+done:
+    free( windows_dir );
+    free( marker );
 }
